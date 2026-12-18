@@ -1228,6 +1228,27 @@ describe("FetchService", () => {
             expect(result).toEqual([]);
         });
 
+        it("treats a dates page without the expected tables as a failed lookup", async () => {
+            vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+                const urlString = String(url);
+                if (urlString.includes("suchergebnis")) {
+                    return Promise.resolve({
+                        ok: true,
+                        status: 200,
+                        url: "https://www.finanzen.net/aktien/layout-aktie",
+                        text: async () => ""
+                    } as unknown as Response);
+                }
+                // A 200 page with a different layout (redesign, challenge page).
+                return Promise.resolve(new Response("<html><body>Bitte warten…</body></html>", {status: 200}));
+            });
+
+            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Layout"}]);
+
+            // Omitted, not {gm: 0, qf: 0}: the caller must keep the stored dates.
+            expect(result).toEqual([]);
+        });
+
         it("still reports a successful lookup that found no dates, so its 7-day throttle applies", async () => {
             // Two ".table" elements so the tables.length >= 2 guard passes, but
             // no Quartalszahlen/Hauptversammlung rows to find.

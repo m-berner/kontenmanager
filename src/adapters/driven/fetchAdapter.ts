@@ -236,8 +236,19 @@ export async function fetchDateData(
                 const doc = await parseHTML(html);
                 const tables = doc.querySelectorAll(".table");
 
+                // Not the dates page we know (a redesign, a bot-challenge page,
+                // an unresolved search redirect): that is a failed lookup, not
+                // "this stock has no dates". Returning {gm: 0, qf: 0} here made
+                // the caller overwrite stored future dates with 1970-01-01,
+                // persist that, and throttle re-fetching for 7 days.
                 if (tables.length < 2) {
-                    return {key: entry.key, value: gmqf};
+                    log(
+                        "SERVICES fetch: unexpected date page layout",
+                        {entry, tables: tables.length},
+                        "warn"
+                    );
+                    setCache(failureCacheKey, "1", CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS);
+                    return null;
                 }
 
                 const rows = tables[1].querySelectorAll("tr");
