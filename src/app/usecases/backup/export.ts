@@ -13,12 +13,12 @@ import type {
 
 import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
+import {findOversoldStocks} from "@/domain/logic";
 
 import {
     createExportMetadata,
     estimateSizeKb,
     findExportConsistencyIssues,
-    findOversoldStocks,
     hasExportConsistencyIssues
 } from "./exportHelpers";
 

@@ -117,10 +117,17 @@ twice.
    database. Errors are sliced to the first 5 (plus a
    "…and N more" note) and reported via `onIntegrityErrors`; the function returns without
    writing anything.
-4. **Count what's incoming**: `getImportCounts(backup)` — per-collection counts, plus how
+4. **Oversell check**: `findOversoldStocks(normalizeModernBackup(backup))` replays each
+   stock's buys and sells on the normalized data the import would write, with that stock's
+   own account's booking types (the same check the booking usecases and the export run). If
+   any sale sells more shares than are held at its date, `onOversoldStocks(companies)`
+   reports the affected companies and the function returns. This runs before both
+   confirmations, so the user is never asked to wipe the database for a file that is then
+   rejected, and nothing is written.
+5. **Count what's incoming**: `getImportCounts(backup)` — per-collection counts, plus how
    many bookings will end up undated (`willHaveDate`, mirroring `normalizeDate`'s own
    acceptance rule so a numeric UNIX timestamp isn't wrongly flagged as undated).
-5. **Confirmation #1 — undated bookings**, asked *before* the destructive confirmation
+6. **Confirmation #1 — undated bookings**, asked *before* the destructive confirmation
    below and only if `counts.undatedBookings > 0`. Undated bookings are not rejected
    outright — `normalizeDate` deliberately refuses to invent a date, and dropping the
    rows would silently lose real amounts from a backup the user chose to restore — but
@@ -129,16 +136,16 @@ twice.
    booking can enter the database through — every write-side booking usecase already
    rejects a blank date). Declining resets the file input and stops; the dialog stays
    open for a different file.
-6. **Compute what's about to be destroyed**: `existingCounts`, read directly from the
+7. **Compute what's about to be destroyed**: `existingCounts`, read directly from the
    live record stores — with one deliberate exclusion: the stock count filters out the
    `cID: 0` placeholder every account's stocks store carries (`createPlaceholderStock`), since counting it made
    `existingCounts.stocks` at least 1
    even on a freshly installed, genuinely empty database — the confirmation would warn
    about deleting data that never existed.
-7. **Confirmation #2 — proceed**: `confirmProceed(counts, existingCounts)`. Every import
+8. **Confirmation #2 — proceed**: `confirmProceed(counts, existingCounts)`. Every import
    fully clears each store before re-adding the backup's records, so this is the
    "existing data will be deleted" warning. Declining resets the file input and stops.
-8. **Rollback snapshot — taken here, after both confirmations, not before**: a comment on
+9. **Rollback snapshot — taken here, after both confirmations, not before**: a comment on
    this exact ordering explains the reasoning — it used to be the first thing the dialog
    did, so choosing a malformed/oversize file or declining either confirmation still cost
    a full-database read for a rollback that could never be needed. `prepareRollback()`
@@ -146,7 +153,7 @@ twice.
    the *pre-import* `activeAccountId` for the rollback to restore it correctly. A failed
    snapshot (`false`) aborts the import entirely — writing without a way back is worse
    than not importing.
-9. **Switch the active account id**: resolved from `backup.accounts[0]?.cID` (falling
+10. **Switch the active account id**: resolved from `backup.accounts[0]?.cID` (falling
    back to a `SM_RESTORE_ACCOUNT_ID` constant), coerced with `Number(...)` because
    `buildModernImportPlan` filters by strict `===` against normalized ids — a backup with
    string-typed ids (e.g. a hand-edited JSON file) would otherwise match nothing and
@@ -156,7 +163,7 @@ twice.
    "no active account" sentinel — rather than falling through to
    `SM_RESTORE_ACCOUNT_ID`, which would otherwise point at an account that doesn't exist
    in the import. `setActiveAccountIdPersisted` handles the actual write.
-10. **Build the plan and write**: `buildModernImportPlan({backup, activeId})` runs every
+11. **Build the plan and write**: `buildModernImportPlan({backup, activeId})` runs every
     record through the *same* domain validators the live paths use (`validateAccount`/`validateBooking`/
     `validateBookingType`/`validateStock`, via
     `normalizeModernBackup`), plus two extra normalizations that only matter for
@@ -171,10 +178,10 @@ twice.
     auto-committed before an error was thrown, so a throw out of `atomicImport` is not
     proof nothing landed; erring toward "we wrote" costs a redundant restore, the other
     direction loses data.
-11. **Re-initialize in-memory state**: `records.init(plan.initData, initMessages)` —
+12. **Re-initialize in-memory state**: `records.init(plan.initData, initMessages)` —
     scoped to `activeId` only, matching the same "store holds only the active account's
     child rows" contract every other flow in this series follows.
-12. **Cosmetic follow-ups, isolated from the write's own error path**:
+13. **Cosmetic follow-ups, isolated from the write's own error path**:
     `runtime.resetTeleport()`, `clearStocksPages()`, `clearHttpCache()`, then
     `onImported(counts)` and `onResetFileInput()` inside their **own** `try/catch` — a
     failure notifying the user of success must not fall through to the outer `catch`,
@@ -265,6 +272,11 @@ sequenceDiagram
     IC->>UC: importDatabaseUsecase({fileBlob, callbacks...})
     UC->>IE: readJsonFile + validateBackup
     UC->>IE: validateDataIntegrity
+    UC->>UC: findOversoldStocks(normalizeModernBackup(backup))
+    alt oversold sale in backup
+        UC->>IC: onOversoldStocks(companies)
+        IC->>U: error alert, nothing written
+    end
     alt undated bookings present
         UC->>IC: confirmUndatedBookings(counts)
         IC->>U: confirmation prompt

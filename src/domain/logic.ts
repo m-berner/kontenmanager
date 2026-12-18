@@ -15,6 +15,7 @@ import type {
     NumberStringPair,
     RecordsDbData,
     SettingsStoreContract,
+    StockDb,
     StockItem,
     StockRecord,
     StockStoreContract
@@ -412,6 +413,43 @@ export function findOversoldSaleIds(
         held = Math.max(0, held - entry.cCount);
     }
     return oversold;
+}
+
+/**
+ * Finds the stocks with at least one oversold SELL: a sale of more shares than
+ * are held at its date (see `findOversoldSaleIds`).
+ *
+ * The add/update/delete usecases refuse to create one. This whole-database
+ * form is for the two backup boundaries: the export refuses to write such
+ * data, and the import refuses to load it, so an oversell can neither leave
+ * nor enter the app through a backup file.
+ *
+ * Booking-type ids are global, so each stock is replayed with its own
+ * account's types only.
+ *
+ * @returns The affected stocks, in input order; empty if none.
+ */
+export function findOversoldStocks(input: {
+    bookings: BookingDb[];
+    stocks: StockDb[];
+    bookingTypes: BookingTypeDb[];
+}): Pick<StockDb, "cID" | "cCompany">[] {
+    const bookingsByStock = new Map<number, BookingDb[]>();
+    for (const booking of input.bookings) {
+        if (booking.cStockID <= 0) continue;
+        const list = bookingsByStock.get(booking.cStockID);
+        if (list) list.push(booking);
+        else bookingsByStock.set(booking.cStockID, [booking]);
+    }
+
+    return input.stocks
+        .filter((stock) => {
+            const bookings = bookingsByStock.get(stock.cID);
+            if (!bookings) return false;
+            const types = input.bookingTypes.filter((t) => t.cAccountNumberID === stock.cAccountNumberID);
+            return findOversoldSaleIds(bookings, stock.cID, types).length > 0;
+        })
+        .map(({cID, cCompany}) => ({cID, cCompany}));
 }
 
 /**

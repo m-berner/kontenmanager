@@ -123,6 +123,7 @@
           "invalidSuffix": "Ungültiger Dateiname",
           "emptyFile": "Die Datei ist leer.",
           "fileToLarge": "Die Sicherungsdatei ist zu groß.",
+          "oversold": "Import abgebrochen: Bei diesen Aktien wird in einem Verkauf mehr verkauft, als zu dessen Datum im Bestand ist. Bitte korrigieren Sie die Sicherungsdatei. Die vorhandenen Daten bleiben unverändert.",
           "importInfo": {
             "account": "Konto(s)",
             "booking": "Buchung(en)",

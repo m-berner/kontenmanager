@@ -372,6 +372,16 @@ export function useImportDatabaseDialogController(input: {
                             {data: {count: totalCount}}
                         );
                     },
+                    onOversoldStocks: async (companies) => {
+                        await input.services.alertAdapter.feedbackError(
+                            input.t("components.dialogs.importDatabase.title"),
+                            [
+                                input.t("components.dialogs.importDatabase.messages.oversold"),
+                                companies.join(", ")
+                            ],
+                            {}
+                        );
+                    },
                     confirmUndatedBookings: async (counts) => {
                         // A separate, earlier dialog rather than an extra line
                         // in the import confirmation below: this one is about

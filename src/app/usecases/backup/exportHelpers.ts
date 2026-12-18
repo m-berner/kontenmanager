@@ -5,7 +5,6 @@
  */
 
 import {INDEXED_DB} from "@/domain/constants";
-import {findOversoldSaleIds} from "@/domain/logic";
 import type {AccountDb, BookingDb, BookingTypeDb, StockDb} from "@/domain/types";
 import {findReferentialIssues} from "@/domain/validation/referentialIntegrity";
 
@@ -113,43 +112,6 @@ export function findExportConsistencyIssues(input: {
         invalidStocks: issues.stocksMissingAccount.length,
         invalidBookingTypes: issues.bookingTypesMissingAccount.length
     };
-}
-
-/**
- * Finds the stocks with at least one oversold SELL: a sale of more shares than
- * are held at its date (see `findOversoldSaleIds`).
- *
- * The add/update/delete usecases refuse to create one, but a database can still
- * hold one from before those guards existed or from an imported backup. The
- * export refuses to write such data, so a backup is never a copy of bookings
- * whose win/loss and invested amount disagree.
- *
- * Booking-type ids are global, so each stock is replayed with its own
- * account's types only.
- *
- * @returns The affected stocks, in input order; empty if none.
- */
-export function findOversoldStocks(input: {
-    bookings: BookingDb[];
-    stocks: StockDb[];
-    bookingTypes: BookingTypeDb[];
-}): Pick<StockDb, "cID" | "cCompany">[] {
-    const bookingsByStock = new Map<number, BookingDb[]>();
-    for (const booking of input.bookings) {
-        if (booking.cStockID <= 0) continue;
-        const list = bookingsByStock.get(booking.cStockID);
-        if (list) list.push(booking);
-        else bookingsByStock.set(booking.cStockID, [booking]);
-    }
-
-    return input.stocks
-        .filter((stock) => {
-            const bookings = bookingsByStock.get(stock.cID);
-            if (!bookings) return false;
-            const types = input.bookingTypes.filter((t) => t.cAccountNumberID === stock.cAccountNumberID);
-            return findOversoldSaleIds(bookings, stock.cID, types).length > 0;
-        })
-        .map(({cID, cCompany}) => ({cID, cCompany}));
 }
 
 /**

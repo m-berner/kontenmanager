@@ -45,8 +45,11 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
     a change, so they can be repaired.
   - **Export refuses oversold data:** `exportDatabaseUsecase` cancels with `xx_export_oversold`
     and names the affected companies (`findOversoldStocks` in
-    `src/app/usecases/backup/exportHelpers.ts`), so a backup never carries an oversell.
-  - Still open: importing a backup is not guarded. The 2026-12-18 backup
+    `src/domain/logic.ts`), so a backup never carries an oversell.
+  - **Import refuses oversold data:** `importDatabaseUsecase` reports the affected companies via
+    `onOversoldStocks` and returns before either confirmation or any write. With this, every
+    path into and out of the database is guarded (`findOversoldStocks` /
+    `findOversoldSaleIds` in `src/domain/logic.ts`). The 2026-12-18 backup
     (`2026-12-18_30_kontenmanager.db.json`) was checked and contains no oversells.
 
 ## Coverage gaps / caveats

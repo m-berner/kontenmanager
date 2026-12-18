@@ -123,6 +123,7 @@
           "invalidSuffix": "Invalid filename",
           "emptyFile": "The file is empty.",
           "fileToLarge": "The backup file is too large.",
+          "oversold": "Import cancelled: for these stocks, a sale sells more shares than were held on its date. Please correct the backup file. Your existing data has not been changed.",
           "importInfo": {
             "account": "account(s)",
             "booking": "booking(s)",

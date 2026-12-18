@@ -9,10 +9,11 @@ import type {ImportExportPort, RecordsPort, RuntimePort, SettingsPort} from "@/a
 
 import {BROWSER_STORAGE, INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
+import {findOversoldStocks} from "@/domain/logic";
 import type {BatchOperationDescriptor, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
-import {buildModernImportPlan, getImportCounts, type ImportCounts} from "./importHelpers";
+import {buildModernImportPlan, getImportCounts, type ImportCounts, normalizeModernBackup} from "./importHelpers";
 
 const SM_RESTORE_ACCOUNT_ID = 1;
 
@@ -35,6 +36,13 @@ export async function importDatabaseUsecase(
         onResetFileInput: () => void;
         onInvalidBackup: () => Promise<void>;
         onIntegrityErrors: (_errors: string[], _totalCount: number) => Promise<void>;
+        /**
+         * The backup holds an oversold sale (more shares sold than held at its
+         * date). The import is refused before any confirmation or write.
+         *
+         * @param _companies - The affected stocks' company names (`#cID` when blank).
+         */
+        onOversoldStocks: (_companies: string[]) => Promise<void>;
         confirmUndatedBookings: (_counts: ImportCounts) => Promise<boolean>;
         confirmProceed: (_counts: ImportCounts, _existingCounts: ImportCounts) => Promise<boolean>;
         /**
@@ -87,6 +95,20 @@ export async function importDatabaseUsecase(
                 dataIntegrityErrors.length
             );
 
+            deps.runtime.resetTeleport();
+            return;
+        }
+
+        // Refused, not confirmed: an oversold sale has no cost basis, so the
+        // win/loss dialog and the invested amount would disagree, and the next
+        // export would refuse the data anyway. The booking usecases refuse to
+        // create one and the export refuses to write one; this closes the last
+        // way in. Checked on the normalized data the import would write, and
+        // before both confirmations, so the user is never asked to wipe their
+        // database for a file that is then rejected.
+        const oversold = findOversoldStocks(normalizeModernBackup(backup));
+        if (oversold.length > 0) {
+            await input.onOversoldStocks(oversold.map((s) => s.cCompany || `#${s.cID}`));
             deps.runtime.resetTeleport();
             return;
         }

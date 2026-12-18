@@ -7,8 +7,15 @@
 import {describe, expect, it, vi} from "vitest";
 import {importDatabaseUsecase} from "@/app/usecases/backup/import";
 import type {ImportDatabaseUsecaseDeps} from "@/app/usecases/backup/import";
-import {INDEXED_DB} from "@/domain/constants";
-import {createRecordsPortMock, createSetStorageMock, makeAccountDb, makeBookingDb} from "@test/usecases";
+import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
+import {
+    createRecordsPortMock,
+    createSetStorageMock,
+    makeAccountDb,
+    makeBookingDb,
+    makeBookingTypeDb,
+    makeStockDb
+} from "@test/usecases";
 
 const MODERN = INDEXED_DB.CURRENT_VERSION;
 
@@ -19,6 +26,7 @@ function makeInput(overrides: Partial<Parameters<typeof importDatabaseUsecase>[1
         onResetFileInput: vi.fn(),
         onInvalidBackup: vi.fn().mockResolvedValue(undefined),
         onIntegrityErrors: vi.fn().mockResolvedValue(undefined),
+        onOversoldStocks: vi.fn().mockResolvedValue(undefined),
         confirmUndatedBookings: vi.fn().mockResolvedValue(true),
         confirmProceed: vi.fn().mockResolvedValue(true),
         prepareRollback: vi.fn().mockResolvedValue(true),
@@ -100,6 +108,58 @@ describe("usecases/backup/import", () => {
         );
         expect(deps.runtime.resetTeleport).toHaveBeenCalledTimes(1);
         expect(deps.atomicImport).not.toHaveBeenCalled();
+    });
+
+    it("refuses a backup with an oversold sale before any confirmation or write, naming the stock", async () => {
+        const backup = {
+            sm: {cVersion: "1", cDBVersion: MODERN, cEngine: "x"},
+            accounts: [makeAccountDb({cID: 1})],
+            stocks: [makeStockDb({cID: 5, cCompany: "Oversold AG", cAccountNumberID: 1})],
+            bookingTypes: [
+                makeBookingTypeDb({cID: 1, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.BUY}),
+                makeBookingTypeDb({cID: 2, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.SELL})
+            ],
+            bookings: [
+                makeBookingDb({cID: 1, cStockID: 5, cBookingTypeID: 1, cCount: 10, cBookDate: "2024-01-01"}),
+                makeBookingDb({cID: 2, cStockID: 5, cBookingTypeID: 2, cCount: 15, cBookDate: "2024-01-02"})
+            ]
+        };
+        const {deps, settings, setStorage} = makeDeps({backup, validation: {isValid: true, version: MODERN}, originalActiveId: 3});
+        const input = makeInput();
+
+        await importDatabaseUsecase(deps, input);
+
+        expect(input.onOversoldStocks).toHaveBeenCalledWith(["Oversold AG"]);
+        expect(input.confirmUndatedBookings).not.toHaveBeenCalled();
+        expect(input.confirmProceed).not.toHaveBeenCalled();
+        expect(input.prepareRollback).not.toHaveBeenCalled();
+        expect(deps.atomicImport).not.toHaveBeenCalled();
+        expect(setStorage).not.toHaveBeenCalled();
+        expect(settings.activeAccountId).toBe(3);
+        expect(input.onError).not.toHaveBeenCalled();
+    });
+
+    it("imports a backup whose sales are all covered", async () => {
+        const backup = {
+            sm: {cVersion: "1", cDBVersion: MODERN, cEngine: "x"},
+            accounts: [makeAccountDb({cID: 1})],
+            stocks: [makeStockDb({cID: 5, cAccountNumberID: 1})],
+            bookingTypes: [
+                makeBookingTypeDb({cID: 1, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.BUY}),
+                makeBookingTypeDb({cID: 2, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.SELL})
+            ],
+            bookings: [
+                makeBookingDb({cID: 1, cStockID: 5, cBookingTypeID: 1, cCount: 10, cBookDate: "2024-01-01"}),
+                makeBookingDb({cID: 2, cStockID: 5, cBookingTypeID: 2, cCount: 10, cBookDate: "2024-01-02"})
+            ]
+        };
+        const {deps} = makeDeps({backup, validation: {isValid: true, version: MODERN}});
+        const input = makeInput();
+
+        await importDatabaseUsecase(deps, input);
+
+        expect(input.onOversoldStocks).not.toHaveBeenCalled();
+        expect(deps.atomicImport).toHaveBeenCalledTimes(1);
     });
 
     it("does not count the cID-0 placeholder stock as existing data", async () => {

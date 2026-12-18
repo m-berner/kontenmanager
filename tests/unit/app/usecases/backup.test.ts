@@ -125,6 +125,7 @@ describe("usecases/backup helpers", () => {
                 onResetFileInput: vi.fn(),
                 onInvalidBackup: vi.fn(),
                 onIntegrityErrors: vi.fn(),
+                onOversoldStocks: vi.fn(),
                 confirmUndatedBookings: vi.fn().mockResolvedValue(true),
                 confirmProceed: vi.fn().mockResolvedValue(true),
                 prepareRollback: vi.fn().mockResolvedValue(true),
