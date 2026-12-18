@@ -274,7 +274,7 @@
     },
     "nameRules": {
       "required": "Name ist erforderlich",
-      "length": "2 bis 32 Zeichen",
+      "length": "2 bis 32 Zeichen (ohne Leerzeichen)",
       "begin": "Erstes Zeichen muss ein Buchstabe oder eine Ziffer sein"
     },
     "swiftRules": {

@@ -516,7 +516,7 @@
     },
     "nameRules": {
       "required": "Name is required",
-      "length": "2 to 32 characters",
+      "length": "2 to 32 characters, not counting spaces",
       "begin": "The first character must be a letter or a digit"
     },
     "swiftRules": {
