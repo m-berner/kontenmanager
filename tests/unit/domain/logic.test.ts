@@ -299,6 +299,18 @@ describe("DomainLogic", () => {
             expect(DomainLogic.calculateInvestByStockId(bookings as BookingDb[], 5, bookingTypes)).toBe(300);
         });
 
+        it("agrees with calculateInvestByStockId for same-day buys, whatever the array order", () => {
+            const buy1 = {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 1000, cBookDate: "2020-01-01"};
+            const buy2 = {cID: 2, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 1100, cBookDate: "2020-01-01"};
+            const sell = {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 10, cCredit: 1200, cBookDate: "2020-06-01"};
+            // Loaded from the DB (id order) vs. added this session (prepended):
+            // the held lot must be the newer one (id 2) either way.
+            for (const bookings of [[buy1, buy2, sell], [sell, buy2, buy1]] as Partial<BookingDb>[][]) {
+                expect(run(bookings)[0].winLoss).toBe(200);
+                expect(DomainLogic.calculateInvestByStockId(bookings as BookingDb[], 5, bookingTypes)).toBe(1100);
+            }
+        });
+
         it("returns an empty list for a stock without sales", () => {
             expect(run([
                 {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2020-01-01"}

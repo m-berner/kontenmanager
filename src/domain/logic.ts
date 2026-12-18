@@ -181,7 +181,14 @@ export function calculateInvestByStockId(
         // blank cBookDate made that subtraction return NaN, which left the sort
         // order arbitrary for EVERY lot — silently attributing the cost basis to
         // the wrong ones. See the comparator's own doc comment.
-        .sort((a, b) => compareIsoDateDesc(a.cBookDate, b.cBookDate))
+        //
+        // `b.cID - a.cID` breaks same-day ties: the higher id is the newer lot,
+        // so it is the one still held. Without it, same-day lots kept the array's
+        // order, which differs by origin — loaded bookings arrive oldest-id-first,
+        // ones added this session are prepended — so the invested amount (and
+        // mChange with it) changed on reload. It also matches
+        // getRealizedWinLossByStockId, which sells the lower id first.
+        .sort((a, b) => compareIsoDateDesc(a.cBookDate, b.cBookDate) || b.cID - a.cID)
         .reduce((acc, entry) => {
             const prev = runningCount;
             runningCount += entry.cCount;
