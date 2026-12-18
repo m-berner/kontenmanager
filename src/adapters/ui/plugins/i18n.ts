@@ -43,29 +43,36 @@ const i18nConfig = {
         "de-DE": deDE,
         "en-US": enUS
     },
+    // Every format pins timeZone "UTC": the app's dates are calendar days
+    // stored as ISO strings and turned into UTC-midnight Dates (utcDate), so
+    // formatting them in the system time zone showed every date one day early
+    // west of UTC (2024-01-15 rendered as "Jan 14, 2024" in New York). No
+    // format here is used for a real point-in-time timestamp.
     datetimeFormats: {
         "de-DE": {
-            numeric: {day: "numeric", month: "numeric", year: "numeric"},
-            short: {day: "numeric", month: "short", year: "numeric"},
+            numeric: {day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC"},
+            short: {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"},
             long: {
                 day: "numeric",
                 month: "short",
                 year: "numeric",
                 weekday: "short",
                 hour: "numeric",
-                minute: "numeric"
+                minute: "numeric",
+                timeZone: "UTC"
             }
         },
         "en-US": {
-            numeric: {year: "numeric", month: "numeric", day: "numeric"},
-            short: {year: "numeric", month: "short", day: "numeric"},
+            numeric: {year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC"},
+            short: {year: "numeric", month: "short", day: "numeric", timeZone: "UTC"},
             long: {
                 year: "numeric",
                 month: "short",
                 day: "numeric",
                 weekday: "short",
                 hour: "numeric",
-                minute: "numeric"
+                minute: "numeric",
+                timeZone: "UTC"
             }
         }
     },
