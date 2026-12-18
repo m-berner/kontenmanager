@@ -58,6 +58,7 @@ describe("Settings Store", () => {
             [BROWSER_STORAGE.BOOKINGS_PER_PAGE.key]: 15,
             [BROWSER_STORAGE.STOCKS_PER_PAGE.key]: 20,
             [BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key]: 25,
+            [BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key]: 27,
             [BROWSER_STORAGE.SUMS_PER_PAGE.key]: 30,
             [BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key]: 42,
             [BROWSER_STORAGE.SERVICE.key]: "alphavantage",
@@ -75,6 +76,7 @@ describe("Settings Store", () => {
         expect(store.bookingsPerPage).toBe(15);
         expect(store.stocksPerPage).toBe(20);
         expect(store.dividendsPerPage).toBe(25);
+        expect(store.winLossPerPage).toBe(27);
         expect(store.sumsPerPage).toBe(30);
         expect(store.activeAccountId).toBe(42);
         expect(store.service).toBe("alphavantage");
@@ -108,6 +110,13 @@ describe("Settings Store", () => {
         expect(mockSetStorage).toHaveBeenCalledWith(
             BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key,
             22
+        );
+
+        await store.setWinLossPerPage(14);
+        expect(store.winLossPerPage).toBe(14);
+        expect(mockSetStorage).toHaveBeenCalledWith(
+            BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key,
+            14
         );
 
         await store.setSumsPerPage(7);

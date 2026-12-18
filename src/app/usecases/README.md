@@ -80,12 +80,13 @@ Every other `HeaderBar.vue` action that isn't an add/edit/delete triple also has
 | Refresh Quotes (Update Quote) | Company                       | [`docs/update-quote.md`](docs/update-quote.md)       |
 | Fade In Stock                 | Company                       | [`docs/fade-in-stock.md`](docs/fade-in-stock.md)     |
 
-Two `DotMenu.vue` row actions (dispatched via `useMenu.ts`, never from a `HeaderBar.vue` icon) round
+Three `DotMenu.vue` row actions (dispatched via `useMenu.ts`, never from a `HeaderBar.vue` icon) round
 out CompanyContent's stock-row menu:
 
 | Action         | Doc                                                                                               |
 |----------------|---------------------------------------------------------------------------------------------------|
 | Show Dividends | [`docs/show-dividend.md`](docs/show-dividend.md)                                                  |
+| Show Win/Loss  | [`docs/show-win-loss.md`](docs/show-win-loss.md)                                                  |
 | Open Link      | *(not documented — a two-line `sanitizeExternalUrl` + `window.open` call, no dialog, no usecase)* |
 
 Not documented as their own flow: `home`/`company` (a one-line `runtime.setCurrentView` view switch)
@@ -898,6 +899,32 @@ are added/removed.
 
 ---
 
+#### 7.4 Win/Loss View
+
+*Detailed walkthrough: [`docs/show-win-loss.md`](docs/show-win-loss.md)*
+
+**User actions:**
+
+1. Row action menu on a stock → **Win/loss overview**
+
+**Processing:**
+
+```
+ShowWinLoss dialog opens (dialogOk: false — read-only, no OK button)
+    └─ domain/logic.ts: getRealizedWinLossByStockId(bookings, stockId, bookingTypes)
+        ├─ Resolves the account's buy/sell types by cRole
+        ├─ Walks the stock's BUY/SELL bookings oldest-first (same day: buys first)
+        ├─ Each SELL consumes the oldest remaining BUY lots (FIFO)
+        └─ One row per SELL: date, count, proceeds (cCredit), price gain
+           (cCredit − consumed lots' pro-rata cDebit), or "purchase cost unknown"
+           when earlier buys don't cover the sold count
+```
+
+Price gain only — fees, taxes and soli are separate booking fields and are not included. A total
+row sums every sale with a known cost.
+
+---
+
 ### 8. Data Export (Backup)
 
 *Detailed walkthrough: [`docs/export-database.md`](docs/export-database.md)*
@@ -1235,6 +1262,7 @@ each workflow to its covering spec/test so regressions surface where the behavio
 | 7.1 Accounting View                  | `dialog-actions.spec.ts`                       | `showAccounting: opens a read-only dialog with accounting figures, then closes`                                                                        |
 | 7.2 Dividend View                    | `dialog-actions.spec.ts`                       | `showDividend: opens the read-only dividend dialog for a stock, then closes` (fixture has no dividend booking, so this exercises the empty-state path) |
 | 7.3 Portfolio Calculations           | `dialog-actions.spec.ts`                       | `portfolioDepotSum: shows the depot chip with a value on the Company view`                                                                             |
+| 7.4 Win/Loss View                    | `dialog-actions.spec.ts`                       | `showWinLoss: opens the read-only win/loss dialog for a stock, then closes` (fixture has no sell booking, so this exercises the empty-state path)       |
 | 8. Data Export (Backup)              | `dialog-actions.spec.ts`                       | `exportDatabase: triggers a download with the current data`                                                                                            |
 | 9. Data Import (Restore)             | `happy-path.spec.ts`                           | `happy path (firefox): import backup and see Company content`                                                                                          |
 | 10.1 Theme Change                    | `options-page.spec.ts`                         | `themeSelector: changes the active skin and persists it to storage`                                                                                    |

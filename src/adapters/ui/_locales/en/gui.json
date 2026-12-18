@@ -151,6 +151,17 @@
         "itemsPerPageText": "Entries per page",
         "noDataText": "No dividends received yet"
       },
+      "showWinLoss": {
+        "title": "Win/loss overview",
+        "dateLabel": "Sale date",
+        "countLabel": "Count",
+        "proceedsLabel": "Sale proceeds",
+        "winLossLabel": "Price gain",
+        "itemsPerPageText": "Entries per page",
+        "noDataText": "No sales yet",
+        "unknownCost": "Purchase cost unknown",
+        "total": "Total"
+      },
       "updateAccount": {
         "title": "Update bank account",
         "messages": {
@@ -337,6 +348,7 @@
         "menuItems": {
           "delete": "Delete company",
           "dividend": "Dividend overview",
+          "winLoss": "Win/loss overview",
           "update": "Update company",
           "link": "Open external link"
         },

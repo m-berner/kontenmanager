@@ -151,6 +151,17 @@
         "itemsPerPageText": "Einträge pro Seite",
         "noDataText": "Bisher keine Dividende erhalten"
       },
+      "showWinLoss": {
+        "title": "Gewinn/Verlust Übersicht",
+        "dateLabel": "Verkaufsdatum",
+        "countLabel": "Anzahl",
+        "proceedsLabel": "Verkaufserlös",
+        "winLossLabel": "Kurs-Gewinn",
+        "itemsPerPageText": "Einträge pro Seite",
+        "noDataText": "Bisher keine Verkäufe",
+        "unknownCost": "Kaufkosten unbekannt",
+        "total": "Summe"
+      },
       "updateAccount": {
         "title": "Bankkonto aktualisieren",
         "messages": {
@@ -387,6 +398,7 @@
         "menuItems": {
           "delete": "Unternehmen löschen",
           "dividend": "Dividenden Übersicht",
+          "winLoss": "Gewinn/Verlust Übersicht",
           "update": "Unternehmen aktualisieren",
           "link": "Externen Link öffnen"
         },

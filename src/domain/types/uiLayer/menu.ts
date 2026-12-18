@@ -18,6 +18,7 @@ export type MenuActionType =
     | "updateStock"
     | "deleteStock"
     | "showDividend"
+    | "showWinLoss"
     | "openLink"
     | "fadeInStock"
     | "addAccount"

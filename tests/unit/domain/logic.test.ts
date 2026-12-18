@@ -235,6 +235,77 @@ describe("DomainLogic", () => {
         });
     });
 
+    describe("getRealizedWinLossByStockId", () => {
+        const bookingTypes = [
+            {cID: 41, cRole: "buy" as const},
+            {cID: 42, cRole: "sell" as const},
+            {cID: 43, cRole: "dividend" as const}
+        ];
+        const run = (bookings: Partial<BookingDb>[], stockId = 5) =>
+            DomainLogic.getRealizedWinLossByStockId(bookings as BookingDb[], stockId, bookingTypes);
+
+        it("charges each sale the cost of the OLDEST remaining lots (FIFO), newest sale first", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2020-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 200, cBookDate: "2021-01-01"},
+                // 15 sold: all of lot 1 (100) + half of lot 2 (100) = 200 cost.
+                {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 15, cCredit: 450, cBookDate: "2022-01-01"},
+                // 5 sold: the rest of lot 2 = 100 cost.
+                {cID: 4, cStockID: 5, cBookingTypeID: 42, cCount: 5, cCredit: 60, cBookDate: "2023-01-01"},
+                // Other stock and a dividend: ignored.
+                {cID: 5, cStockID: 6, cBookingTypeID: 42, cCount: 1, cCredit: 999, cBookDate: "2023-01-01"},
+                {cID: 6, cStockID: 5, cBookingTypeID: 43, cCount: 0, cCredit: 7, cBookDate: "2023-01-01"}
+            ];
+
+            expect(run(bookings)).toEqual([
+                {id: 4, bookDate: "2023-01-01", count: 5, proceeds: 60, winLoss: -40},
+                {id: 3, bookDate: "2022-01-01", count: 15, proceeds: 450, winLoss: 250}
+            ]);
+        });
+
+        it("does not depend on the order bookings arrive in", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 15, cCredit: 450, cBookDate: "2022-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 200, cBookDate: "2021-01-01"},
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2020-01-01"}
+            ];
+            expect(run(bookings)[0].winLoss).toBe(250);
+        });
+
+        it("lets a same-day buy cover a same-day sale (day trade)", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 2, cStockID: 5, cBookingTypeID: 42, cCount: 10, cCredit: 120, cBookDate: "2024-05-02"},
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2024-05-02"}
+            ];
+            expect(run(bookings)[0].winLoss).toBe(20);
+        });
+
+        it("reports an unknown (null) win/loss instead of zero cost when buys do not cover the sale", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 5, cDebit: 50, cBookDate: "2020-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 42, cCount: 10, cCredit: 200, cBookDate: "2021-01-01"}
+            ];
+            expect(run(bookings)[0].winLoss).toBeNull();
+        });
+
+        it("agrees with calculateInvestByStockId on which lots remain held", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2020-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 300, cBookDate: "2021-01-01"},
+                {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 10, cCredit: 250, cBookDate: "2022-01-01"}
+            ];
+            // Sold lot 1 (cost 100) -> gain 150; lot 2 (300) still held.
+            expect(run(bookings)[0].winLoss).toBe(150);
+            expect(DomainLogic.calculateInvestByStockId(bookings as BookingDb[], 5, bookingTypes)).toBe(300);
+        });
+
+        it("returns an empty list for a stock without sales", () => {
+            expect(run([
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2020-01-01"}
+            ])).toEqual([]);
+        });
+    });
+
     describe("applyBookingRoleInvariants", () => {
         const bookingTypes = [
             {cID: 41, cRole: "buy" as const},

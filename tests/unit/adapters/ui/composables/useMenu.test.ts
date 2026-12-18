@@ -115,6 +115,7 @@ describe("useMenuAction", () => {
         const {hasAction} = useMenuAction();
         expect(hasAction("updateBooking")).toBe(true);
         expect(hasAction("openLink")).toBe(true);
+        expect(hasAction("showWinLoss")).toBe(true);
         expect(hasAction("notARealAction")).toBe(false);
     });
 

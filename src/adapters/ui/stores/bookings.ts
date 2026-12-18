@@ -16,7 +16,8 @@ import {
     calculateSumFees,
     calculateSumTaxes,
     calculateTotalSum,
-    getDividendBookingsByStockId
+    getDividendBookingsByStockId,
+    getRealizedWinLossByStockId
 } from "@/domain/logic";
 import type {BookingDb, BookingTypeDb} from "@/domain/types";
 import {isValidISODate, log, utcDate} from "@/domain/utils/utils";
@@ -188,6 +189,17 @@ export const useBookingsStore = defineStore("bookings", function () {
     });
 
     /**
+     * Realized price gain/loss per SELL booking of a specific stock (FIFO).
+     *
+     * @param ident - The stock ID.
+     * @param bookingTypes - The account's own booking types (to resolve Buy/Sell ids).
+     * @returns One entry per SELL booking, newest first — see `getRealizedWinLossByStockId`.
+     */
+    const winLossByStockId = computed(() => (ident: number, bookingTypes: BookingTypeDb[]) => {
+        return getRealizedWinLossByStockId(items.value, ident, bookingTypes);
+    });
+
+    /**
      * Set of all years that have at least one booking.
      *
      * `isValidISODate` first: the `Number.isFinite` filter below catches the
@@ -276,6 +288,7 @@ export const useBookingsStore = defineStore("bookings", function () {
         portfolioByStockId,
         investByStockId,
         dividendsByStockId,
+        winLossByStockId,
         add,
         update,
         remove,

@@ -9,6 +9,12 @@ export const TRANSLATION_KEYS = {
     DIVIDEND_YEAR: "components.dialogs.showDividend.yearLabel",
     DIVIDEND_SUM: "components.dialogs.showDividend.sumLabel",
 
+    // Win/loss
+    WIN_LOSS_DATE: "components.dialogs.showWinLoss.dateLabel",
+    WIN_LOSS_COUNT: "components.dialogs.showWinLoss.countLabel",
+    WIN_LOSS_PROCEEDS: "components.dialogs.showWinLoss.proceedsLabel",
+    WIN_LOSS_SUM: "components.dialogs.showWinLoss.winLossLabel",
+
     // Accounting
     ACCOUNTING_NAME: "components.dialogs.showAccounting.nameLabel",
     ACCOUNTING_SUM: "components.dialogs.showAccounting.sumLabel",
@@ -59,6 +65,7 @@ export const TRANSLATION_KEYS = {
     COMPANY_MENU_UPDATE: "views.companyContent.stocksTable.menuItems.update",
     COMPANY_MENU_DELETE: "views.companyContent.stocksTable.menuItems.delete",
     COMPANY_MENU_DIVIDEND: "views.companyContent.stocksTable.menuItems.dividend",
+    COMPANY_MENU_WIN_LOSS: "views.companyContent.stocksTable.menuItems.winLoss",
     COMPANY_MENU_LINK: "views.companyContent.stocksTable.menuItems.link",
 
     // Materials

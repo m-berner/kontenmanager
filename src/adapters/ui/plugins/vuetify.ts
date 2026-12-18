@@ -50,6 +50,7 @@ import {
     mdiMagnify,
     mdiPlus,
     mdiReload,
+    mdiScaleBalance,
     mdiShieldAccount,
     mdiStoreEdit
 } from "@mdi/js";
@@ -286,6 +287,7 @@ export const vuetify = createVuetify({
             updateAccount: mdiAccountEdit,
             deleteAccount: mdiAccountRemove,
             showDividend: mdiBellPlus,
+            showWinLoss: mdiScaleBalance,
             error: mdiAlertCircle,
             warning: mdiAlert,
             success: mdiCheckCircle,

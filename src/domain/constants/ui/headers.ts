@@ -25,6 +25,14 @@ export const createDividendHeaders = (t: (_key: string) => string): readonly Hea
         createHeaderItem(t, TRANSLATION_KEYS.DIVIDEND_SUM, "sum")
     ] as const;
 
+export const createWinLossHeaders = (t: (_key: string) => string): readonly HeaderItem[] =>
+    [
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_DATE, "bookDate"),
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_COUNT, "count"),
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_PROCEEDS, "proceeds"),
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_SUM, "winLoss")
+    ] as const;
+
 export const createAccountingHeaders = (t: (_key: string) => string): readonly HeaderItem[] =>
     [
         createHeaderItem(t, TRANSLATION_KEYS.ACCOUNTING_NAME, "name"),
