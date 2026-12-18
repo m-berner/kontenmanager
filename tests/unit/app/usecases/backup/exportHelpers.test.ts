@@ -10,12 +10,52 @@ import {
     createExportMetadata,
     estimateSizeKb,
     findExportConsistencyIssues,
+    findOversoldStocks,
     hasExportConsistencyIssues
 } from "@/app/usecases/backup/exportHelpers";
-import {INDEXED_DB} from "@/domain/constants";
+import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
 import {makeAccountDb, makeBookingDb, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 
 describe("usecases/backup/exportHelpers", () => {
+    describe("findOversoldStocks", () => {
+        // Two accounts with their own buy/sell types: type ids are global, so
+        // a stock must be replayed with its own account's types only.
+        const bookingTypes = [
+            makeBookingTypeDb({cID: 1, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.BUY}),
+            makeBookingTypeDb({cID: 2, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.SELL}),
+            makeBookingTypeDb({cID: 3, cAccountNumberID: 2, cRole: BOOKING_TYPE_ROLE.BUY}),
+            makeBookingTypeDb({cID: 4, cAccountNumberID: 2, cRole: BOOKING_TYPE_ROLE.SELL})
+        ];
+        const stocks = [
+            makeStockDb({cID: 10, cCompany: "Alpha", cAccountNumberID: 1}),
+            makeStockDb({cID: 11, cCompany: "Beta", cAccountNumberID: 1}),
+            makeStockDb({cID: 20, cCompany: "Gamma", cAccountNumberID: 2})
+        ];
+        const b = (cID: number, cStockID: number, cBookingTypeID: number, cCount: number, cBookDate: string, cAccountNumberID = 1) =>
+            makeBookingDb({cID, cStockID, cBookingTypeID, cCount, cBookDate, cAccountNumberID});
+
+        it("returns the stocks with an oversold sale, and none for a clean database", () => {
+            const bookings = [
+                b(1, 10, 1, 10, "2024-01-01"),
+                b(2, 10, 2, 15, "2024-01-02"),  // Alpha: oversold
+                b(3, 10, 1, 10, "2024-01-03"),
+                b(4, 11, 1, 10, "2024-01-01"),
+                b(5, 11, 2, 10, "2024-01-02"),  // Beta: sells exactly the holding
+                b(6, 20, 3, 5, "2024-01-01", 2),
+                b(7, 20, 4, 5, "2024-01-02", 2) // Gamma: fine, account 2's types
+            ];
+            expect(findOversoldStocks({bookings, stocks, bookingTypes})).toEqual([{cID: 10, cCompany: "Alpha"}]);
+            expect(findOversoldStocks({bookings: bookings.filter((x) => x.cID !== 2), stocks, bookingTypes})).toEqual([]);
+        });
+
+        it("does not read another account's type ids as this stock's buy/sell", () => {
+            // Type 3 is account 2's BUY. On account 1's stock it is no trade at
+            // all, so the sale of 5 is uncovered.
+            const bookings = [b(1, 10, 3, 5, "2024-01-01"), b(2, 10, 2, 5, "2024-01-02")];
+            expect(findOversoldStocks({bookings, stocks, bookingTypes})).toEqual([{cID: 10, cCompany: "Alpha"}]);
+        });
+    });
+
     describe("createExportFilename", () => {
         it("combines the date prefix, current DB version, and DB name", () => {
             expect(createExportFilename("2026-01-15")).toBe(

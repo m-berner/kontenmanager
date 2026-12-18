@@ -43,6 +43,9 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
     `removeBookingUsecase` refuses such a delete (`xx_oversold_delete`), all via
     `findOversoldSaleIds` in `src/domain/logic.ts`. Sales that were already oversold do not block
     a change, so they can be repaired.
+  - **Export refuses oversold data:** `exportDatabaseUsecase` cancels with `xx_export_oversold`
+    and names the affected companies (`findOversoldStocks` in
+    `src/app/usecases/backup/exportHelpers.ts`), so a backup never carries an oversell.
   - Still open: importing a backup is not guarded. The 2026-12-18 backup
     (`2026-12-18_30_kontenmanager.db.json`) was checked and contains no oversells.
 

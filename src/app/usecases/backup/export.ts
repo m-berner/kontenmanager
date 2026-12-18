@@ -18,6 +18,7 @@ import {
     createExportMetadata,
     estimateSizeKb,
     findExportConsistencyIssues,
+    findOversoldStocks,
     hasExportConsistencyIssues
 } from "./exportHelpers";
 
@@ -95,6 +96,24 @@ export async function exportDatabaseUsecase(
 
     if (hasExportConsistencyIssues(issues)) {
         throw appError(ERROR_DEFINITIONS.EXPORT_DATABASE.A.CODE, ERROR_CATEGORY.DATABASE, false);
+    }
+
+    // An oversold sale (more shares sold than held at its date) would be
+    // copied into the backup unchanged. The booking usecases refuse to create
+    // one, so any found here predates those guards or came in by import.
+    // Refused before anything is written, and the affected companies are
+    // appended to the message: the user has to find and fix those bookings,
+    // and a bare "export cancelled" gives them nowhere to start.
+    const oversold = findOversoldStocks({bookings, stocks, bookingTypes});
+    if (oversold.length > 0) {
+        const error = appError(
+            "xx_export_oversold",
+            ERROR_CATEGORY.VALIDATION,
+            false,
+            {stockIds: oversold.map((s) => s.cID)}
+        );
+        error.message = `${error.message}\n${oversold.map((s) => s.cCompany || `#${s.cID}`).join(", ")}`;
+        throw error;
     }
 
     const metaData = createExportMetadata(deps.browserAdapter.manifest().version);

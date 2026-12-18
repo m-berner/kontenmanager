@@ -35,6 +35,9 @@
   "xx_form_invalid": {
     "message": "Bitte korrigieren Sie die markierten Felder vor dem Speichern."
   },
+  "xx_export_oversold": {
+    "message": "Export abgebrochen: Bei diesen Aktien wird in einem Verkauf mehr verkauft, als zu dessen Datum im Bestand ist. Bitte korrigieren Sie die Buchungen und exportieren Sie erneut."
+  },
   "xx_oversold_delete": {
     "message": "Die Buchung wurde nicht gelöscht: Danach würden bei einem Verkauf mehr Stücke verkauft, als zu dessen Datum im Bestand sind."
   },

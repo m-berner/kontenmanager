@@ -8,7 +8,7 @@ import {describe, expect, it, vi} from "vitest";
 import {exportDatabaseUsecase} from "@/app/usecases/backup/export";
 import {makeAccountDb, makeBookingDb, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 import type {ExportDatabaseUsecaseDeps} from "@/app/usecases/backup/export";
-import {ERROR_CATEGORY} from "@/domain/constants";
+import {BOOKING_TYPE_ROLE, ERROR_CATEGORY} from "@/domain/constants";
 import {ERROR_DEFINITIONS} from "@/domain/errors";
 import type {RecordsDbData} from "@/domain/types";
 
@@ -184,5 +184,32 @@ describe("usecases/backup/export", () => {
 
         expect(writeBufferToFile).toHaveBeenCalledTimes(1);
         expect(res.cancelled).toBe(false);
+    });
+
+    it("cancels the export, writing nothing, when a stock is oversold, and names the stock", async () => {
+        const {deps, writeBufferToFile} = makeDeps({
+            records: {
+                stocksDB: [makeStockDb({cID: 5, cCompany: "Oversold AG", cAccountNumberID: 1})],
+                bookingTypesDB: [
+                    makeBookingTypeDb({cID: 1, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.BUY}),
+                    makeBookingTypeDb({cID: 2, cAccountNumberID: 1, cRole: BOOKING_TYPE_ROLE.SELL})
+                ],
+                bookingsDB: [
+                    makeBookingDb({cID: 1, cStockID: 5, cBookingTypeID: 1, cCount: 10, cBookDate: "2024-01-01"}),
+                    makeBookingDb({cID: 2, cStockID: 5, cBookingTypeID: 2, cCount: 15, cBookDate: "2024-01-02"})
+                ]
+            }
+        });
+
+        const err = await exportDatabaseUsecase(deps, {
+            filename: "backup.json",
+            confirmLargeFile: vi.fn(),
+            notifyEstimatedSize: vi.fn()
+        }).catch((e: unknown) => e);
+
+        expect(err).toMatchObject({code: "xx_export_oversold", category: ERROR_CATEGORY.VALIDATION});
+        expect((err as Error).message).toContain("Oversold AG");
+        expect(deps.importExportAdapter.stringifyDatabase).not.toHaveBeenCalled();
+        expect(writeBufferToFile).not.toHaveBeenCalled();
     });
 });

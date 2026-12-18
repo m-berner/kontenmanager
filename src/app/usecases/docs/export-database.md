@@ -16,7 +16,7 @@ mechanism.
 | Dialog component    | `/src/adapters/ui/components/dialogs/ExportDatabase.vue`                                                       | A read-only text preview plus an OK button; all logic lives in the controller                            |
 | Dialog controller   | `/src/adapters/ui/composables/useExportDialog.ts` (`useExportDatabaseDialogController`)                        | Builds the filename, wires the usecase's confirmation callbacks to `alertAdapter`                        |
 | Usecase             | `/src/app/usecases/backup/export.ts` (`exportDatabaseUsecase`)                                                 | Reads the whole DB in one transaction, checks consistency, serializes, verifies, writes                  |
-| Consistency checks  | `/src/app/usecases/backup/exportHelpers.ts` (`findExportConsistencyIssues`, `hasExportConsistencyIssues`)      | Wraps the shared `findReferentialIssues` — the same check the *import* side runs                         |
+| Consistency checks  | `/src/app/usecases/backup/exportHelpers.ts` (`findExportConsistencyIssues`, `hasExportConsistencyIssues`, `findOversoldStocks`) | Wraps the shared `findReferentialIssues` — the same check the *import* side runs                         |
 | Filename/metadata   | `/src/app/usecases/backup/exportHelpers.ts` (`createExportFilename`, `createExportMetadata`, `estimateSizeKb`) | `{isoDate}_{dbVersion}_{dbName}.json`, the `sm` metadata block, UTF-8 byte-length estimation             |
 | Database snapshot   | `/src/adapters/driven/database/...` (`databaseAdapter.getAllRecords`)                                          | One transaction reading all four stores at a single point in time                                        |
 | Serialization       | `/src/adapters/driven/...` (`importExportAdapter.stringifyDatabase`, `verifyExportIntegrity`)                  | Builds the JSON string and re-parses it as a sanity check before writing                                 |
@@ -95,11 +95,19 @@ right now.
    error code, which told a user exporting immediately after a fresh install that their (nonexistent) data had "failed
    validation" — the refusal was right, the diagnosis
    was not.
-4. **Serialize and self-verify**: `importExportAdapter.stringifyDatabase(...)` builds the
+4. **Oversell check**: `findOversoldStocks` replays each stock's buys and sells with its
+   own account's booking types (`findOversoldSaleIds`, the same check the booking
+   add/update/delete usecases run). If any sale sells more shares than are held at its
+   date, the export throws `xx_export_oversold` under `ERROR_CATEGORY.VALIDATION` before
+   anything is serialized or written. The affected companies are appended to the
+   message so the user knows which bookings to correct. The booking usecases already
+   refuse to create an oversell, so this catches data from before those guards or from
+   an imported backup.
+5. **Serialize and self-verify**: `importExportAdapter.stringifyDatabase(...)` builds the
    JSON string, then `verifyExportIntegrity(dataString)` re-parses that *exact* string as
    a sanity check before anything is written — not a parse of some other representation
    of the same data.
-5. **Size gate, in two tiers**:
+6. **Size gate, in two tiers**:
     - Above `MAX_EXPORT_SIZE_KB` (`INDEXED_DB.MAX_FILE_SIZE / 1024`, i.e. 64 MB) the export
       is refused outright (`EXPORT_DATABASE.TOO_LARGE`). This cap is deliberately the **same** number the import side
       enforces (`useImportDialog.validateFile` and
@@ -111,7 +119,7 @@ right now.
       `input.confirmLargeFile(estimatedSize)` asks the user to proceed; below it,
       `input.notifyEstimatedSize` just informs them of the size. Declining the large-file
       confirmation returns `{cancelled: true}` without writing anything.
-6. **Write**: `browserAdapter.writeBufferToFile(exportData, filename)` triggers the
+7. **Write**: `browserAdapter.writeBufferToFile(exportData, filename)` triggers the
    browser's download mechanism, then `runtime.resetTeleport()` closes the dialog.
 
 ### 5. Confirmation callbacks — the same busy-dialog handling as everywhere else
@@ -151,8 +159,8 @@ sequenceDiagram
     ED->>EC: run()
     EC->>UC: exportDatabaseUsecase({filename, notifyEstimatedSize, confirmLargeFile})
     UC->>DB: getAllRecords() — one transaction
-    UC->>UC: findExportConsistencyIssues(...)
-    alt inconsistent or empty
+    UC->>UC: findExportConsistencyIssues(...) + findOversoldStocks(...)
+    alt inconsistent, empty, or oversold
         UC-->>ED: throws
     else consistent
         UC->>IE: stringifyDatabase(...) + verifyExportIntegrity(...)
