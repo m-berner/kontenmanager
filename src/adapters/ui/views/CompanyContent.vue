@@ -21,7 +21,7 @@ import {
   PORTFOLIO
 } from "@/domain/constants";
 import type {StockItem} from "@/domain/types";
-import {log, winLossClass} from "@/domain/utils/utils";
+import {isValidISODate, log, utcDate, winLossClass} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import DotMenu from "@/adapters/ui/components/DotMenu.vue";
@@ -60,7 +60,13 @@ const isAbortError = (err: unknown): boolean => {
 };
 
 /**
- * Validates whether a date string represents a valid date after the epoch.
+ * Validates whether a date string is a real YYYY-MM-DD day after the epoch.
+ *
+ * Strict ISO parsing via isValidISODate/utcDate, like HomeContent and the
+ * dividend/win-loss dialogs. `new Date(str)` accepted any string: a
+ * date-time like "2024-05-15T00:00:00" (from an imported backup) parsed as
+ * LOCAL midnight and, formatted in UTC, showed the previous day east of UTC,
+ * and "2024-02-31" rolled over to March instead of being rejected.
  *
  * @param {string} dateString - ISO date string to validate
  * @returns {boolean} True if the date is valid and after epoch time (0)
@@ -70,7 +76,7 @@ const isAbortError = (err: unknown): boolean => {
  * isValidDate('1970-01-01') // returns false (epoch time)
  */
 const isValidDate = (dateString: string): boolean => {
-  return new Date(dateString).getTime() > DATE.ZERO_TIME;
+  return isValidISODate(dateString) && utcDate(dateString).getTime() > DATE.ZERO_TIME;
 };
 
 /**
@@ -436,12 +442,12 @@ log("VIEWS CompanyContent: setup");
         <td>{{ item.cISIN }}</td>
         <td>
           <template v-if="isValidDate(item.cQuarterDay)">
-            {{ d(new Date(item.cQuarterDay), "short") }}
+            {{ d(utcDate(item.cQuarterDay), "short") }}
           </template>
         </td>
         <td>
           <template v-if="isValidDate(item.cMeetingDay)">
-            {{ d(new Date(item.cMeetingDay), "short") }}
+            {{ d(utcDate(item.cMeetingDay), "short") }}
           </template>
         </td>
         <td>
