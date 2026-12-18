@@ -35,13 +35,10 @@ export const createHomeHeaders = (t: (_key: string) => string): readonly HeaderI
     [
         createHeaderItem(t, TRANSLATION_KEYS.HOME_ACTION, "mAction"),
         createHeaderItem(t, TRANSLATION_KEYS.HOME_DATE, "cBookDate"),
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_DEBIT, "cDebit"),
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_CREDIT, "cCredit"),
         // Resolved at render time from `cStockID` (blank for a non-stock
         // booking). Unsortable for the same reason as the booking-type column
-        // below: sorting by the key would order rows by stock id, not by name.
+        // below it: sorting by the key would order rows by stock id, not by name.
         createHeaderItem(t, TRANSLATION_KEYS.HOME_COMPANY, "cStockID"),
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_DESCRIPTION, "cDescription"),
         // `cBookingTypeID` is the real field; the old "cBookingType" matched no
         // property on a BookingDb at all. Inert while the column is unsortable
         // and HomeContent renders every cell through its own `item` slot, but a
@@ -51,7 +48,10 @@ export const createHomeHeaders = (t: (_key: string) => string): readonly HeaderI
         // (bookingTypes.getNameById), so sorting by this key would order rows by
         // the type's auto-increment id — i.e. by creation order, not
         // alphabetically — which is not what the visible column implies.
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_BOOKING_TYPE, "cBookingTypeID")
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_BOOKING_TYPE, "cBookingTypeID"),
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_DEBIT, "cDebit"),
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_CREDIT, "cCredit"),
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_DESCRIPTION, "cDescription")
     ] as const;
 
 export const createCompanyHeaders = (t: (_key: string) => string): readonly HeaderItem[] =>

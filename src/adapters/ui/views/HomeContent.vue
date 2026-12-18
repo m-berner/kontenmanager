@@ -294,11 +294,11 @@ log("VIEWS HomeContent: setup");
             {{ d(utcDate(item.cBookDate), "short") }}
           </template>
         </td>
+        <td>{{ getCompanyById(item.cStockID) }}</td>
+        <td>{{ records.bookingTypes.getNameById(item.cBookingTypeID) }}</td>
         <td>{{ n(item.cDebit, "currency") }}</td>
         <td>{{ n(item.cCredit, "currency") }}</td>
-        <td>{{ getCompanyById(item.cStockID) }}</td>
         <td>{{ item.cDescription }}</td>
-        <td>{{ records.bookingTypes.getNameById(item.cBookingTypeID) }}</td>
         <td class="d-none">{{ item.cAccountNumberID }}</td>
       </tr>
     </template>

@@ -57,7 +57,7 @@ export const BOOKING_SEARCH_KEYS: string[] = [
  * Builds the `custom-key-filter` entries for the columns whose rendered text
  * differs from the raw field Vuetify's default filter would otherwise match:
  *
- * - `cBookingTypeID`: the row carries only the numeric id; the last column
+ * - `cBookingTypeID`: the row carries only the numeric id; the Buchungstyp column
  *   renders `records.bookingTypes.getNameById(...)`, resolved at render time.
  *   So searching for "Dividende" matched nothing even though the word was on
  *   screen.
