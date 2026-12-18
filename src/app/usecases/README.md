@@ -1010,8 +1010,9 @@ Rollback snapshot (only after every confirmation, right before the write)
 Atomic write
     ├─ setActiveAccountIdPersisted(deps, activeId)   [first imported account's cID, or
     │  INDEXED_DB.INVALID_ID for an empty accounts array]
-    ├─ buildModernImportPlan({backup, activeId})   [usecases/backup/importHelpers.ts:
-    │  normalizes every entity, clear+repopulate descriptors, initData scoped to activeId]
+    ├─ buildModernImportPlan({backup, activeId, normalized})   [usecases/backup/importHelpers.ts:
+    │  reuses the backup normalized once for the oversell check, clear+repopulate
+    │  descriptors, initData scoped to activeId]
     ├─ databaseAdapter.atomicImport(plan.descriptors)
     │   └─ batchOperations.executeAtomic(descriptors)   [single IndexedDB transaction]
     ├─ records.init(plan.initData, initMessages)   [refresh all UI state]
