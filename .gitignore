@@ -6,7 +6,6 @@
 .output.txt
 doc/**
 js/**
-test-results/**
 node_modules/**
 releases/**
 resources/**
@@ -18,4 +17,6 @@ public/**
 desktop.ini
 CLAUDE.md
 test-app/**
+test-results/**
 kontenmanager@gmx.de/**
+src/TODO.txt
