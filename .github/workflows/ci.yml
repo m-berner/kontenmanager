@@ -4,6 +4,15 @@ on:
   push:
   pull_request:
 
+# Read-only token: CI only checks out and builds, it never writes to the repo.
+permissions:
+  contents: read
+
+# A newer push to the same branch/PR makes an in-flight run obsolete.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,3 +37,13 @@ jobs:
       - name: Build (dev)
         run: npm run build:dev
 
+      # Packages the .xpi exactly as it would be uploaded to addons.mozilla.org
+      # and runs Mozilla's addons-linter on it (fails on errors, not warnings).
+      # `.env` is not committed, so RELEASE_DIR is set here to the path
+      # `lint:addon` reads; vite gives process env precedence over .env files.
+      - name: Build (prod) and lint the packaged add-on
+        env:
+          RELEASE_DIR: releases/firefox
+        run: |
+          npm run build:prod
+          npm run lint:addon
