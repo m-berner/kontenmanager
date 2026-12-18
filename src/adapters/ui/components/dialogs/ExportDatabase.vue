@@ -67,8 +67,11 @@ log("COMPONENTS DIALOGS ExportDatabase: setup");
             variant="outlined"/>
       </v-card-text>
     </v-card>
+    <!-- One-way on purpose: with v-model, Esc or a scrim click let VOverlay write
+         isLoading = false mid-operation, re-enabling OK and defeating submitGuard's
+         re-entry check (e.g. a second Delete Account run deleting the next account). -->
     <v-overlay
-        v-model="isLoading"
+        :model-value="isLoading"
         class="align-center justify-center"
         contained>
       <v-progress-circular color="primary" indeterminate size="64"/>
