@@ -464,6 +464,7 @@ HomeContent search input (v-model="search")
        `filter-mode="union"`
         ├─ matches against, each compared to what the cell actually renders:
         │   description (raw), booking type name (resolved from cBookingTypeID),
+        │   company name (resolved from cStockID),
         │   Soll/Haben (locale-formatted currency text), Datum (locale-formatted
         │   short date, plus the raw ISO string so a bare year still matches)
         └─ pagination resets to page 1 automatically (VDataTable's own behavior
@@ -472,7 +473,7 @@ HomeContent search input (v-model="search")
 
 No database query — all filtering is purely in-memory on the loaded dataset.
 
-All four non-description keys share one function rather than four independent ones — a Vuetify
+All five non-description keys share one function rather than five independent ones — a Vuetify
 `filterMode="union"` quirk (see `bookingSearch.ts`'s own doc comment) requires every registered
 `customKeyFilter` to agree for a row to be kept via customs alone, not an independent OR across
 each; registering them separately silently broke matching on any one field alone.

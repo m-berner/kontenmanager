@@ -350,6 +350,7 @@
           "date": "Datum",
           "debit": "Soll",
           "credit": "Haben",
+          "company": "Unternehmen",
           "description": "Bemerkung",
           "bookingType": "Buchungstyp"
         },

@@ -49,7 +49,8 @@ export const BOOKING_SEARCH_KEYS: string[] = [
     "cDebit",
     "cCredit",
     "cDescription",
-    "cBookingTypeID"
+    "cBookingTypeID",
+    "cStockID"
 ];
 
 /**
@@ -60,6 +61,9 @@ export const BOOKING_SEARCH_KEYS: string[] = [
  *   renders `records.bookingTypes.getNameById(...)`, resolved at render time.
  *   So searching for "Dividende" matched nothing even though the word was on
  *   screen.
+ * - `cStockID`: likewise only a numeric id; the Company column renders the
+ *   stock's `cCompany`, resolved at render time (blank for a non-stock
+ *   booking). Matching the raw id would hit numbers shown nowhere.
  * - `cDebit`/`cCredit`: the cells render `n(value, "currency")` (locale
  *   grouping/decimal separators and the currency symbol), while the default
  *   filter matches `String(value)` — the raw dot-decimal number. A de-DE user
@@ -74,8 +78,8 @@ export const BOOKING_SEARCH_KEYS: string[] = [
  *   appear in the formatted short date at all (de-DE's short format uses a
  *   2-digit year).
  *
- * All four keys share the exact same function, checking all four fields on
- * every call regardless of which key triggered it — not four independent
+ * All five keys share the exact same function, checking all five fields on
+ * every call regardless of which key triggered it — not five independent
  * per-key checks. That is deliberate, not simpler-but-equivalent: Vuetify's
  * `filterMode="union"` does NOT independently OR every registered
  * `customKeyFilter` entry against the row. Its actual rule (`filter.js`):
@@ -97,11 +101,13 @@ export const BOOKING_SEARCH_KEYS: string[] = [
  * **`filterMode="union"` must still be set on the table.** Vuetify's other
  * mode, `"intersection"`, requires every registered custom filter AND at
  * least one default-filtered key to match, which would make a
- * description-only search fail because none of these four fields matched.
+ * description-only search fail because none of these five fields matched.
  *
  * @param getNameById - Resolves a booking type's display name; returns `""` for
  *   an unknown id, and `"".indexOf(nonEmpty)` is `-1`, so a booking pointing at
  *   a deleted type simply does not match.
+ * @param getCompanyById - Resolves a stock's company name; returns `""` for a
+ *   non-stock booking (`cStockID` 0) or an unknown stock, which never matches.
  * @param formatCurrency - Formats a raw amount the same way the table cell
  *   does (`n(value, "currency")`), so the search matches what's on screen.
  * @param formatDate - Formats a raw ISO `cBookDate` the same way the table
@@ -111,6 +117,7 @@ export const BOOKING_SEARCH_KEYS: string[] = [
  */
 export function createBookingSearchFilter(
     getNameById: (_id: number) => string,
+    getCompanyById: (_id: number) => string,
     formatCurrency: (_value: number) => string,
     formatDate: (_isoDate: string) => string
 ): Record<string, (_value: unknown, _query: string, _item: unknown) => number> {
@@ -140,6 +147,7 @@ export function createBookingSearchFilter(
             ? (item as { raw: unknown }).raw
             : item) as {
             cBookingTypeID?: number;
+            cStockID?: number;
             cDebit?: number;
             cCredit?: number;
             cBookDate?: string;
@@ -149,6 +157,10 @@ export function createBookingSearchFilter(
         if (row.cBookingTypeID !== undefined) {
             const typeMatch = matchIndex(getNameById(row.cBookingTypeID), query);
             if (typeMatch !== -1) return typeMatch;
+        }
+        if (row.cStockID !== undefined) {
+            const companyMatch = matchIndex(getCompanyById(row.cStockID), query);
+            if (companyMatch !== -1) return companyMatch;
         }
         if (row.cDebit !== undefined) {
             const debitMatch = matchIndex(formatCurrency(row.cDebit), query);
@@ -185,6 +197,7 @@ export function createBookingSearchFilter(
 
     return {
         cBookingTypeID: combined,
+        cStockID: combined,
         cDebit: combined,
         cCredit: combined,
         cBookDate: combined

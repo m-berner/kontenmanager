@@ -45,7 +45,7 @@ convention the code did not follow.
 - `useKeyboardShortcuts.ts`: Registration and cleanup of global keyboard shortcuts.
 - `useHeaderBarActions.ts`: Header bar icon/action handling (dialog opening, online data refresh).
 - `bookingSearch.ts`: Search configuration for `HomeContent`'s bookings table — filter keys plus the
-  custom-key-filter that makes the booking-type column searchable by its displayed name, the
+  custom-key-filter that makes the booking-type and company columns searchable by their displayed names, the
   Debit/Credit columns searchable by their locale-formatted text rather than the raw number, and
   the Datum column searchable by its locale-formatted short date (plus the raw ISO year, still).
   All four keys share one function (a Vuetify `filterMode="union"` quirk requires every registered

@@ -16,6 +16,9 @@ import {BOOKING_SEARCH_KEYS, createBookingSearchFilter} from "@/adapters/ui/comp
 const TYPE_NAMES: Record<number, string> = {1: "Dividende", 2: "Miete"};
 const getNameById = (id: number): string => TYPE_NAMES[id] ?? "";
 
+const COMPANY_NAMES: Record<number, string> = {55: "Siemens AG"};
+const getCompanyById = (id: number): string => COMPANY_NAMES[id] ?? "";
+
 // A de-DE-shaped stand-in for `n(value, "currency")`: comma decimal, "€"
 // suffix. Real enough to exercise the fix (matching the rendered text, not
 // the raw dot-decimal number) without depending on vue-i18n in this test.
@@ -56,7 +59,7 @@ const ITEMS = [
 function search(query: string): number[] {
     const matches = filterItems(ITEMS as never, query, {
         filterKeys: BOOKING_SEARCH_KEYS,
-        customKeyFilter: createBookingSearchFilter(getNameById, formatCurrency, formatDate),
+        customKeyFilter: createBookingSearchFilter(getNameById, getCompanyById, formatCurrency, formatDate),
         filterMode: "union"
     }) as Array<{ index: number }>;
     return matches.map((m) => ITEMS[m.index].cID);
@@ -95,6 +98,11 @@ describe("HomeContent bookings search", () => {
         expect(search("Aktie")).toEqual([5]);     // cDescription
     });
 
+    it("matches the company name the Company column displays", () => {
+        expect(search("Siemens")).toEqual([5]);
+        expect(search("siemens ag")).toEqual([5]);
+    });
+
     it("returns nothing for a non-match", () => {
         expect(search("zzz")).toEqual([]);
     });
@@ -103,7 +111,7 @@ describe("HomeContent bookings search", () => {
         const orphan = [{...ITEMS[0], cBookingTypeID: 999}];
         const matches = filterItems(orphan as never, "Dividende", {
             filterKeys: BOOKING_SEARCH_KEYS,
-            customKeyFilter: createBookingSearchFilter(getNameById, formatCurrency, formatDate),
+            customKeyFilter: createBookingSearchFilter(getNameById, getCompanyById, formatCurrency, formatDate),
             filterMode: "union"
         }) as unknown[];
         expect(matches).toEqual([]);
@@ -126,7 +134,7 @@ describe("HomeContent bookings search", () => {
         function searchCurrency(query: string): number[] {
             const matches = filterItems(CURRENCY_ITEMS as never, query, {
                 filterKeys: BOOKING_SEARCH_KEYS,
-                customKeyFilter: createBookingSearchFilter(getNameById, formatCurrency, formatDate),
+                customKeyFilter: createBookingSearchFilter(getNameById, getCompanyById, formatCurrency, formatDate),
                 filterMode: "union"
             }) as Array<{ index: number }>;
             return matches.map((m) => CURRENCY_ITEMS[m.index].cID);
@@ -167,7 +175,7 @@ describe("HomeContent bookings search", () => {
             const malformed = [{...ITEMS[0], cBookDate: ""}];
             const matches = filterItems(malformed as never, "15.01.24", {
                 filterKeys: BOOKING_SEARCH_KEYS,
-                customKeyFilter: createBookingSearchFilter(getNameById, formatCurrency, formatDate),
+                customKeyFilter: createBookingSearchFilter(getNameById, getCompanyById, formatCurrency, formatDate),
                 filterMode: "union"
             }) as unknown[];
             expect(matches).toEqual([]);
@@ -222,7 +230,7 @@ describe("HomeContent bookings search", () => {
             const wrapped = ITEMS.map((raw, index) => [wrapAsVuetifyItem(raw, index), raw]);
             const matches = filterItems(wrapped as never, query, {
                 filterKeys: BOOKING_SEARCH_KEYS,
-                customKeyFilter: createBookingSearchFilter(getNameById, formatCurrency, formatDate),
+                customKeyFilter: createBookingSearchFilter(getNameById, getCompanyById, formatCurrency, formatDate),
                 filterMode: "union"
             }) as Array<{ index: number }>;
             return matches.map((m) => ITEMS[m.index].cID);

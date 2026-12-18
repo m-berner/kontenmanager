@@ -300,6 +300,7 @@
           "date": "Date",
           "debit": "Debit",
           "credit": "Credit",
+          "company": "Company",
           "description": "Remark",
           "bookingType": "Booking type"
         },

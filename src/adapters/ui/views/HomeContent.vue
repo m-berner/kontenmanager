@@ -43,6 +43,13 @@ const MENU_ITEMS = computed(() => createHomeMenuItems(t));
 
 const search = ref<string>("");
 
+/**
+ * Company name for a booking's `cStockID`; blank for a non-stock booking
+ * (`cStockID` 0) or one whose stock no longer exists.
+ */
+const getCompanyById = (stockId: number): string =>
+    records.stocks.getById(stockId)?.cCompany ?? "";
+
 // Search config lives in `composables/bookingSearch.ts` so it can be unit-tested against
 // Vuetify's real `filterItems` — a `<script setup>` block is not importable, and
 // this config's correctness depends on Vuetify's filter internals.
@@ -57,6 +64,7 @@ const search = ref<string>("");
 // identical and stops the comment claiming a guarantee it was not providing.
 const customSearchKeys = createBookingSearchFilter(
     records.bookingTypes.getNameById,
+    getCompanyById,
     (value) => n(value, "currency"),
     // Mirrors the Datum cell exactly (below): blank for an invalid/malformed
     // cBookDate, "short"-formatted otherwise — never let a malformed date
@@ -288,6 +296,7 @@ log("VIEWS HomeContent: setup");
         </td>
         <td>{{ n(item.cDebit, "currency") }}</td>
         <td>{{ n(item.cCredit, "currency") }}</td>
+        <td>{{ getCompanyById(item.cStockID) }}</td>
         <td>{{ item.cDescription }}</td>
         <td>{{ records.bookingTypes.getNameById(item.cBookingTypeID) }}</td>
         <td class="d-none">{{ item.cAccountNumberID }}</td>

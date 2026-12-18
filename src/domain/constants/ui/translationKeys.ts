@@ -39,6 +39,7 @@ export const TRANSLATION_KEYS = {
     HOME_DATE: "views.homeContent.bookingsTable.headers.date",
     HOME_DEBIT: "views.homeContent.bookingsTable.headers.debit",
     HOME_CREDIT: "views.homeContent.bookingsTable.headers.credit",
+    HOME_COMPANY: "views.homeContent.bookingsTable.headers.company",
     HOME_DESCRIPTION: "views.homeContent.bookingsTable.headers.description",
     HOME_BOOKING_TYPE: "views.homeContent.bookingsTable.headers.bookingType",
     HOME_MENU_UPDATE: "views.homeContent.bookingsTable.menuItems.update",
