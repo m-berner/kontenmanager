@@ -7,6 +7,7 @@
 import {describe, expect, it, vi} from "vitest";
 import {useExportDatabaseDialogController} from "@/adapters/ui/composables/useExportDialog";
 import {INDEXED_DB} from "@/domain/constants";
+import {localIsoDate} from "@/domain/utils/utils";
 import {makeAccountDb, makeBookingDb, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 
 function makeController(overrides: {
@@ -60,7 +61,7 @@ function makeController(overrides: {
 describe("useExportDatabaseDialogController", () => {
     it("builds a filename with today's date, the current DB version, and the DB name", () => {
         const {controller} = makeController();
-        const todayPrefix = new Date().toISOString().substring(0, 10);
+        const todayPrefix = localIsoDate();
 
         expect(controller.filename).toBe(`${todayPrefix}_${INDEXED_DB.CURRENT_VERSION}_${INDEXED_DB.NAME}.json`);
     });

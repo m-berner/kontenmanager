@@ -9,6 +9,7 @@ import {
     compareIsoDateDesc,
     detectNumberFormat,
     isoDate,
+    localIsoDate,
     isValidISODate,
     log,
     mean,
@@ -36,6 +37,12 @@ describe("DomainUtils: dates", () => {
             expect(isAppError(e)).toBe(true);
             expect((e as AppError).code).toBe(ERROR_DEFINITIONS.UTILS.A.CODE);
         }
+    });
+
+    it("localIsoDate uses the local calendar day, not the UTC day", () => {
+        // Local constructor: 00:30 on Jan 2 on whatever clock the test runs on.
+        expect(localIsoDate(new Date(2026, 0, 2, 0, 30))).toBe("2026-01-02");
+        expect(localIsoDate(new Date(2026, 11, 31, 23, 59))).toBe("2026-12-31");
     });
 
     it("isoDate should return YYYY-MM-DD for a valid timestamp", () => {

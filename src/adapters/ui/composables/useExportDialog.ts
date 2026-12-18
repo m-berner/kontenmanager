@@ -10,7 +10,7 @@ import {createExportFilename, exportDatabaseUsecase} from "@/app/usecases/backup
 import type {RuntimePort} from "@/app/usecases/ports";
 
 import {isConfirmDialogBusyError} from "@/domain/errors";
-import {log} from "@/domain/utils/utils";
+import {localIsoDate, log} from "@/domain/utils/utils";
 
 import type {Adapters, AlertAdapter, BrowserAdapter, DatabaseAdapter} from "@/adapters/driven/types";
 
@@ -36,8 +36,8 @@ export function useExportDatabaseDialogController(input: {
     // this filename, but nothing called it. Two copies of one rule, which is
     // exactly how they drift apart (see importExportAdapter.ts's note on the
     // MAX_SIZE constants that did drift).
-    const buildFilename = (): string =>
-        createExportFilename(new Date().toISOString().substring(0, 10));
+    // The LOCAL day (localIsoDate), not toISOString()'s UTC day.
+    const buildFilename = (): string => createExportFilename(localIsoDate());
 
     // `run()` re-derives its own filename (below) rather than reusing this
     // one, so the file actually written always carries the date it was

@@ -53,6 +53,21 @@ export function detectNumberFormat(str: string): "de" | "en" {
 }
 
 /**
+ * The local calendar day of `date` as YYYY-MM-DD.
+ *
+ * Unlike `isoDate`/`toISOString()`, which give the UTC day, this is the day on
+ * the user's own clock — what a file "written today" should be stamped with.
+ * `toISOString()` stamped an export made at 00:30 CET with the previous day.
+ *
+ * @param date - The point in time (defaults to now).
+ * @returns The local date string.
+ */
+export function localIsoDate(date: Date = new Date()): string {
+    const pad = (value: number): string => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
  * Converts a timestamp in milliseconds to an ISO date string (YYYY-MM-DD).
  *
  * @param ms - The timestamp in milliseconds.
