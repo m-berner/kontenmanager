@@ -24,37 +24,34 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
 - Company column: the `cStockID` 0 placeholder has `cCompany ""` and renders blank. The search
   filter treats `""` as no match. The column is unsortable on purpose (sorting by the key would
   order by id).
-- `COMPONENTS.DIALOGS.SHOW_DIVIDEND`, `UPDATE_QUOTE`, `DELETE_ACCOUNT_CONFIRMATION` and
-  `OPEN_LINK` had no consumer (dialog names are typed in `types/uiLayer/dialogs.ts` and passed
-  as literals); removed.
 
-## Known gaps (deliberately not fixed)
-- **Oversold stock: win/loss and invested amount disagree.** `getRealizedWinLossByStockId` and
+## Fixed after the audit
+- **Oversold stock: win/loss and invested amount disagreed.** `getRealizedWinLossByStockId` and
   `calculateInvestByStockId` in `src/domain/logic.ts`.
-  - Failure scenario: BUY 10 on day 1 (1,000), SELL 15 on day 2, BUY 10 on day 3 (1,200).
-  - The holding is 5 shares. `calculateInvestByStockId` assigns them to the newest lot, so the
-    invested amount is 600.
-  - The win/loss walk uses up the day-1 lot on the sale and has 5 shares left over with no cost
-    basis, so the sale shows "cost unknown". It then keeps all 10 day-3 shares as still held.
-  - So the two views account for a different number of held shares.
-  - The two figures are still not reconciled: the input is invalid (more shares sold than bought
-    before the sale), and the dialog marks the row as "cost unknown" instead of reporting a
-    made-up gain.
-  - **Now prevented at save and delete time:** `addBookingUsecase` and `updateBookingUsecase`
-    refuse a write that creates a new oversold sale (`xx_oversold_sale`), and
-    `removeBookingUsecase` refuses such a delete (`xx_oversold_delete`), all via
-    `findOversoldSaleIds` in `src/domain/logic.ts`. Sales that were already oversold do not block
-    a change, so they can be repaired.
-  - **Export refuses oversold data:** `exportDatabaseUsecase` cancels with `xx_export_oversold`
-    and names the affected companies (`findOversoldStocks` in
-    `src/domain/logic.ts`), so a backup never carries an oversell.
-  - **Import refuses oversold data:** `importDatabaseUsecase` reports the affected companies via
-    `onOversoldStocks` and returns before either confirmation or any write. With this, every
-    path into and out of the database is guarded (`findOversoldStocks` /
-    `findOversoldSaleIds` in `src/domain/logic.ts`). The 2026-12-18 backup
-    (`2026-12-18_30_kontenmanager.db.json`) was checked and contains no oversells.
+  - Failure scenario: BUY 10 on day 1 (1,000), SELL 15 on day 2, BUY 10 on day 3 (1,200). The
+    holding is 5 shares. `calculateInvestByStockId` assigns them to the newest lot (invested
+    600). The win/loss walk has 5 sold shares with no cost basis ("cost unknown") and keeps all
+    10 day-3 shares as held. So the two views count a different number of held shares.
+  - Fix: an oversell (a sale of more shares than held at its date) can no longer get into or
+    out of the database. All paths use `findOversoldSaleIds` / `findOversoldStocks` in
+    `src/domain/logic.ts`, with the same trade order as the win/loss walk.
+    - Add and edit a booking refuse a new oversell (`xx_oversold_sale`), `5de73d8`.
+    - Delete a booking refuses one (`xx_oversold_delete`), `8c0242e`.
+    - Export cancels and names the affected companies (`xx_export_oversold`), `9424cf4`.
+    - Import refuses before any confirmation or write (`onOversoldStocks`), `a9d58db`.
+  - Sales that were already oversold do not block an edit or delete, so legacy data can be
+    repaired.
+  - The two figures themselves are still not reconciled for oversold data. New oversells can't
+    be created any more; one already in a database is listed by name when the next export is
+    refused, and can then be corrected.
+  - The 2026-12-18 backup (`2026-12-18_30_kontenmanager.db.json`) was checked: no oversells.
+- **Unused constants:** `COMPONENTS.DIALOGS.SHOW_DIVIDEND`, `UPDATE_QUOTE`,
+  `DELETE_ACCOUNT_CONFIRMATION` and `OPEN_LINK` had no consumer. Dialog names are typed in
+  `types/uiLayer/dialogs.ts` and passed as literals. Removed in `d5674d8`.
 
 ## Coverage gaps / caveats
 - Only the files changed since 2026-09-24 were read. The rest of the tree was last fully read on
   2026-09-09/09-24, and an earlier audit today found the one Medium fixed in `0a0a802`.
-- `test:e2e` was not run (no fixes, no flow changes).
+- `test:e2e` was not run, neither for the audit nor for the fixes above. The fixes change user
+  flows (booking save/delete, export, import), but only unit tests cover them so far.
+  `test:unit` is 1003/1003.
