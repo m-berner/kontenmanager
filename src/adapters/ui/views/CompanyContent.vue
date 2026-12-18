@@ -446,7 +446,9 @@ log("VIEWS CompanyContent: setup");
         </td>
         <td>
           <template v-if="hasPortfolio(item.mPortfolio)">
-            {{ item.mPortfolio }}
+            <!-- n(), like ShowWinLoss's count: the raw float sum showed
+                 1.1 + 2.2 shares as 3.3000000000000003, and "2.5" in de-DE. -->
+            {{ n(item.mPortfolio as number) }}
           </template>
         </td>
         <td>
