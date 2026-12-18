@@ -760,6 +760,67 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
         }
     });
 
+    test("showWinLoss: opens the read-only win/loss dialog for a stock, then closes", async ({page}) => {
+        const repoRoot = process.cwd();
+        const server = await startStaticServer(getBuildDir());
+        try {
+            await bootWithFixtureImported(page, repoRoot, server.baseUrl);
+            await page.locator("#company").click();
+            await closeAllAlerts(page);
+            // See showDividend's identical wait.
+            await page.waitForTimeout(1_000);
+
+            const row = page.locator("tr.table-row", {hasText: "US0378331005"});
+            await row.getByRole("button", {name: /(Open menu|Menü öffnen)/i}).click({force: true});
+            await page.locator("#show-win-loss").click();
+
+            const dialog = page.locator(".v-dialog").last();
+            await expect(dialog).toBeVisible({timeout: 10_000});
+            // The fixture's only booking is a "BUY", so there are no sales to list.
+            await expect(dialog.getByText(/(No sales yet|Bisher keine Verkäufe)/i))
+                .toBeVisible({timeout: 10_000});
+
+            await dialog.locator(".v-card-actions button").click();
+            await waitForDialogsClosed(page);
+        } finally {
+            await server.close();
+        }
+    });
+
+    test("openLink: shows a 'no URL' notice for a stock without a link, opening no window", async ({page}) => {
+        const repoRoot = process.cwd();
+        const server = await startStaticServer(getBuildDir());
+        try {
+            await bootWithFixtureImported(page, repoRoot, server.baseUrl);
+            await page.locator("#company").click();
+            await closeAllAlerts(page);
+            // See showDividend's identical wait.
+            await page.waitForTimeout(1_000);
+
+            // The fixture's only stock (AAPL) has cURL "", so this exercises the
+            // fail-closed branch: an info alert, never window.open. The valid-URL
+            // and hostile-URL branches are covered in useMenu.test.ts.
+            let popupOpened = false;
+            page.context().on("page", () => {
+                popupOpened = true;
+            });
+
+            const row = page.locator("tr.table-row", {hasText: "US0378331005"});
+            await row.getByRole("button", {name: /(Open menu|Menü öffnen)/i}).click({force: true});
+            await page.locator("#open-link").click();
+
+            const alertOverlay = page.locator(".v-overlay").filter({has: page.locator(".v-alert")});
+            await expect(alertOverlay).toBeVisible({timeout: 10_000});
+            await expect(alertOverlay).toContainText(/(No URL configured|Keine externe URL konfiguriert)/i);
+            await closeAllAlerts(page);
+
+            expect(popupOpened).toBe(false);
+            await expect(page.locator('.v-dialog[role="dialog"]')).toHaveCount(0);
+        } finally {
+            await server.close();
+        }
+    });
+
     test("portfolioDepotSum: shows the depot chip with a value on the Company view", async ({page}) => {
         const repoRoot = process.cwd();
         const server = await startStaticServer(getBuildDir());

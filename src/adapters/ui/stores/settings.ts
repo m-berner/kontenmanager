@@ -36,6 +36,7 @@ export const useSettingsStore = defineStore(
      * @property {Ref<number>} bookingsPerPage - Number of booking records displayed per table page.
      * @property {Ref<number>} stocksPerPage - Number of stock records displayed per table page.
      * @property {Ref<number>} dividendsPerPage - Number of dividend records displayed per table page.
+     * @property {Ref<number>} winLossPerPage - Number of win/loss records displayed per table page.
      * @property {Ref<number>} sumsPerPage - Number of summary/total records displayed per table page.
      * @property {Ref<number>} activeAccountId - Identifier of the currently selected bank account.
      *                                           The default value is -1 if no account is selected.
@@ -56,6 +57,7 @@ export const useSettingsStore = defineStore(
      * @property {Function} setBookingsPerPage - Updates the page limit for booking tables.
      * @property {Function} setStocksPerPage - Updates the page limit for stock tables.
      * @property {Function} setDividendsPerPage - Updates the page limit for dividend tables.
+     * @property {Function} setWinLossPerPage - Updates the page limit for win/loss tables.
      */,
     function () {
         const {storageAdapter, alertAdapter} = getSettingsStoreDeps();
@@ -82,6 +84,11 @@ export const useSettingsStore = defineStore(
         /** Number of dividend records displayed per table page. */
         const dividendsPerPage = ref<number>(
             BROWSER_STORAGE.DIVIDENDS_PER_PAGE.value
+        );
+
+        /** Number of win/loss records displayed per table page. */
+        const winLossPerPage = ref<number>(
+            BROWSER_STORAGE.WIN_LOSS_PER_PAGE.value
         );
 
         /** Number of summary/total records displayed per table page. */
@@ -322,6 +329,12 @@ export const useSettingsStore = defineStore(
                 BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key,
                 BROWSER_STORAGE.DIVIDENDS_PER_PAGE.value
             );
+            syncFromStorage(
+                winLossPerPage,
+                storage,
+                BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key,
+                BROWSER_STORAGE.WIN_LOSS_PER_PAGE.value
+            );
             syncFromStorage(sumsPerPage, storage, BROWSER_STORAGE.SUMS_PER_PAGE.key, BROWSER_STORAGE.SUMS_PER_PAGE.value);
             syncFromStorage(
                 activeAccountId,
@@ -392,6 +405,12 @@ export const useSettingsStore = defineStore(
                 );
                 applyStorageChange(
                     changes,
+                    BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key,
+                    winLossPerPage,
+                    BROWSER_STORAGE.WIN_LOSS_PER_PAGE.value
+                );
+                applyStorageChange(
+                    changes,
                     BROWSER_STORAGE.SUMS_PER_PAGE.key,
                     sumsPerPage,
                     BROWSER_STORAGE.SUMS_PER_PAGE.value
@@ -439,6 +458,18 @@ export const useSettingsStore = defineStore(
             await updateSetting(
                 dividendsPerPage,
                 BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key,
+                v
+            );
+        }
+
+        /**
+         * Updates the page limit for win/loss tables.
+         * @param v - New items per page limit.
+         */
+        async function setWinLossPerPage(v: number): Promise<void> {
+            await updateSetting(
+                winLossPerPage,
+                BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key,
                 v
             );
         }
@@ -558,6 +589,7 @@ export const useSettingsStore = defineStore(
             bookingsPerPage,
             stocksPerPage,
             dividendsPerPage,
+            winLossPerPage,
             sumsPerPage,
             activeAccountId,
             service,
@@ -575,6 +607,7 @@ export const useSettingsStore = defineStore(
             setSumsPerPage,
             setBookingsPerPage,
             setDividendsPerPage,
+            setWinLossPerPage,
             setStocksPerPage,
             setService,
             setMarketDataService,

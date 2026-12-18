@@ -657,6 +657,7 @@ export const BROWSER_STORAGE = {
     BOOKINGS_PER_PAGE: {key: "sBookingsPerPage", value: 9},
     STOCKS_PER_PAGE: {key: "sStocksPerPage", value: 9},
     DIVIDENDS_PER_PAGE: {key: "sDividendsPerPage", value: 9},
+    WIN_LOSS_PER_PAGE: {key: "sWinLossPerPage", value: 9},
     SUMS_PER_PAGE: {key: "sSumsPerPage", value: 11},
     SERVICE: {key: "sService", value: "wstreet"},
     EXCHANGES: {key: "sExchanges", value: ["EURUSD"]},

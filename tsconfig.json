@@ -21,7 +21,6 @@
     "./kontenmanager@gmx.de"
   ],
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
       "@test/*": ["./tests/unit/support/*"]
@@ -34,7 +33,6 @@
     "emitDeclarationOnly": false,
     "declarationMap": false,
     "declaration": false,
-    "downlevelIteration": false,
     "skipLibCheck": true,
     "allowJs": true,
     "lib": [

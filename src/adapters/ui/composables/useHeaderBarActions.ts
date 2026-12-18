@@ -229,6 +229,9 @@ export function useHeaderBarActions(t: (_key: string) => string): {
         showDividend: () => {
         },
 
+        showWinLoss: () => {
+        },
+
         openLink: () => {
         },
 

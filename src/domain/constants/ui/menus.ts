@@ -46,6 +46,12 @@ export const createCompanyMenuItems = (t: (_key: string) => string): readonly Me
             action: "showDividend"
         },
         {
+            id: "show-win-loss",
+            title: t(TRANSLATION_KEYS.COMPANY_MENU_WIN_LOSS),
+            icon: "$showWinLoss",
+            action: "showWinLoss"
+        },
+        {
             id: "open-link",
             title: t(TRANSLATION_KEYS.COMPANY_MENU_LINK),
             icon: "$link",

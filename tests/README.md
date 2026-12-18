@@ -67,7 +67,8 @@ and injects a minimal `browser.*` stub into the page context so the app can run 
 - `happy-path.spec.ts`: import a backup and view Company content; add a company by ISIN.
 - `dialog-actions.spec.ts`: HeaderBar dialog actions against an imported fixture — add/update/delete account,
   switch account via the TitleBar select, add/update/delete booking type, add/update/delete booking, search
-  bookings, update/delete stock, show dividend (empty state), export database, show accounting, fade-in-stock (empty
+  bookings, update/delete stock, show dividend (empty state), show win/loss (empty
+  state), open link (no-URL notice), export database, show accounting, fade-in-stock (empty
   state), manual quote refresh, the depot-sum chip, the `Ctrl+Alt+R` storage-reset shortcut, Help/Privacy
   footer navigation, and opening the settings (options) page.
 - `options-page.spec.ts`: the standalone Options page — theme selection, market data provider selection, and

@@ -246,6 +246,107 @@ export function getDividendBookingsByStockId(
 }
 
 /**
+ * One row of the per-company win/loss overview: a single SELL booking and the
+ * price gain it realized.
+ */
+export interface RealizedWinLossEntry {
+    /** The SELL booking's `cID`. */
+    id: number;
+    /** The SELL booking's `cBookDate` (raw ISO string; may be "" for a legacy row). */
+    bookDate: string;
+    /** Shares sold. */
+    count: number;
+    /** Sale proceeds (`cCredit`). */
+    proceeds: number;
+    /**
+     * Proceeds minus the FIFO purchase cost of the shares sold, or `null` when
+     * the earlier BUY bookings do not cover the sold quantity — there is no
+     * cost basis to subtract, and assuming zero would report the whole sale as
+     * profit.
+     */
+    winLoss: number | null;
+}
+
+/**
+ * Realized price gain/loss per SELL booking of a stock (FIFO).
+ *
+ * Walks the stock's BUY and SELL bookings oldest-first; each SELL consumes the
+ * oldest remaining BUY lots, and its gain is `cCredit` minus the consumed lots'
+ * pro-rata `cDebit`. This is the same lot matching `calculateInvestByStockId`
+ * assumes for the shares still held (it attributes the *newest* lots to the
+ * open position, i.e. the oldest ones were sold first), so the two figures
+ * agree.
+ *
+ * Price gain only: fees, taxes and soli live in their own booking fields and
+ * are not part of `cDebit`/`cCredit`, so they are excluded here — matching the
+ * stock table's "Kurs-Gewinn" column.
+ *
+ * Ordering ties: on the same date BUYs come before SELLs (a same-day buy and
+ * sell is a day trade, not a short sale), then by `cID`. Undated legacy rows
+ * sort as oldest via `compareIsoDateDesc`, never as `NaN`.
+ *
+ * @param bookings - Array of bookings.
+ * @param stockId - ID of the stock.
+ * @param bookingTypes - The account's own booking types (to resolve "Buy"/"Sell").
+ * @returns One entry per SELL booking, newest first.
+ */
+export function getRealizedWinLossByStockId(
+    bookings: BookingDb[],
+    stockId: number,
+    bookingTypes: Pick<BookingTypeDb, "cID" | "cRole">[]
+): RealizedWinLossEntry[] {
+    const buyTypeId = resolveTypeIdByRole(bookingTypes, BOOKING_TYPE_ROLE.BUY);
+    const sellTypeId = resolveTypeIdByRole(bookingTypes, BOOKING_TYPE_ROLE.SELL);
+    const isBuy = (entry: BookingDb): boolean => entry.cBookingTypeID === buyTypeId;
+    const isSell = (entry: BookingDb): boolean => entry.cBookingTypeID === sellTypeId;
+
+    const trades = bookings
+        .filter((entry) => entry.cStockID === stockId && (isBuy(entry) || isSell(entry)))
+        .sort((a, b) =>
+            compareIsoDateDesc(b.cBookDate, a.cBookDate)
+            || Number(isSell(a)) - Number(isSell(b))
+            || a.cID - b.cID
+        );
+
+    const lots: { count: number; costPerShare: number }[] = [];
+    const result: RealizedWinLossEntry[] = [];
+
+    for (const entry of trades) {
+        if (isBuy(entry)) {
+            if (entry.cCount > 0) {
+                lots.push({count: entry.cCount, costPerShare: entry.cDebit / entry.cCount});
+            }
+            continue;
+        }
+
+        let remaining = entry.cCount;
+        let cost = 0;
+        while (remaining > 0 && lots.length > 0) {
+            const lot = lots[0];
+            const used = Math.min(lot.count, remaining);
+            cost += used * lot.costPerShare;
+            lot.count -= used;
+            remaining -= used;
+            // Same residue threshold as calculateInvestByStockId: anything
+            // below it is floating-point dust from fractional shares.
+            if (lot.count < PORTFOLIO.MINIMUM_THRESHOLD) lots.shift();
+        }
+
+        result.push({
+            id: entry.cID,
+            bookDate: entry.cBookDate,
+            count: entry.cCount,
+            proceeds: entry.cCredit,
+            winLoss: remaining >= PORTFOLIO.MINIMUM_THRESHOLD
+                ? null
+                : round2(entry.cCredit - cost)
+        });
+    }
+
+    return result.reverse();
+}
+
+/**
  * Total sum of all fees across all years.
  *
  * @param bookings - Array of bookings.

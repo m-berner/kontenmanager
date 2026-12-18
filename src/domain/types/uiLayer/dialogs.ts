@@ -34,6 +34,7 @@ export interface ConfirmationDialogData {
 export type DialogActionType =
     | "fadeInStock"
     | "showDividend"
+    | "showWinLoss"
     | "addStock"
     | "updateStock"
     | "addAccount"
@@ -67,6 +68,7 @@ export type DialogNameType = Extract<
     MenuActionType,
     | "fadeInStock"
     | "showDividend"
+    | "showWinLoss"
     | "addStock"
     | "updateStock"
     | "addAccount"

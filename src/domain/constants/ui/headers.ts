@@ -25,6 +25,14 @@ export const createDividendHeaders = (t: (_key: string) => string): readonly Hea
         createHeaderItem(t, TRANSLATION_KEYS.DIVIDEND_SUM, "sum")
     ] as const;
 
+export const createWinLossHeaders = (t: (_key: string) => string): readonly HeaderItem[] =>
+    [
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_DATE, "bookDate"),
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_COUNT, "count"),
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_PROCEEDS, "proceeds"),
+        createHeaderItem(t, TRANSLATION_KEYS.WIN_LOSS_SUM, "winLoss")
+    ] as const;
+
 export const createAccountingHeaders = (t: (_key: string) => string): readonly HeaderItem[] =>
     [
         createHeaderItem(t, TRANSLATION_KEYS.ACCOUNTING_NAME, "name"),
@@ -35,9 +43,10 @@ export const createHomeHeaders = (t: (_key: string) => string): readonly HeaderI
     [
         createHeaderItem(t, TRANSLATION_KEYS.HOME_ACTION, "mAction"),
         createHeaderItem(t, TRANSLATION_KEYS.HOME_DATE, "cBookDate"),
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_DEBIT, "cDebit"),
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_CREDIT, "cCredit"),
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_DESCRIPTION, "cDescription"),
+        // Resolved at render time from `cStockID` (blank for a non-stock
+        // booking). Unsortable for the same reason as the booking-type column
+        // below it: sorting by the key would order rows by stock id, not by name.
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_COMPANY, "cStockID"),
         // `cBookingTypeID` is the real field; the old "cBookingType" matched no
         // property on a BookingDb at all. Inert while the column is unsortable
         // and HomeContent renders every cell through its own `item` slot, but a
@@ -47,7 +56,10 @@ export const createHomeHeaders = (t: (_key: string) => string): readonly HeaderI
         // (bookingTypes.getNameById), so sorting by this key would order rows by
         // the type's auto-increment id — i.e. by creation order, not
         // alphabetically — which is not what the visible column implies.
-        createHeaderItem(t, TRANSLATION_KEYS.HOME_BOOKING_TYPE, "cBookingTypeID")
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_BOOKING_TYPE, "cBookingTypeID"),
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_DEBIT, "cDebit"),
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_CREDIT, "cCredit"),
+        createHeaderItem(t, TRANSLATION_KEYS.HOME_DESCRIPTION, "cDescription")
     ] as const;
 
 export const createCompanyHeaders = (t: (_key: string) => string): readonly HeaderItem[] =>

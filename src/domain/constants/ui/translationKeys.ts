@@ -9,6 +9,12 @@ export const TRANSLATION_KEYS = {
     DIVIDEND_YEAR: "components.dialogs.showDividend.yearLabel",
     DIVIDEND_SUM: "components.dialogs.showDividend.sumLabel",
 
+    // Win/loss
+    WIN_LOSS_DATE: "components.dialogs.showWinLoss.dateLabel",
+    WIN_LOSS_COUNT: "components.dialogs.showWinLoss.countLabel",
+    WIN_LOSS_PROCEEDS: "components.dialogs.showWinLoss.proceedsLabel",
+    WIN_LOSS_SUM: "components.dialogs.showWinLoss.winLossLabel",
+
     // Accounting
     ACCOUNTING_NAME: "components.dialogs.showAccounting.nameLabel",
     ACCOUNTING_SUM: "components.dialogs.showAccounting.sumLabel",
@@ -39,6 +45,7 @@ export const TRANSLATION_KEYS = {
     HOME_DATE: "views.homeContent.bookingsTable.headers.date",
     HOME_DEBIT: "views.homeContent.bookingsTable.headers.debit",
     HOME_CREDIT: "views.homeContent.bookingsTable.headers.credit",
+    HOME_COMPANY: "views.homeContent.bookingsTable.headers.company",
     HOME_DESCRIPTION: "views.homeContent.bookingsTable.headers.description",
     HOME_BOOKING_TYPE: "views.homeContent.bookingsTable.headers.bookingType",
     HOME_MENU_UPDATE: "views.homeContent.bookingsTable.menuItems.update",
@@ -58,6 +65,7 @@ export const TRANSLATION_KEYS = {
     COMPANY_MENU_UPDATE: "views.companyContent.stocksTable.menuItems.update",
     COMPANY_MENU_DELETE: "views.companyContent.stocksTable.menuItems.delete",
     COMPANY_MENU_DIVIDEND: "views.companyContent.stocksTable.menuItems.dividend",
+    COMPANY_MENU_WIN_LOSS: "views.companyContent.stocksTable.menuItems.winLoss",
     COMPANY_MENU_LINK: "views.companyContent.stocksTable.menuItems.link",
 
     // Materials

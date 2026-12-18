@@ -142,7 +142,7 @@ export function useMenuHighlight() {
 }
 
 /**
- * The subset of {@link MenuActionType} a row's DotMenu can dispatch — the six
+ * The subset of {@link MenuActionType} a row's DotMenu can dispatch — the seven
  * ids `createHomeMenuItems`/`createCompanyMenuItems` actually emit.
  *
  * Narrowed via `Extract` rather than handwritten so a rename in
@@ -151,7 +151,13 @@ export function useMenuHighlight() {
  */
 export type RowMenuActionType = Extract<
     MenuActionType,
-    "updateBooking" | "deleteBooking" | "updateStock" | "deleteStock" | "showDividend" | "openLink"
+    | "updateBooking"
+    | "deleteBooking"
+    | "updateStock"
+    | "deleteStock"
+    | "showDividend"
+    | "showWinLoss"
+    | "openLink"
 >;
 
 /**
@@ -269,7 +275,7 @@ export function useMenuAction(translate?: (_key: string) => string) {
      * `useMenuAction.executeAction` has exactly one dispatcher — `DotMenu.vue`,
      * whose `item.action` comes from `createHomeMenuItems` (updateBooking,
      * deleteBooking) or `createCompanyMenuItems` (updateStock, deleteStock,
-     * showDividend, openLink). This table used to be an exhaustive
+     * showDividend, showWinLoss, openLink). This table used to be an exhaustive
      * `Record<MenuActionType, …>` over all 23 members, so 17 of them were
      * unreachable duplicates of `useHeaderBarActions`' table, which has the
      * *other* dispatcher (`HeaderBar.vue`, 16 ids).
@@ -359,6 +365,10 @@ export function useMenuAction(translate?: (_key: string) => string) {
             // Info & Display Actions
             async showDividend() {
                 openDialog("showDividend", false);
+            },
+
+            async showWinLoss() {
+                openDialog("showWinLoss", false);
             },
 
             async openLink(recordId: number) {

@@ -135,6 +135,13 @@ export default defineConfig(({ mode }) => {
     test: {
       globals: true,
       environment: "happy-dom",
+      // vmThreads builds the happy-dom environment once per worker and runs each
+      // test file in a fresh VM context, so per-file isolation is kept while the
+      // ~0.8s environment setup is no longer paid 89 times (~12.4s -> ~8.4s).
+      // Not `isolate: false`: that shares module state across files, and the
+      // suite relies on per-file `vi.stubGlobal("browser", ...)` and fresh Pinia/
+      // module state — measured: no faster than vmThreads, and one test fails.
+      pool: "vmThreads",
       setupFiles: ["vitest-setup.js"],
       include: [
         "tests/unit/**/*.test.ts",

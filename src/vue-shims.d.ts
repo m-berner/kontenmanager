@@ -10,3 +10,9 @@ declare module "*.vue" {
     const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, unknown>;
     export default component;
 }
+
+// Vuetify's stylesheet entry ("vuetify/styles", a CSS-only export) ships no
+// type declaration. TypeScript 6 type-checks side-effect imports by default
+// (`noUncheckedSideEffectImports`), so `import "vuetify/styles"` in
+// plugins/vuetify.ts needs this declaration to compile.
+declare module "vuetify/styles";

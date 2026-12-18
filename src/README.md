@@ -659,6 +659,7 @@ watch(() => settings.service, async () => {
 | `BOOKINGS_PER_PAGE`  | `9`                      | Pagination                                    |
 | `STOCKS_PER_PAGE`    | `9`                      | Pagination                                    |
 | `DIVIDENDS_PER_PAGE` | `9`                      | Pagination                                    |
+| `WIN_LOSS_PER_PAGE`  | `9`                      | Pagination                                    |
 | `SUMS_PER_PAGE`      | `11`                     | Pagination                                    |
 | `EXCHANGES`          | `["EURUSD"]`             | Displayed exchange rates                      |
 | `INDEXES`            | `["dax", "dow"]`         | Displayed market indexes                      |

@@ -88,7 +88,7 @@
         "title": "Delete booking type",
         "messages": {
           "dbNotConnected": "No database connection",
-          "noDelete": "The booking type could not be deleted. Bookings are assigned.",
+          "noDelete": "The booking type cannot be deleted because bookings are assigned to it.",
           "noSelection": "No booking type was selected",
           "roleProtected": "This booking type is required for buy, sell or dividend bookings and cannot be deleted. To remove it, switch the account's depot option off.",
           "success": "Booking type successfully deleted"
@@ -102,7 +102,7 @@
         "text": "A backup file with the name {filename} will be created in the browser's download folder.",
         "messages": {
           "estimatedSize": "Backup file ({size} KB) created",
-          "toBig": "The backup file ({size} KB) is too large?"
+          "toBig": "The backup file is very large ({size} KB). Export anyway?"
         }
       },
       "fadeInStock": {
@@ -133,13 +133,13 @@
       },
       "showAccounting": {
         "title": "Booking results",
-        "nameLabel": "Booking category",
+        "nameLabel": "Booking type",
         "sumLabel": "Amount",
         "sum": "Sum",
         "fees": "Stock trading fees",
         "taxes": "Stock trading taxes",
         "itemsPerPageText": "Entries per page",
-        "noDataText": "No dividends received yet",
+        "noDataText": "No bookings yet",
         "year": "Year",
         "allYears": "Total",
         "undated": "No date"
@@ -150,6 +150,17 @@
         "sumLabel": "Dividend payment",
         "itemsPerPageText": "Entries per page",
         "noDataText": "No dividends received yet"
+      },
+      "showWinLoss": {
+        "title": "Win/loss overview",
+        "dateLabel": "Sale date",
+        "countLabel": "Count",
+        "proceedsLabel": "Sale proceeds",
+        "winLossLabel": "Price gain",
+        "itemsPerPageText": "Entries per page",
+        "noDataText": "No sales yet",
+        "unknownCost": "Purchase cost unknown",
+        "total": "Sum"
       },
       "updateAccount": {
         "title": "Update bank account",
@@ -190,7 +201,7 @@
     },
     "dotMenu": {
       "openMenu": "Open menu",
-      "actionFailedTitle": "Menu action failed"
+      "actionFailedTitle": "Action failed"
     },
     "dynamicList": {
       "errorTitle": "List error",
@@ -199,7 +210,7 @@
       "duplicate": "That entry is already in the list."
     },
     "alertOverlay": {
-      "pendingAlerts": "Further pending alerts: {count}"
+      "pendingAlerts": "More pending alerts: {count}"
     }
   },
   "composables": {
@@ -207,7 +218,7 @@
       "title": "Menu",
       "messages": {
         "delete": "Record has been deleted",
-        "noDelete": "Record could not be deleted. There are assigned bookings.",
+        "noDelete": "The record could not be deleted because bookings are assigned to it.",
         "noLink": "No URL configured",
         "invalidCode": "Invalid error code",
         "confirmDeleteTitle": "Confirm deletion",
@@ -236,7 +247,7 @@
   "mixed": {
     "versionChange": {
       "title": "Extension updated",
-      "message": "KontenManager was updated in the background and this tab's database connection was closed. Anything you have already saved is safe, but nothing more can be saved here. Finish what you need to note down, then reload the page."
+      "message": "KontenManager was updated in the background and this tab's database connection was closed. Anything you have already saved is safe, but further changes can no longer be saved here. Note down any unsaved input, then reload the page."
     },
     "smImportOnly": {
       "title": "INFO",
@@ -246,7 +257,7 @@
   "views": {
     "appIndex": {
       "init": "Initialization failed",
-      "initFailedMessage": "The application could not be started. This is often temporary — try again.",
+      "initFailedMessage": "The application could not be started. This is often temporary — please try again.",
       "retry": "Try again",
       "fetchDegraded": "Market data unavailable",
       "fetchDegradedMessage": "Some online data could not be loaded. Stored records are unaffected; quotes and rates may be missing or out of date."
@@ -285,10 +296,10 @@
       "showAccounting": "Yearly calculations",
       "settings": "Settings",
       "messages": {
-        "noAccount": "No account exists yet",
-        "noCompany": "No company available",
+        "noAccount": "No account exists yet.",
+        "noCompany": "No companies available",
         "noBooking": "No bookings available",
-        "noBookingType": "No booking type available"
+        "noBookingType": "No booking types available"
       }
     },
     "infoBar": {},
@@ -300,6 +311,7 @@
           "date": "Date",
           "debit": "Debit",
           "credit": "Credit",
+          "company": "Company",
           "description": "Remark",
           "bookingType": "Booking type"
         },
@@ -307,7 +319,7 @@
           "delete": "Delete booking",
           "update": "Edit booking"
         },
-        "noDataText": "Entries not found.",
+        "noDataText": "No entries found.",
         "itemsPerPageText": "Entries per page:"
       },
       "resetStorage": {
@@ -336,10 +348,11 @@
         "menuItems": {
           "delete": "Delete company",
           "dividend": "Dividend overview",
+          "winLoss": "Win/loss overview",
           "update": "Update company",
           "link": "Open external link"
         },
-        "noDataText": "Entries not found. Import a database or create new entries manually.",
+        "noDataText": "No entries found. Import a database or create new entries manually.",
         "itemsPerPageText": "Entries per page:"
       }
     },
@@ -379,10 +392,10 @@
         {
           "subTitle": "Stocks & Portfolio",
           "content": [
-            "The Company view provides a specialized table for managing your stock positions; use the three-dot menu on each row to edit or delete a company, view dividends received, or open its external link.",
+            "The Company view provides a specialized table for managing your stock positions; use the three-dot menu on each row to edit or delete a company, view dividends received or the win/loss overview, or open its external link.",
             "Use 'Hide' in a company's edit dialog to remove it from the Company view without deleting its history; use 'Show company' in the header to bring it back.",
             "The Info Bar at the top shows live market data, including exchange rates, indexes, and commodity prices.",
-            "In the Company view, the title bar displays the total value of your portfolio (Depot Sum)."
+            "In the Company view, the title bar displays the total value of your portfolio ('Depot account')."
           ],
           "icon": ""
         },
@@ -515,7 +528,7 @@
       "valid": "Date is invalid"
     },
     "creditDebitFieldset": {
-      "onlyOnePositive": "Amounts cannot be negative, and only one of Credit or Debit may be greater than 0"
+      "onlyOnePositive": "Amounts must not be negative. Fill in either Debit or Credit, not both."
     },
     "bookingTypeRules": {
       "required": "Booking type is required"
@@ -530,7 +543,7 @@
       "duplicate": "Symbol is already in use"
     },
     "urlRules": {
-      "invalid": "Enter a valid http:// or https:// address"
+      "invalid": "Please enter a valid http:// or https:// address"
     }
   }
 }

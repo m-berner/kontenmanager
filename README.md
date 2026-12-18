@@ -78,6 +78,15 @@ Load the `kontenmanager@gmx.de/` folder (under `EXTENSIONS_DIR`) as a temporary 
 
 ### Test
 
+Run every fast check in one go — ESLint, i18n lint, type-check, unit tests (the same command
+CI runs; stops at the first failure). E2E tests are deliberately not included:
+
+```powershell
+npm run check
+```
+
+Or run the unit tests on their own:
+
 ```powershell
 npm run test:unit
 ```
@@ -325,6 +334,7 @@ This uses Mozilla's `addons-linter` against `./releases/firefox/kontenmanager@gm
 
 - `npm run build:dev`: Build extension in development mode.
 - `npm run build:prod`: Build extension in production mode.
+- `npm run check`: Run `lint`, `lint:i18n`, `test:typescript` and `test:unit` in sequence, stopping at the first failure (what CI runs; excludes E2E).
 - `npm run lint`: Run ESLint for `src/` (`.ts` and `.vue`).
 - `npm run lint:i18n`: Lint i18n dictionaries.
 - `npm run test:unit`: Run Vitest unit tests.

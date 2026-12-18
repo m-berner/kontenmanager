@@ -20,6 +20,7 @@ import FadeInStock from "@/adapters/ui/components/dialogs/FadeInStock.vue";
 import ImportDatabase from "@/adapters/ui/components/dialogs/ImportDatabase.vue";
 import ShowAccounting from "@/adapters/ui/components/dialogs/ShowAccounting.vue";
 import ShowDividend from "@/adapters/ui/components/dialogs/ShowDividend.vue";
+import ShowWinLoss from "@/adapters/ui/components/dialogs/ShowWinLoss.vue";
 import UpdateAccount from "@/adapters/ui/components/dialogs/UpdateAccount.vue";
 import UpdateBooking from "@/adapters/ui/components/dialogs/UpdateBooking.vue";
 import UpdateBookingType from "@/adapters/ui/components/dialogs/UpdateBookingType.vue";
@@ -52,6 +53,7 @@ const ComponentsPlugin: Plugin = {
         };
         registerComponent("fadeInStock", FadeInStock);
         registerComponent("showDividend", ShowDividend);
+        registerComponent("showWinLoss", ShowWinLoss);
         registerComponent("addStock", AddStock);
         registerComponent("updateStock", UpdateStock);
         registerComponent("addAccount", AddAccount);
