@@ -18,9 +18,6 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
 - `getRealizedWinLossByStockId` and `calculateInvestByStockId` use the same lot matching: undated
   rows sort as the oldest in both, and same-day ties go by `cID` in both (since `0a0a802`). So the
   shares still held and the shares sold agree.
-- When a SELL exceeds the earlier BUYs (oversold, invalid data), win/loss shows "cost unknown"
-  (`null`). The invested amount still attributes the newest lots to the position. The two figures
-  can disagree here, but the input is invalid and the dialog labels the row, so this was not fixed.
 - `ShowWinLoss` total leaves out `null` rows on purpose (documented in the component).
 - `sWinLossPerPage` is wired through `syncFromStorage`, `applyStorageChange` and its setter,
   matching `sDividendsPerPage`.
@@ -28,6 +25,19 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
   filter treats `""` as no match. The column is unsortable on purpose (sorting by the key would
   order by id).
 - `COMPONENTS.DIALOGS.SHOW_DIVIDEND` constant has no consumer (pre-existing, cosmetic; not flagged).
+
+## Known gaps (deliberately not fixed)
+- **Oversold stock: win/loss and invested amount disagree.** `getRealizedWinLossByStockId` and
+  `calculateInvestByStockId` in `src/domain/logic.ts`.
+  - Failure scenario: BUY 10 on day 1 (1,000), SELL 15 on day 2, BUY 10 on day 3 (1,200).
+  - The holding is 5 shares. `calculateInvestByStockId` assigns them to the newest lot, so the
+    invested amount is 600.
+  - The win/loss walk uses up the day-1 lot on the sale and has 5 shares left over with no cost
+    basis, so the sale shows "cost unknown". It then keeps all 10 day-3 shares as still held.
+  - So the two views account for a different number of held shares.
+  - Not fixed: the input is invalid (more shares sold than bought before the sale), and the dialog
+    already marks the row as "cost unknown" instead of reporting a made-up gain. A real fix would
+    reject or warn about an oversell when the booking is saved, not reconcile the two figures.
 
 ## Coverage gaps / caveats
 - Only the files changed since 2026-09-24 were read. The rest of the tree was last fully read on
