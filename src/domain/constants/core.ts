@@ -325,12 +325,24 @@ export const DATE = {
 
 /**
  * Below this many shares, a stock position is treated as fully sold out
- * (floating-point residue from BUY/SELL summation) rather than a real holding.
- * Used consistently to hide portfolio-related fields and to exclude the
- * position from aggregate totals.
+ * rather than a real holding. Used consistently to hide portfolio-related
+ * fields, to exclude the position from aggregate totals, and as the tolerance
+ * of the oversell check (a sale may exceed the holding by less than this).
+ *
+ * MINIMUM_THRESHOLD is a deliberate product tolerance of 0.1 *real* shares,
+ * not just floating-point residue (decided 2026-12-18, audit finding F6).
+ * Anything that needs genuine residue, such as discarding a used-up FIFO lot,
+ * must use FLOAT_EPSILON instead.
  */
 export const PORTFOLIO = {
-    MINIMUM_THRESHOLD: 0.1
+    MINIMUM_THRESHOLD: 0.1,
+    /**
+     * Genuine floating-point residue: what is left of a share count after
+     * summing and subtracting fractional amounts (about 1e-15). Unlike
+     * MINIMUM_THRESHOLD, a count below this is never a real holding, so it is
+     * the right cutoff for discarding a used-up lot during FIFO matching.
+     */
+    FLOAT_EPSILON: 1e-9
 } as const;
 
 // `TITLE_BAR.LOGO` used to live here as the raw string "../assets/icon64.png".

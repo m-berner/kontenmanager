@@ -332,9 +332,12 @@ export function getRealizedWinLossByStockId(
             cost += used * lot.costPerShare;
             lot.count -= used;
             remaining -= used;
-            // Same residue threshold as calculateInvestByStockId: anything
-            // below it is floating-point dust from fractional shares.
-            if (lot.count < PORTFOLIO.MINIMUM_THRESHOLD) lots.shift();
+            // Discard the lot only once it is used up. This used to compare
+            // against MINIMUM_THRESHOLD (0.1 shares), which threw away real
+            // fractional remainders with their cost: Buy 1.05 for 105, Buy 1
+            // for 200, Sell 1, Sell 1.05 for 315 showed +115 instead of +110,
+            // because the 0.05 shares left in the first lot (cost 5) vanished.
+            if (lot.count <= PORTFOLIO.FLOAT_EPSILON) lots.shift();
         }
 
         result.push({

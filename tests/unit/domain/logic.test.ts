@@ -359,6 +359,29 @@ describe("DomainLogic", () => {
             ]);
         });
 
+        it("keeps a fractional remainder below 0.1 shares, with its cost, in the lot", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 1.05, cDebit: 105, cBookDate: "2024-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 41, cCount: 1, cDebit: 200, cBookDate: "2024-02-01"},
+                {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 1, cCredit: 150, cBookDate: "2024-03-01"},
+                // 0.05 left in lot 1 (cost 5) + all of lot 2 (cost 200).
+                {cID: 4, cStockID: 5, cBookingTypeID: 42, cCount: 1.05, cCredit: 315, cBookDate: "2024-04-01"}
+            ];
+            expect(run(bookings).map((r) => r.winLoss)).toEqual([110, 50]);
+        });
+
+        it("does not report 'cost unknown' when fractional remainders cover the sale", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 1.05, cDebit: 105, cBookDate: "2024-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 41, cCount: 1.05, cDebit: 105, cBookDate: "2024-01-02"},
+                {cID: 3, cStockID: 5, cBookingTypeID: 41, cCount: 1, cDebit: 100, cBookDate: "2024-01-03"},
+                {cID: 4, cStockID: 5, cBookingTypeID: 42, cCount: 1, cCredit: 100, cBookDate: "2024-02-01"},
+                {cID: 5, cStockID: 5, cBookingTypeID: 42, cCount: 1, cCredit: 100, cBookDate: "2024-02-02"},
+                {cID: 6, cStockID: 5, cBookingTypeID: 42, cCount: 1.1, cCredit: 110, cBookDate: "2024-02-03"}
+            ];
+            expect(run(bookings)[0].winLoss).toBeCloseTo(0, 2);
+        });
+
         it("does not depend on the order bookings arrive in", () => {
             const bookings: Partial<BookingDb>[] = [
                 {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 15, cCredit: 450, cBookDate: "2022-01-01"},
