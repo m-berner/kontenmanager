@@ -235,6 +235,62 @@ describe("DomainLogic", () => {
         });
     });
 
+    describe("findOversoldSaleIds", () => {
+        const bookingTypes = [
+            {cID: 41, cRole: "buy" as const},
+            {cID: 42, cRole: "sell" as const},
+            {cID: 43, cRole: "dividend" as const}
+        ];
+        const run = (bookings: Partial<BookingDb>[], stockId = 5) =>
+            DomainLogic.findOversoldSaleIds(bookings as BookingDb[], stockId, bookingTypes);
+
+        it("flags the sale that sells more than is held at its date (the documented gap scenario)", () => {
+            expect(run([
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cBookDate: "2024-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 42, cCount: 15, cBookDate: "2024-01-02"},
+                {cID: 3, cStockID: 5, cBookingTypeID: 41, cCount: 10, cBookDate: "2024-01-03"}
+            ])).toEqual([2]);
+        });
+
+        it("accepts selling exactly the holding, and fractional dust below the threshold", () => {
+            expect(run([
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10.05, cBookDate: "2024-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 42, cCount: 10.1, cBookDate: "2024-01-02"},
+                {cID: 3, cStockID: 5, cBookingTypeID: 41, cCount: 4, cBookDate: "2024-01-03"},
+                {cID: 4, cStockID: 5, cBookingTypeID: 42, cCount: 4, cBookDate: "2024-01-04"}
+            ])).toEqual([]);
+        });
+
+        it("lets a same-day buy cover a same-day sale, whatever the ids", () => {
+            expect(run([
+                {cID: 9, cStockID: 5, cBookingTypeID: 41, cCount: 10, cBookDate: "2024-01-01"},
+                {cID: 1, cStockID: 5, cBookingTypeID: 42, cCount: 10, cBookDate: "2024-01-01"}
+            ])).toEqual([]);
+        });
+
+        it("ignores other stocks and dividends, and returns [] when the account has no sell type", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 1, cStockID: 6, cBookingTypeID: 41, cCount: 100, cBookDate: "2024-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 43, cCount: 100, cBookDate: "2024-01-01"},
+                {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 1, cBookDate: "2024-01-02"}
+            ];
+            expect(run(bookings)).toEqual([3]);
+            expect(DomainLogic.findOversoldSaleIds(bookings as BookingDb[], 5, [bookingTypes[0]])).toEqual([]);
+        });
+
+        it("agrees with getRealizedWinLossByStockId's 'cost unknown' rows", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2024-01-01"},
+                {cID: 2, cStockID: 5, cBookingTypeID: 42, cCount: 15, cCredit: 150, cBookDate: "2024-01-02"},
+                {cID: 3, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 120, cBookDate: "2024-01-03"},
+                {cID: 4, cStockID: 5, cBookingTypeID: 42, cCount: 4, cCredit: 50, cBookDate: "2024-01-04"}
+            ];
+            const unknown = DomainLogic.getRealizedWinLossByStockId(bookings as BookingDb[], 5, bookingTypes)
+                .filter((e) => e.winLoss === null).map((e) => e.id);
+            expect(run(bookings)).toEqual(unknown);
+        });
+    });
+
     describe("getRealizedWinLossByStockId", () => {
         const bookingTypes = [
             {cID: 41, cRole: "buy" as const},

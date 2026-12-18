@@ -8,6 +8,7 @@ import type {PersistDeps} from "@/app/usecases/ports";
 
 import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
+import {findOversoldSaleIds} from "@/domain/logic";
 import type {BookingDb} from "@/domain/types";
 import {isValidISODate} from "@/domain/utils/utils";
 
@@ -16,6 +17,57 @@ export type AddBookingUsecaseDeps = PersistDeps;
 export type RemoveBookingUsecaseDeps = PersistDeps;
 
 export type UpdateBookingUsecaseDeps = PersistDeps;
+
+/**
+ * Stand-in `cID` for a booking that is not saved yet. IndexedDB auto-increment
+ * gives the new record the highest id, so on a same-day tie it sorts after
+ * every existing booking, which is what this value reproduces.
+ */
+const UNSAVED_BOOKING_ID = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Refuses a write that would make a stock oversold: a SELL of more shares
+ * than are held at its date. Such a sale has no cost basis, and the win/loss
+ * dialog and the invested amount then disagree on which shares are still held
+ * (see `findOversoldSaleIds`).
+ *
+ * Only a sale that becomes oversold *because of this write* is refused. A sale
+ * that was already oversold before (legacy data, or an import the user
+ * confirmed) does not block the write. Otherwise the user could not edit the
+ * very bookings needed to repair it.
+ *
+ * Checks every stock the write touches: the booking's stock and, on an update
+ * that moves the booking, the stock it leaves (moving a BUY away can oversell a
+ * later SELL there). Reads from the repositories, not the store.
+ *
+ * @param deps - Persistence deps.
+ * @param next - The booking as it will be saved (`UNSAVED_BOOKING_ID` for a new one).
+ * @param previous - The stored version on an update, `null` on an add.
+ */
+async function assertNoNewOversell(
+    deps: PersistDeps,
+    next: BookingDb,
+    previous: BookingDb | null
+): Promise<void> {
+    const stockIds = new Set([next.cStockID, previous?.cStockID ?? 0].filter((id) => id > 0));
+    if (stockIds.size === 0) return;
+
+    const bookingTypes = await deps.repositories.bookingTypes.findByAccount(next.cAccountNumberID);
+
+    for (const stockId of stockIds) {
+        const before = await deps.repositories.bookings.findByStock(stockId);
+        const after = [...before.filter((b) => b.cID !== next.cID), next];
+        const alreadyOversold = new Set(findOversoldSaleIds(before, stockId, bookingTypes));
+        if (findOversoldSaleIds(after, stockId, bookingTypes).some((id) => !alreadyOversold.has(id))) {
+            throw appError(
+                "xx_oversold_sale",
+                ERROR_CATEGORY.VALIDATION,
+                true,
+                {entity: "booking", stockId}
+            );
+        }
+    }
+}
 
 export async function addBookingUsecase(
     deps: AddBookingUsecaseDeps,
@@ -60,6 +112,8 @@ export async function addBookingUsecase(
             {entity: "booking"}
         );
     }
+
+    await assertNoNewOversell(deps, {...input.bookingData, cID: UNSAVED_BOOKING_ID}, null);
 
     const addBookingID = await deps.repositories.bookings.save(input.bookingData);
 
@@ -110,6 +164,12 @@ export async function updateBookingUsecase(
             {entity: "booking"}
         );
     }
+
+    await assertNoNewOversell(
+        deps,
+        input.booking,
+        await deps.repositories.bookings.findById(input.booking.cID)
+    );
 
     await deps.repositories.bookings.save(input.booking);
     deps.records.bookings.update(input.booking);

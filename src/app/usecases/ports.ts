@@ -49,6 +49,20 @@ export interface AlertPort {
 export interface BookingRepositoryPort {
     save: (_data: BookingDb | Omit<BookingDb, "cID">, _options?: TxOptions) => Promise<number>;
     delete: (_id: number, _options?: TxOptions) => Promise<void>;
+    /**
+     * Declared for the oversell guard in `addBookingUsecase` and
+     * `updateBookingUsecase`, which replays a stock's full trade history. Read
+     * from the repository rather than `records.bookings.items` for the same
+     * reason `BookingTypeRepositoryPort.findByAccount` is: the store is a
+     * projection, and a guard built on it can only be as complete as it is.
+     */
+    findByStock: (_stockId: number, _options?: TxOptions) => Promise<BookingDb[]>;
+    /**
+     * Declared for the same guard: an update that moves a booking to another
+     * stock must also re-check the stock it leaves, so the guard needs the
+     * stored version's `cStockID`.
+     */
+    findById: (_id: number, _options?: TxOptions) => Promise<BookingDb | null>;
 }
 
 export interface BookingTypeRepositoryPort {

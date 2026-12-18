@@ -193,7 +193,11 @@ export function createRepositoriesPortMock(overrides: RepositoriesPortOverrides 
         accounts: {save: vi.fn().mockResolvedValue(1)},
         bookings: {
             save: vi.fn().mockResolvedValue(1),
-            delete: vi.fn().mockResolvedValue(undefined)
+            delete: vi.fn().mockResolvedValue(undefined),
+            // Read by the add/update oversell guard. Empty history means no
+            // oversell is possible, so every pre-existing test keeps its path.
+            findByStock: vi.fn().mockResolvedValue([]),
+            findById: vi.fn().mockResolvedValue(null)
         },
         bookingTypes: {
             save: vi.fn().mockResolvedValue(1),

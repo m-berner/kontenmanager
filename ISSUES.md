@@ -35,9 +35,15 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
   - The win/loss walk uses up the day-1 lot on the sale and has 5 shares left over with no cost
     basis, so the sale shows "cost unknown". It then keeps all 10 day-3 shares as still held.
   - So the two views account for a different number of held shares.
-  - Not fixed: the input is invalid (more shares sold than bought before the sale), and the dialog
-    already marks the row as "cost unknown" instead of reporting a made-up gain. A real fix would
-    reject or warn about an oversell when the booking is saved, not reconcile the two figures.
+  - The two figures are still not reconciled: the input is invalid (more shares sold than bought
+    before the sale), and the dialog marks the row as "cost unknown" instead of reporting a
+    made-up gain.
+  - **Now prevented at save time:** `addBookingUsecase` and `updateBookingUsecase` refuse a write
+    that creates a new oversold sale (`xx_oversold_sale`, via `findOversoldSaleIds` in
+    `src/domain/logic.ts`). Sales that were already oversold do not block an edit, so they can be
+    repaired.
+  - Still open: deleting a BUY and importing a backup are not guarded. The 2026-12-18 backup
+    (`2026-12-18_30_kontenmanager.db.json`) was checked and contains no oversells.
 
 ## Coverage gaps / caveats
 - Only the files changed since 2026-09-24 were read. The rest of the tree was last fully read on

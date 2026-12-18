@@ -307,13 +307,10 @@ export function getRealizedWinLossByStockId(
     const isBuy = (entry: BookingDb): boolean => entry.cBookingTypeID === buyTypeId;
     const isSell = (entry: BookingDb): boolean => entry.cBookingTypeID === sellTypeId;
 
-    const trades = bookings
-        .filter((entry) => entry.cStockID === stockId && (isBuy(entry) || isSell(entry)))
-        .sort((a, b) =>
-            compareIsoDateDesc(b.cBookDate, a.cBookDate)
-            || Number(isSell(a)) - Number(isSell(b))
-            || a.cID - b.cID
-        );
+    const trades = sortTradesOldestFirst(
+        bookings.filter((entry) => entry.cStockID === stockId && (isBuy(entry) || isSell(entry))),
+        isSell
+    );
 
     const lots: { count: number; costPerShare: number }[] = [];
     const result: RealizedWinLossEntry[] = [];
@@ -351,6 +348,70 @@ export function getRealizedWinLossByStockId(
     }
 
     return result.reverse();
+}
+
+/**
+ * The trade order every lot-matching walk uses: oldest first, BUYs before SELLs
+ * on the same date (a same-day buy and sell is a day trade, not a short sale),
+ * then by `cID`. Undated legacy rows sort as oldest via `compareIsoDateDesc`.
+ *
+ * Shared by `getRealizedWinLossByStockId` and `findOversoldSaleIds` so the save
+ * guard rejects exactly the sales the win/loss dialog would show as
+ * "cost unknown" — two copies of the comparator could drift apart.
+ */
+function sortTradesOldestFirst(trades: BookingDb[], isSell: (_entry: BookingDb) => boolean): BookingDb[] {
+    return [...trades].sort((a, b) =>
+        compareIsoDateDesc(b.cBookDate, a.cBookDate)
+        || Number(isSell(a)) - Number(isSell(b))
+        || a.cID - b.cID
+    );
+}
+
+/**
+ * Finds the SELL bookings of a stock that sell more shares than are held at
+ * that point — an oversell.
+ *
+ * An oversell has no valid cost basis: `getRealizedWinLossByStockId` reports
+ * the sale as "cost unknown" and keeps later BUY lots whole, while
+ * `calculateInvestByStockId` attributes the remaining holding to the newest
+ * lots, so the two disagree on which shares are still held. The booking save
+ * path uses this to refuse writes that would create one.
+ *
+ * Uses the same order as `getRealizedWinLossByStockId` and the same
+ * `PORTFOLIO.MINIMUM_THRESHOLD` tolerance for fractional-share residue.
+ *
+ * @param bookings - Bookings to replay (any stock; filtered here).
+ * @param stockId - ID of the stock.
+ * @param bookingTypes - The account's own booking types (to resolve "Buy"/"Sell").
+ * @returns The `cID`s of the oversold SELL bookings, oldest first; empty if none.
+ */
+export function findOversoldSaleIds(
+    bookings: BookingDb[],
+    stockId: number,
+    bookingTypes: Pick<BookingTypeDb, "cID" | "cRole">[]
+): number[] {
+    const buyTypeId = resolveTypeIdByRole(bookingTypes, BOOKING_TYPE_ROLE.BUY);
+    const sellTypeId = resolveTypeIdByRole(bookingTypes, BOOKING_TYPE_ROLE.SELL);
+    if (sellTypeId === undefined) return [];
+    const isBuy = (entry: BookingDb): boolean => entry.cBookingTypeID === buyTypeId;
+    const isSell = (entry: BookingDb): boolean => entry.cBookingTypeID === sellTypeId;
+
+    const trades = sortTradesOldestFirst(
+        bookings.filter((entry) => entry.cStockID === stockId && (isBuy(entry) || isSell(entry))),
+        isSell
+    );
+
+    const oversold: number[] = [];
+    let held = 0;
+    for (const entry of trades) {
+        if (isBuy(entry)) {
+            if (entry.cCount > 0) held += entry.cCount;
+            continue;
+        }
+        if (entry.cCount - held >= PORTFOLIO.MINIMUM_THRESHOLD) oversold.push(entry.cID);
+        held = Math.max(0, held - entry.cCount);
+    }
+    return oversold;
 }
 
 /**

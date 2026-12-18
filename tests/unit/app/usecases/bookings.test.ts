@@ -5,9 +5,15 @@
  */
 
 import {describe, expect, it, vi} from "vitest";
-import {INDEXED_DB} from "@/domain/constants";
+import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
 import {addBookingUsecase, removeBookingUsecase, updateBookingUsecase} from "@/app/usecases/bookings";
-import {createRecordsPortMock, createRepositoriesPortMock, createRuntimePortMock, makeBookingDb} from "@test/usecases";
+import {
+    createRecordsPortMock,
+    createRepositoriesPortMock,
+    createRuntimePortMock,
+    makeBookingDb,
+    makeBookingTypeDb
+} from "@test/usecases";
 
 describe("usecases/bookings", () => {
     it("addBookingUsecase saves booking and adds it to records", async () => {
@@ -186,5 +192,90 @@ describe("usecases/bookings", () => {
 
         expect(save).not.toHaveBeenCalled();
         expect(records.bookings.update).not.toHaveBeenCalled();
+    });
+
+    describe("oversell guard", () => {
+        const BUY = 1;
+        const SELL = 2;
+        const bookingTypes = [
+            makeBookingTypeDb({cID: BUY, cRole: BOOKING_TYPE_ROLE.BUY}),
+            makeBookingTypeDb({cID: SELL, cRole: BOOKING_TYPE_ROLE.SELL})
+        ];
+        const buy10 = makeBookingDb({cID: 10, cStockID: 5, cBookingTypeID: BUY, cCount: 10, cBookDate: "2024-01-01"});
+        const sell10 = makeBookingDb({cID: 11, cStockID: 5, cBookingTypeID: SELL, cCount: 10, cBookDate: "2024-02-01"});
+
+        const deps = (byStock: Record<number, ReturnType<typeof makeBookingDb>[]>, stored: ReturnType<typeof makeBookingDb> | null = null) => {
+            const save = vi.fn().mockResolvedValue(99);
+            const records = createRecordsPortMock();
+            return {
+                save,
+                records,
+                deps: {
+                    repositories: createRepositoriesPortMock({
+                        bookings: {
+                            save,
+                            findByStock: vi.fn(async (id: number) => byStock[id] ?? []),
+                            findById: vi.fn().mockResolvedValue(stored)
+                        },
+                        bookingTypes: {findByAccount: vi.fn().mockResolvedValue(bookingTypes)}
+                    }),
+                    records,
+                    runtime: createRuntimePortMock()
+                }
+            };
+        };
+
+        it("addBookingUsecase refuses a sale of more shares than are held, and writes nothing", async () => {
+            const {deps: d, save, records} = deps({5: [buy10]});
+            const {cID: _cID, ...bookingData} = makeBookingDb({cStockID: 5, cBookingTypeID: SELL, cCount: 11, cBookDate: "2024-02-01"});
+
+            await expect(addBookingUsecase(d, {bookingData})).rejects.toMatchObject({code: "xx_oversold_sale"});
+            expect(save).not.toHaveBeenCalled();
+            expect(records.bookings.add).not.toHaveBeenCalled();
+        });
+
+        it("addBookingUsecase refuses a back-dated sale before the buy that would cover it", async () => {
+            const {deps: d, save} = deps({5: [buy10]});
+            const {cID: _cID, ...bookingData} = makeBookingDb({cStockID: 5, cBookingTypeID: SELL, cCount: 5, cBookDate: "2023-12-31"});
+
+            await expect(addBookingUsecase(d, {bookingData})).rejects.toMatchObject({code: "xx_oversold_sale"});
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it("addBookingUsecase accepts selling the whole holding", async () => {
+            const {deps: d, save} = deps({5: [buy10]});
+            const {cID: _cID, ...bookingData} = makeBookingDb({cStockID: 5, cBookingTypeID: SELL, cCount: 10, cBookDate: "2024-02-01"});
+
+            await addBookingUsecase(d, {bookingData});
+            expect(save).toHaveBeenCalled();
+        });
+
+        it("updateBookingUsecase refuses lowering a buy below what a later sale sold", async () => {
+            const {deps: d, save} = deps({5: [buy10, sell10]}, buy10);
+
+            await expect(updateBookingUsecase(d, {booking: {...buy10, cCount: 5}}))
+                .rejects.toMatchObject({code: "xx_oversold_sale"});
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it("updateBookingUsecase refuses moving a buy away from the stock whose sale it covers", async () => {
+            const {deps: d, save} = deps({5: [buy10, sell10], 6: []}, buy10);
+
+            await expect(updateBookingUsecase(d, {booking: {...buy10, cStockID: 6}}))
+                .rejects.toMatchObject({code: "xx_oversold_sale"});
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it("updateBookingUsecase does not lock out an already oversold stock, so it can be repaired", async () => {
+            const oversold = {...sell10, cCount: 15};
+            const {deps: d, save} = deps({5: [buy10, oversold]}, buy10);
+
+            // An unrelated edit to the buy leaves the pre-existing oversell as is.
+            await updateBookingUsecase(d, {booking: {...buy10, cDescription: "note"}});
+            expect(save).toHaveBeenCalledTimes(1);
+            // And the repair itself goes through.
+            await updateBookingUsecase(d, {booking: {...oversold, cCount: 10}});
+            expect(save).toHaveBeenCalledTimes(2);
+        });
     });
 });

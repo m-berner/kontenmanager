@@ -182,13 +182,21 @@ await addBookingUsecase(
    blank date itself — that leniency exists for imports, where inventing a date would be
    worse than leaving it blank — but on the add path there is a user who can supply the
    real date, so the usecase enforces it here instead.
-3. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
-4. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
+3. **Guard: no new oversell.** Rejects (`xx_oversold_sale`) if the new booking would
+   make a SELL of the stock sell more shares than are held at its date. It reads the
+   stock's bookings (`repositories.bookings.findByStock`) and the account's booking types
+   (`repositories.bookingTypes.findByAccount`) from the DB and replays them with
+   `findOversoldSaleIds` (`/src/domain/logic.ts`), the same order the win/loss dialog
+   uses. A sale that was already oversold before this write does not block it, so legacy
+   data stays editable. Without this guard, the win/loss dialog would show the sale as
+   "cost unknown" and disagree with the invested amount about which shares are held.
+4. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
+5. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
    (prepend, so the newest booking is first).
-5. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
+6. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
    stock's holdings (FIFO portfolio math), which is the secondary sort key behind stock
    table paging.
-6. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
+7. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
    add/update usecase. `AddBooking.vue` keeps the dialog open and just clears the form (step 8), because bookings are
    typically entered several at a time.
 
@@ -301,6 +309,7 @@ sequenceDiagram
     FM-->>AB: BookingDb payload
     AB->>UC: addBookingUsecase({bookingData})
     UC->>UC: guard: active account, valid date
+    UC->>Repo: bookings.findByStock + bookingTypes.findByAccount (oversell guard)
     UC->>Repo: bookings.save(bookingData)
     Repo->>Repo: validateBooking(data)
     Repo->>DB: put(record)
