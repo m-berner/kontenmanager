@@ -117,7 +117,8 @@ twice.
    database. Errors are sliced to the first 5 (plus a
    "…and N more" note) and reported via `onIntegrityErrors`; the function returns without
    writing anything.
-4. **Oversell check**: `findOversoldStocks(normalizeModernBackup(backup))` replays each
+4. **Oversell check**: `findOversoldStocks(normalized)`, where `normalized = normalizeModernBackup(backup)`
+   (reused by step 11, so the backup is deep-cloned once), replays each
    stock's buys and sells on the normalized data the import would write, with that stock's
    own account's booking types (the same check the booking usecases and the export run). If
    any sale sells more shares than are held at its date, `onOversoldStocks(companies)`
@@ -163,7 +164,7 @@ twice.
    "no active account" sentinel — rather than falling through to
    `SM_RESTORE_ACCOUNT_ID`, which would otherwise point at an account that doesn't exist
    in the import. `setActiveAccountIdPersisted` handles the actual write.
-11. **Build the plan and write**: `buildModernImportPlan({backup, activeId})` runs every
+11. **Build the plan and write**: `buildModernImportPlan({backup, activeId, normalized})` runs every
     record through the *same* domain validators the live paths use (`validateAccount`/`validateBooking`/
     `validateBookingType`/`validateStock`, via
     `normalizeModernBackup`), plus two extra normalizations that only matter for
@@ -272,7 +273,7 @@ sequenceDiagram
     IC->>UC: importDatabaseUsecase({fileBlob, callbacks...})
     UC->>IE: readJsonFile + validateBackup
     UC->>IE: validateDataIntegrity
-    UC->>UC: findOversoldStocks(normalizeModernBackup(backup))
+    UC->>UC: findOversoldStocks(normalized = normalizeModernBackup(backup))
     alt oversold sale in backup
         UC->>IC: onOversoldStocks(companies)
         IC->>U: error alert, nothing written
@@ -285,7 +286,7 @@ sequenceDiagram
     IC->>U: confirmation prompt
     UC->>IC: prepareRollback() — getAllRecords() snapshot
     UC->>UC: setActiveAccountIdPersisted(activeId)
-    UC->>Plan: buildModernImportPlan({backup, activeId})
+    UC->>Plan: buildModernImportPlan({backup, activeId, normalized})
     UC->>DB: atomicImport(descriptors) — clear + re-add all 4 stores
     UC->>UC: records.init(plan.initData) + resetTeleport + clearStocksPages
     alt success

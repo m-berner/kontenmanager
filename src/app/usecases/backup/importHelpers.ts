@@ -41,6 +41,12 @@ export type ImportCounts = {
 export function buildModernImportPlan(input: {
     backup: ModernBackupData;
     activeId: number;
+    /**
+     * `normalizeModernBackup(backup)`, when the caller already has it. The
+     * import usecase normalizes once for its oversell check; normalizing again
+     * here cost another full deep clone of a backup of up to 64 MB.
+     */
+    normalized?: ModernBackupData;
 }): {
     descriptors: BatchOperationDescriptor[];
     initData: {
@@ -50,7 +56,7 @@ export function buildModernImportPlan(input: {
         stocksDB: StockDb[];
     };
 } {
-    const safeBackup = normalizeModernBackup(input.backup);
+    const safeBackup = input.normalized ?? normalizeModernBackup(input.backup);
 
     const descriptors: BatchOperationDescriptor[] = [
         {

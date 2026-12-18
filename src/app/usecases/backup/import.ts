@@ -106,7 +106,8 @@ export async function importDatabaseUsecase(
         // way in. Checked on the normalized data the import would write, and
         // before both confirmations, so the user is never asked to wipe their
         // database for a file that is then rejected.
-        const oversold = findOversoldStocks(normalizeModernBackup(backup));
+        const normalized = normalizeModernBackup(backup);
+        const oversold = findOversoldStocks(normalized);
         if (oversold.length > 0) {
             await input.onOversoldStocks(oversold.map((s) => s.cCompany || `#${s.cID}`));
             deps.runtime.resetTeleport();
@@ -197,7 +198,7 @@ export async function importDatabaseUsecase(
             : INDEXED_DB.INVALID_ID;
         await setActiveAccountIdPersisted(deps, activeId);
 
-        const plan = buildModernImportPlan({backup, activeId});
+        const plan = buildModernImportPlan({backup, activeId, normalized});
         didAttemptWrite = true;
         await deps.atomicImport(plan.descriptors);
         await deps.records.init(plan.initData, input.initMessages);
