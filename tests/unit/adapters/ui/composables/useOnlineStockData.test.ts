@@ -93,6 +93,61 @@ describe("useOnlineStockData", () => {
         });
     });
 
+    it("keeps a stored future date when the page lists only the other one", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        // Quarter day past (so a date fetch is due), meeting day still ahead.
+        stocks.items = [createSampleStock({
+            cID: 1, cISIN: "US123", mValue: 0,
+            cMeetingDay: "2999-05-10", cQuarterDay: "2020-11-05", cAskDates: DATE.ISO
+        })];
+
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [{id: 1, isin: "US123", min: "50", rate: "150", max: "250", cur: "EUR"}],
+            failedIsins: []
+        });
+        // Only the next quarterly date was found; no AGM row on the page.
+        fetchDateData.mockResolvedValue([
+            {key: 1, value: {gm: 0, qf: Date.UTC(2999, 1, 10)}}
+        ]);
+
+        const {loadOnlineData} = useOnlineStockData(t);
+        await loadOnlineData(1);
+
+        expect(stocks.items[0].cMeetingDay).toBe("2999-05-10");
+        expect(stocks.items[0].cQuarterDay).toBe("2999-02-10");
+        expect(stocksUpdateDates).toHaveBeenCalledWith(1, expect.objectContaining({
+            cMeetingDay: "2999-05-10", cQuarterDay: "2999-02-10"
+        }));
+    });
+
+    it("still clears a past date the page no longer lists", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        stocks.items = [createSampleStock({
+            cID: 1, cISIN: "US123", mValue: 0,
+            cMeetingDay: "2020-05-10", cQuarterDay: "2020-11-05", cAskDates: DATE.ISO
+        })];
+
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [{id: 1, isin: "US123", min: "50", rate: "150", max: "250", cur: "EUR"}],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([{key: 1, value: {gm: 0, qf: 0}}]);
+
+        const {loadOnlineData} = useOnlineStockData(t);
+        await loadOnlineData(1);
+
+        expect(stocks.items[0].cMeetingDay).toBe(DATE.ISO);
+        expect(stocks.items[0].cQuarterDay).toBe(DATE.ISO);
+    });
+
     it("does not write to the database when no date data came back", async () => {
         const stocks = useStocksStore();
         const settings = useSettingsStore();

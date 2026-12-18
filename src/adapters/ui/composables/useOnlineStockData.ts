@@ -281,10 +281,20 @@ export function useOnlineStockData(t: TFunction) {
 
             const dateData = dateResponse.find((d) => d.key === stock.cID);
             if (dateData) {
-                stockToUpdate.cMeetingDay =
-                    dateData.value.gm > 0 ? isoDate(dateData.value.gm) : DATE.ISO;
-                stockToUpdate.cQuarterDay =
-                    dateData.value.qf > 0 ? isoDate(dateData.value.qf) : DATE.ISO;
+                // A 0 means the page had no such row. Dates are re-fetched when
+                // EITHER one is past, so a 0 used to overwrite the other, still
+                // valid future date with 1970-01-01 (e.g. the next quarterly
+                // date was listed but the AGM not yet announced). A stored date
+                // that is still ahead is kept; only a past or invalid one is
+                // cleared.
+                const fetchedOrKept = (fetched: number, stored: string): string => {
+                    if (fetched > 0) return isoDate(fetched);
+                    return isValidISODate(stored) && utcDate(stored).getTime() > now
+                        ? stored
+                        : DATE.ISO;
+                };
+                stockToUpdate.cMeetingDay = fetchedOrKept(dateData.value.gm, stockToUpdate.cMeetingDay);
+                stockToUpdate.cQuarterDay = fetchedOrKept(dateData.value.qf, stockToUpdate.cQuarterDay);
                 stockToUpdate.cAskDates = isoDate(now + ASK_DATE_INTERVAL * MILLISECONDS_PER_DAY);
                 datesToPersist.push(stockToUpdate);
             }
