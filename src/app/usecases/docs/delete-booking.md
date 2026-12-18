@@ -12,7 +12,7 @@ Add/Edit Booking, there is **no dialog component** for this flow at all — no
 | Entry point           | `/src/adapters/ui/components/DotMenu.vue` (row action menu)                                                      | Renders the **Delete** row action on the HomeContent booking table     |
 | Action + confirmation | `/src/adapters/ui/composables/useMenu.ts` (`useMenuAction`)                                                      | Confirms, then calls the usecase directly — no dialog, no form         |
 | Confirmation prompt   | `/src/adapters/ui/stores/alerts.ts` (via `alertAdapter.feedbackConfirm`)                                         | A `v-dialog`-based Yes/No prompt, not a `DialogPort` teleport dialog   |
-| Usecase               | `/src/app/usecases/bookings.ts` (`removeBookingUsecase`)                                                         | Deletes from IndexedDB, updates the store, invalidates dependent state |
+| Usecase               | `/src/app/usecases/bookings.ts` (`removeBookingUsecase`)                                                         | Refuses an oversell, deletes from IndexedDB, updates the store, invalidates dependent state |
 | Repository            | `/src/adapters/driven/database/repositories/bookingRepository.ts` (`delete`, inherited from `baseRepository.ts`) | Removes the row from IndexedDB                                         |
 | Pinia store           | `/src/adapters/ui/stores/bookings.ts` (`useBookingsStore.remove`)                                                | Removes the item from the reactive `items` array                       |
 
@@ -86,6 +86,11 @@ If the user confirms, `/src/app/usecases/bookings.ts`'s `removeBookingUsecase` r
 
 ```ts
 export async function removeBookingUsecase(deps, input: {bookingId: number}): Promise<void> {
+    await assertNoNewOversell(
+        deps,
+        {next: null, previous: await deps.repositories.bookings.findById(input.bookingId)},
+        "xx_oversold_delete"
+    );
     await deps.repositories.bookings.delete(input.bookingId);
     deps.records.bookings.remove(input.bookingId);
     deps.runtime.resetTeleport();
@@ -93,21 +98,25 @@ export async function removeBookingUsecase(deps, input: {bookingId: number}): Pr
 }
 ```
 
-This is the simplest of the three booking usecases: no guards (there is nothing to
-validate about *removing* a record — the id either exists or the delete is a no-op), no
-form mapping, no `validateBooking` pass (nothing is being written).
+This is the simplest of the three booking usecases: one guard, no form mapping, no
+`validateBooking` pass (nothing is being written).
 
-1. **Delete from IndexedDB** — `bookings.delete` is inherited unchanged from
+1. **Guard: no new oversell.** Rejects (`xx_oversold_delete`) if deleting the booking
+   would leave a later SELL selling more shares than are held at its date, typically
+   when the booking is a BUY that sale depends on. Same check as the add and edit paths
+   (see [Add Booking](add-booking.md) §6, step 3): a sale that was already oversold does
+   not block the delete. A booking that no longer exists has nothing to check.
+2. **Delete from IndexedDB** — `bookings.delete` is inherited unchanged from
    `baseRepository.ts`; `bookingRepository.ts` adds no override for it (unlike `save`,
    which wraps `validateBooking`).
-2. **Remove from the store** — `records.bookings.remove(id)`, wrapped by `toRecordsPort`
+3. **Remove from the store** — `records.bookings.remove(id)`, wrapped by `toRecordsPort`
    only as a plain `.bind()` passthrough (removal needs no validation, so `toRecordsPort`
    does not intercept it the way it does `add`/`update`). `useBookingsStore.remove`
    filters the deleted id out of `items`.
-3. **`runtime.resetTeleport()`** — present even though this flow never opened a teleport
+4. **`runtime.resetTeleport()`** — present even though this flow never opened a teleport
    dialog in the first place; harmless (resets already-default state) and kept for
    consistency with the other write usecases.
-4. **`runtime.clearStocksPages()`** — removing a booking changes a stock's FIFO holdings,
+5. **`runtime.clearStocksPages()`** — removing a booking changes a stock's FIFO holdings,
    same invalidation as add/edit.
 
 ### 4. Feedback
@@ -115,7 +124,8 @@ form mapping, no `validateBooking` pass (nothing is being written).
 Back in `useMenu.ts`, a single success toast follows (`composables.useMenu.messages.delete`). There is no per-outcome
 branching the way
 `deleteStock`'s sibling handler has (which distinguishes "has bookings, can't delete"
-from success) — a booking can always be deleted, nothing else references it.
+from success). The only refusal, the oversell guard, arrives as an error (below), after
+the user has already confirmed.
 
 Any error thrown by the usecase (e.g. a database-connection failure) is caught by
 `executeAction`'s own `try/catch`, which reports it via `alertAdapter.feedbackError`
@@ -142,6 +152,7 @@ sequenceDiagram
     UM->>AA: feedbackConfirm("Are you sure?")
     AA-->>UM: true (confirmed)
     UM->>UC: removeBookingUsecase({bookingId})
+    UC->>Repo: bookings.findById + findByStock (oversell guard)
     UC->>Repo: bookings.delete(bookingId)
     Repo->>DB: delete(record)
     UC->>PA: records.bookings.remove(bookingId)

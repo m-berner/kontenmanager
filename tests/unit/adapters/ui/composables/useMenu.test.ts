@@ -25,7 +25,13 @@ vi.mock("@/adapters/context", () => ({
         fetchAdapter: {fetchMinRateMaxData: vi.fn(), fetchDateData: vi.fn(), clearCache: vi.fn()},
         storageAdapter: () => ({getStorage: vi.fn().mockResolvedValue({})}),
         repositories: {
-            bookings: {delete: bookingsDelete},
+            // findById/findByStock feed removeBookingUsecase's oversell guard;
+            // "not found" means nothing to check, so the delete proceeds.
+            bookings: {
+                delete: bookingsDelete,
+                findById: vi.fn().mockResolvedValue(null),
+                findByStock: vi.fn().mockResolvedValue([])
+            },
             stocks: {delete: stocksDelete}
         }
     })

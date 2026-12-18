@@ -36,31 +36,37 @@ const UNSAVED_BOOKING_ID = Number.MAX_SAFE_INTEGER;
  * confirmed) does not block the write. Otherwise the user could not edit the
  * very bookings needed to repair it.
  *
- * Checks every stock the write touches: the booking's stock and, on an update
- * that moves the booking, the stock it leaves (moving a BUY away can oversell a
- * later SELL there). Reads from the repositories, not the store.
+ * Checks every stock the write touches: the booking's stock and, when the
+ * stored version sat on another stock, that one too (moving a BUY away can
+ * oversell a later SELL there). Reads from the repositories, not the store.
  *
  * @param deps - Persistence deps.
- * @param next - The booking as it will be saved (`UNSAVED_BOOKING_ID` for a new one).
- * @param previous - The stored version on an update, `null` on an add.
+ * @param change - What the write does: `next` is the booking as it will be
+ *   saved (`UNSAVED_BOOKING_ID` for a new one) or `null` for a delete;
+ *   `previous` is the stored version, `null` on an add.
+ * @param errorCode - The message to reject with (save vs. delete wording).
  */
 async function assertNoNewOversell(
     deps: PersistDeps,
-    next: BookingDb,
-    previous: BookingDb | null
+    change: { next: BookingDb | null; previous: BookingDb | null },
+    errorCode: "xx_oversold_sale" | "xx_oversold_delete"
 ): Promise<void> {
-    const stockIds = new Set([next.cStockID, previous?.cStockID ?? 0].filter((id) => id > 0));
+    const {next, previous} = change;
+    const accountId = next?.cAccountNumberID ?? previous?.cAccountNumberID ?? 0;
+    const changedId = next?.cID ?? previous?.cID;
+    const stockIds = new Set([next?.cStockID ?? 0, previous?.cStockID ?? 0].filter((id) => id > 0));
     if (stockIds.size === 0) return;
 
-    const bookingTypes = await deps.repositories.bookingTypes.findByAccount(next.cAccountNumberID);
+    const bookingTypes = await deps.repositories.bookingTypes.findByAccount(accountId);
 
     for (const stockId of stockIds) {
         const before = await deps.repositories.bookings.findByStock(stockId);
-        const after = [...before.filter((b) => b.cID !== next.cID), next];
+        const after = before.filter((b) => b.cID !== changedId);
+        if (next) after.push(next);
         const alreadyOversold = new Set(findOversoldSaleIds(before, stockId, bookingTypes));
         if (findOversoldSaleIds(after, stockId, bookingTypes).some((id) => !alreadyOversold.has(id))) {
             throw appError(
-                "xx_oversold_sale",
+                errorCode,
                 ERROR_CATEGORY.VALIDATION,
                 true,
                 {entity: "booking", stockId}
@@ -113,7 +119,11 @@ export async function addBookingUsecase(
         );
     }
 
-    await assertNoNewOversell(deps, {...input.bookingData, cID: UNSAVED_BOOKING_ID}, null);
+    await assertNoNewOversell(
+        deps,
+        {next: {...input.bookingData, cID: UNSAVED_BOOKING_ID}, previous: null},
+        "xx_oversold_sale"
+    );
 
     const addBookingID = await deps.repositories.bookings.save(input.bookingData);
 
@@ -141,6 +151,14 @@ export async function removeBookingUsecase(
     deps: RemoveBookingUsecaseDeps,
     input: { bookingId: number }
 ): Promise<void> {
+    // Deleting a BUY can leave a later SELL selling shares that were never
+    // bought. A missing record (already gone) has nothing to check.
+    await assertNoNewOversell(
+        deps,
+        {next: null, previous: await deps.repositories.bookings.findById(input.bookingId)},
+        "xx_oversold_delete"
+    );
+
     await deps.repositories.bookings.delete(input.bookingId);
     deps.records.bookings.remove(input.bookingId);
     deps.runtime.resetTeleport();
@@ -167,8 +185,8 @@ export async function updateBookingUsecase(
 
     await assertNoNewOversell(
         deps,
-        input.booking,
-        await deps.repositories.bookings.findById(input.booking.cID)
+        {next: input.booking, previous: await deps.repositories.bookings.findById(input.booking.cID)},
+        "xx_oversold_sale"
     );
 
     await deps.repositories.bookings.save(input.booking);

@@ -35,6 +35,9 @@
   "xx_form_invalid": {
     "message": "Please correct the highlighted fields before saving."
   },
+  "xx_oversold_delete": {
+    "message": "The booking was not deleted: afterwards, a sale would sell more shares than were held on its date."
+  },
   "xx_oversold_sale": {
     "message": "The booking was not saved: afterwards, a sale would sell more shares than were held on its date."
   },

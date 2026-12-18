@@ -266,6 +266,33 @@ describe("usecases/bookings", () => {
             expect(save).not.toHaveBeenCalled();
         });
 
+        it("removeBookingUsecase refuses deleting a buy that a later sale needs, and deletes nothing", async () => {
+            const {deps: d, records} = deps({5: [buy10, sell10]}, buy10);
+
+            await expect(removeBookingUsecase(d, {bookingId: buy10.cID}))
+                .rejects.toMatchObject({code: "xx_oversold_delete"});
+            expect(d.repositories.bookings.delete).not.toHaveBeenCalled();
+            expect(records.bookings.remove).not.toHaveBeenCalled();
+        });
+
+        it("removeBookingUsecase allows deleting a sale, a covered buy, or an already oversold stock's buy", async () => {
+            const buy5 = makeBookingDb({cID: 12, cStockID: 5, cBookingTypeID: BUY, cCount: 5, cBookDate: "2024-03-01"});
+            let {deps: d} = deps({5: [buy10, sell10]}, sell10);
+            await removeBookingUsecase(d, {bookingId: sell10.cID});
+            expect(d.repositories.bookings.delete).toHaveBeenCalledWith(sell10.cID);
+
+            // The buy after the sale is not needed by it.
+            ({deps: d} = deps({5: [buy10, sell10, buy5]}, buy5));
+            await removeBookingUsecase(d, {bookingId: buy5.cID});
+            expect(d.repositories.bookings.delete).toHaveBeenCalledWith(buy5.cID);
+
+            // Already oversold: the delete creates no NEW oversold sale.
+            const oversold = {...sell10, cCount: 15};
+            ({deps: d} = deps({5: [buy10, oversold, buy5]}, buy5));
+            await removeBookingUsecase(d, {bookingId: buy5.cID});
+            expect(d.repositories.bookings.delete).toHaveBeenCalledWith(buy5.cID);
+        });
+
         it("updateBookingUsecase does not lock out an already oversold stock, so it can be repaired", async () => {
             const oversold = {...sell10, cCount: 15};
             const {deps: d, save} = deps({5: [buy10, oversold]}, buy10);

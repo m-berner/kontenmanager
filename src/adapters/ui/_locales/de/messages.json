@@ -35,6 +35,9 @@
   "xx_form_invalid": {
     "message": "Bitte korrigieren Sie die markierten Felder vor dem Speichern."
   },
+  "xx_oversold_delete": {
+    "message": "Die Buchung wurde nicht gelöscht: Danach würden bei einem Verkauf mehr Stücke verkauft, als zu dessen Datum im Bestand sind."
+  },
   "xx_oversold_sale": {
     "message": "Die Buchung wurde nicht gespeichert: Danach würden bei einem Verkauf mehr Stücke verkauft, als zu dessen Datum im Bestand sind."
   },

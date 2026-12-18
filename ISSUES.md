@@ -38,11 +38,12 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
   - The two figures are still not reconciled: the input is invalid (more shares sold than bought
     before the sale), and the dialog marks the row as "cost unknown" instead of reporting a
     made-up gain.
-  - **Now prevented at save time:** `addBookingUsecase` and `updateBookingUsecase` refuse a write
-    that creates a new oversold sale (`xx_oversold_sale`, via `findOversoldSaleIds` in
-    `src/domain/logic.ts`). Sales that were already oversold do not block an edit, so they can be
-    repaired.
-  - Still open: deleting a BUY and importing a backup are not guarded. The 2026-12-18 backup
+  - **Now prevented at save and delete time:** `addBookingUsecase` and `updateBookingUsecase`
+    refuse a write that creates a new oversold sale (`xx_oversold_sale`), and
+    `removeBookingUsecase` refuses such a delete (`xx_oversold_delete`), all via
+    `findOversoldSaleIds` in `src/domain/logic.ts`. Sales that were already oversold do not block
+    a change, so they can be repaired.
+  - Still open: importing a backup is not guarded. The 2026-12-18 backup
     (`2026-12-18_30_kontenmanager.db.json`) was checked and contains no oversells.
 
 ## Coverage gaps / caveats
