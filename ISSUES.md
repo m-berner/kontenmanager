@@ -24,7 +24,9 @@ None. The full local gate is green: `test:unit` 985/985, `test:typescript`, `lin
 - Company column: the `cStockID` 0 placeholder has `cCompany ""` and renders blank. The search
   filter treats `""` as no match. The column is unsortable on purpose (sorting by the key would
   order by id).
-- `COMPONENTS.DIALOGS.SHOW_DIVIDEND` constant has no consumer (pre-existing, cosmetic; not flagged).
+- `COMPONENTS.DIALOGS.SHOW_DIVIDEND`, `UPDATE_QUOTE`, `DELETE_ACCOUNT_CONFIRMATION` and
+  `OPEN_LINK` had no consumer (dialog names are typed in `types/uiLayer/dialogs.ts` and passed
+  as literals); removed.
 
 ## Known gaps (deliberately not fixed)
 - **Oversold stock: win/loss and invested amount disagree.** `getRealizedWinLossByStockId` and
