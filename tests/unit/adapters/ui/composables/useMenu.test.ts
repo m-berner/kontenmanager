@@ -142,6 +142,20 @@ describe("useMenuAction", () => {
         expect(runtime.dialogVisibility).toBe(true);
     });
 
+    it("executeAction opens the win/loss overview read-only for the clicked stock", async () => {
+        const runtime = useRuntimeStore();
+        const {executeAction} = useMenuAction();
+
+        await executeAction("showWinLoss", 9);
+
+        expect(runtime.dialogName).toBe("showWinLoss");
+        // Read-only like showDividend: DialogPort renders no OK button.
+        expect(runtime.dialogOk).toBe(false);
+        expect(runtime.dialogVisibility).toBe(true);
+        // The dialog takes no prop; activeId is its only channel to the row.
+        expect(runtime.activeId).toBe(9);
+    });
+
     it("executeAction reports a header-bar action as invalid rather than handling it", async () => {
         // The `!handler` branch used to be unreachable because the table was
         // exhaustive; it is now the real answer for a header-bar id sent to the
