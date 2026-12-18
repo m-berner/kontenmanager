@@ -442,7 +442,7 @@
         {
           "subTitle": "Aktien & Portfolio",
           "content": [
-            "Die Firmenansicht bietet eine spezialisierte Tabelle zur Verwaltung Ihrer Aktienpositionen; über das Drei-Punkte-Menü je Zeile bearbeiten oder löschen Sie ein Unternehmen, zeigen die erhaltenen Dividenden an oder öffnen den externen Link.",
+            "Die Firmenansicht bietet eine spezialisierte Tabelle zur Verwaltung Ihrer Aktienpositionen; über das Drei-Punkte-Menü je Zeile bearbeiten oder löschen Sie ein Unternehmen, zeigen die erhaltenen Dividenden oder die Gewinn/Verlust Übersicht an oder öffnen den externen Link.",
             "Über 'Ausblenden' im Bearbeiten-Dialog entfernen Sie ein Unternehmen aus der Firmenansicht, ohne seine Historie zu löschen; über 'Unternehmen einblenden' in der Kopfleiste holen Sie es zurück.",
             "Die Infoleiste am oberen Rand zeigt Live-Marktdaten, einschließlich Wechselkurse, Indizes und Rohstoffpreise.",
             "In der Firmenansicht zeigt die Titelleiste den Gesamtwert Ihres Portfolios (Depot-Summe) an."
