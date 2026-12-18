@@ -63,10 +63,13 @@ log("COMPONENTS DIALOGS FORMS BaseDialogForm: setup");
           class="d-none"
           hide-details/>
     </template>
+    <!-- persistent: a one-way model is uncontrolled in Vuetify, so without it Esc
+         or a scrim click hid the spinner mid-save and unblocked the form. -->
     <v-overlay
         :model-value="props.isLoading ?? false"
         class="align-center justify-center"
-        contained>
+        contained
+        persistent>
       <v-progress-circular color="primary" indeterminate size="64"/>
     </v-overlay>
   </v-form>

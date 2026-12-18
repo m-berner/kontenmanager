@@ -116,13 +116,17 @@ log("COMPONENTS DIALOGS DeleteBookingType: setup");
 <template>
   <v-form validate-on="submit" @submit.prevent>
     <BookingTypeForm :mode="'delete'"/>
-    <!-- One-way on purpose: with v-model, Esc or a scrim click let VOverlay write
-         isLoading = false mid-operation, re-enabling OK and defeating submitGuard's
-         re-entry check (e.g. a second Delete Account run deleting the next account). -->
+    <!-- One-way and persistent on purpose. With v-model, Esc or a scrim click let
+         VOverlay write isLoading = false mid-operation, re-enabling OK and defeating
+         submitGuard's re-entry check (e.g. a second Delete Account run deleting the
+         next account). One-way alone is not enough: Vuetify treats a model without an
+         update listener as uncontrolled, so Esc still hid the spinner and unblocked
+         the fields underneath while the operation kept running; persistent stops that. -->
     <v-overlay
         :model-value="isLoading"
         class="align-center justify-center"
-        contained>
+        contained
+        persistent>
       <v-progress-circular color="primary" indeterminate size="64"/>
     </v-overlay>
   </v-form>
