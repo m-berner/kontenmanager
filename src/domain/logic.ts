@@ -166,8 +166,9 @@ export function calculateInvestByStockId(
     bookingTypes: Pick<BookingTypeDb, "cID" | "cRole">[]
 ): number {
     const rawPortfolio = calculatePortfolioByStockId(bookings, stockId, bookingTypes);
-    // Match calculateTotalDepotValue: a quantity below the minimum threshold
-    // is floating-point BUY/SELL residue, i.e. the position is sold out.
+    // Match calculateTotalDepotValue: a quantity below MINIMUM_THRESHOLD counts
+    // as sold out. That is a deliberate 0.1-share product tolerance, not float
+    // residue (see PORTFOLIO in constants/core.ts).
     const totalPortfolio = rawPortfolio >= PORTFOLIO.MINIMUM_THRESHOLD ? rawPortfolio : 0;
     let runningCount = 0;
 
@@ -381,8 +382,10 @@ function sortTradesOldestFirst(trades: BookingDb[], isSell: (_entry: BookingDb) 
  * lots, so the two disagree on which shares are still held. The booking save
  * path uses this to refuse writes that would create one.
  *
- * Uses the same order as `getRealizedWinLossByStockId` and the same
- * `PORTFOLIO.MINIMUM_THRESHOLD` tolerance for fractional-share residue.
+ * Uses the same order as `getRealizedWinLossByStockId`, and tolerates an
+ * oversell of less than `PORTFOLIO.MINIMUM_THRESHOLD` shares: a deliberate
+ * 0.1-share product tolerance, not float residue (see PORTFOLIO in
+ * constants/core.ts).
  *
  * @param bookings - Bookings to replay (any stock; filtered here).
  * @param stockId - ID of the stock.

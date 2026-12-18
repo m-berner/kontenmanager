@@ -149,6 +149,11 @@ import {log} from "@/domain/utils/utils";
  * a format `parseColor` actually understands. The `sky`/`meadow` contrast
  * figures above were computed against the *intended* colors and hold for the
  * fixed values; they were never measuring what was actually on screen before.
+ *
+ * `success` was later changed on purpose from `#008000` to the lighter
+ * `#90EE90` in all six themes (commit e2dec69, "alert success color"). The
+ * contrast reasoning above was written for `#008000` and does not hold for
+ * `#90EE90` on the light surfaces (about 1.3:1 on `light`'s `#eeeeee`).
  */
 export const vuetify = createVuetify({
     theme: {
