@@ -146,7 +146,9 @@ issues found in ... audit` commits):
      that traced out to be intentional/already-fixed; this prevents the next round from
      re-investigating the same dead end from scratch.
    - "Coverage gaps / caveats" — anything skipped, any tool's known blind spot (e.g. `i18n-lint.mjs`
-     can't see dynamically-constructed keys), whether tests/e2e were run this pass.
+     checks a template-literal key exactly only if its `${expression}` is declared in the script's
+     `DYNAMIC_KEY_VALUES`, otherwise only as a pattern, and it can't see a key held in a plain
+     variable whose value isn't a scanned literal), whether tests/e2e were run this pass.
    This file is the audit's durable record independent of whether every fix lands in the same
    session — a re-audit should read it first rather than starting blind.
 
