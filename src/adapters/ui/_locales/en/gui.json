@@ -373,7 +373,7 @@
           "subTitle": "Getting Started",
           "content": [
             "Create a new bank account via the header menu ('Add bank account').",
-            "Enable 'Depot clearing account' if you also want to manage stocks with this account — this automatically creates the 'Buy', 'Sell', and 'Dividend' booking types and unlocks the Company view for the account.",
+            "Enable 'Depot clearing account' if you also want to manage stocks with this account — this automatically creates the 'Stock purchase', 'Stock sale', and 'Dividend' booking types and unlocks the Company view for the account.",
             "If you have existing data, use 'Import database' to restore it, or 'Export database' to create a backup.",
             "The account selector in the title bar lets you switch between your accounts once more than one has been created."
           ],

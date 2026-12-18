@@ -423,7 +423,7 @@
           "subTitle": "Erste Schritte",
           "content": [
             "Legen Sie über das Menü in der Kopfleiste ein neues Bankkonto an ('Bankkonto hinzufügen').",
-            "Aktivieren Sie dabei 'Depot Verrechnungskonto', wenn Sie mit diesem Konto auch Aktien verwalten möchten – dadurch werden automatisch die Buchungstypen 'Kauf', 'Verkauf' und 'Dividende' angelegt und die Firmenansicht für das Konto freigeschaltet.",
+            "Aktivieren Sie dabei 'Depot Verrechnungskonto', wenn Sie mit diesem Konto auch Aktien verwalten möchten – dadurch werden automatisch die Buchungstypen 'Aktienkauf', 'Aktienverkauf' und 'Dividende' angelegt und die Firmenansicht für das Konto freigeschaltet.",
             "Wenn Sie bereits Daten haben, nutzen Sie 'Datenbank importieren', um diese wiederherzustellen, oder 'Datenbank exportieren', um eine Sicherung zu erstellen.",
             "Der Kontoauswahlschalter in der Titelleiste ermöglicht es Ihnen, zwischen Ihren Konten zu wechseln, sobald mehrere angelegt wurden."
           ],
