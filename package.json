@@ -42,6 +42,7 @@
   "scripts": {
     "build:dev": "vue-tsc && vite build --mode development",
     "build:prod": "vue-tsc && vite build --mode production",
+    "check": "npm run lint && npm run lint:i18n && npm run test:typescript && npm run test:unit",
     "lint": "npx eslint --ext .ts,.vue src/",
     "lint:addon": "npx --yes addons-linter@10.9.0 ./releases/firefox/kontenmanager@gmx.de.xpi",
     "lint:i18n": "node scripts/i18n-lint.mjs",

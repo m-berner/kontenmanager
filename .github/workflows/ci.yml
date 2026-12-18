@@ -22,18 +22,9 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run test:typescript
-
-      - name: Unit Tests
-        run: npm run test:unit
+      - name: Check (lint, i18n lint, typecheck, unit tests)
+        run: npm run check
 
       - name: Build (dev)
         run: npm run build:dev
-
-      - name: i18n Lint
-        run: npm run lint:i18n
 
