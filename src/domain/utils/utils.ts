@@ -220,28 +220,6 @@ export function log(msg: string, data?: unknown, level?: LogLevelType): void {
 }
 
 /**
- * Computes the arithmetic mean of the provided numbers, ignoring zeros and non-finite values.
- *
- * @param numbers - List of numeric values.
- * @returns The mean of valid, non-zero numbers; returns 0 if none.
- */
-export function mean(numbers: number[]): number {
-    if (numbers.length === 0) return 0;
-
-    let sum = 0;
-    let count = 0;
-
-    for (const n of numbers) {
-        if (n !== 0 && Number.isFinite(n)) {
-            sum += n;
-            count++;
-        }
-    }
-
-    return count > 0 ? sum / count : 0;
-}
-
-/**
  * Normalizes a localized numeric string into a canonical form parseable by `parseFloat`.
  *
  * - For `de`, removes a thousand separators `.` and replaces decimal comma with dot.

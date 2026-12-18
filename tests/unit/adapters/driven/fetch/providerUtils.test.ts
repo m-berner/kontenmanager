@@ -23,9 +23,9 @@ describe("adapters/driven/fetch/providerUtils", () => {
             expect(calculateMidQuote("10,5", "11,5")).toBe("11");
         });
 
-        it("ignores a non-numeric side (toNumber's 0 fallback is excluded by mean()) and returns the other side", () => {
-            // Non-numeric input silently becomes 0 via toNumber()'s default fallback, and mean()
-            // deliberately excludes zeros — so the "valid" side wins outright rather than the
+        it("ignores a non-numeric side (toNumber's 0 fallback counts as no quote) and returns the other side", () => {
+            // Non-numeric input silently becomes 0 via toNumber()'s default fallback, and
+            // calculateMidQuote deliberately excludes zero sides — so the "valid" side wins outright rather than the
             // pair averaging toward 0. This only surfaces the DEFAULT_VALUE fallback when both
             // sides are non-finite (e.g. NaN/Infinity survive toNumber unchanged).
             expect(calculateMidQuote("n/a", "20")).toBe("20");

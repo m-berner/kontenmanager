@@ -94,10 +94,6 @@ thead tr div.v-progress-linear {
     color: red;
 }
 
-.nowrap {
-    white-space: nowrap;
-}
-
 .font-weight-bold {
     font-weight: bold;
 }
@@ -142,18 +138,6 @@ thead tr div.v-progress-linear {
 
 .router-link-active {
     color: white;
-}
-
-.opacity-off {
-    opacity: 0;
-}
-
-.opacity-on {
-    opacity: 1;
-}
-
-.text-align-center {
-    text-align: center;
 }
 
 .withoutSpinner input[type="number"] {

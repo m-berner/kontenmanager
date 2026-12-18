@@ -12,7 +12,6 @@ import {
     localIsoDate,
     isValidISODate,
     log,
-    mean,
     normalizeNumber,
     setRuntimeDebugLogs,
     toNumber,
@@ -156,12 +155,6 @@ describe("DomainUtils: strings and collections", () => {
         expect(normalizeBookingTypeName("  Foo   BAR  ")).toBe(
             "Foo BAR"
         );
-    });
-
-    it("mean should ignore zeros and non-finite values", () => {
-        expect(
-            mean([0, 1, 2, Number.NaN, Number.POSITIVE_INFINITY, 3])
-        ).toBeCloseTo(2, 6);
     });
 
 });
