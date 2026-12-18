@@ -77,6 +77,25 @@ describe("goyaxFetcher", () => {
         ]);
     });
 
+    it("extracts only the first number in the fixed-structure fallback", async () => {
+        mockHtmlResponse(`
+            <div id="instrument-ueberblick">
+                <div><table></table><table></table></div>
+                <div>
+                    <ul class="list-rows"><li>skip</li></ul>
+                    <ul class="list-rows">
+                        <li>a</li><li>b</li><li>c</li><li>Geld/Brief) 33,30 / 33,40</li>
+                    </ul>
+                </div>
+            </div>
+        `);
+
+        const result = await goyaxFetcher([{key: 4, value: "https://example.com/quote"}]);
+
+        // Used to return the whole "33,30 / 33,40", which the consumer parsed as 3330.
+        expect(result[0].rate).toBe("33.30");
+    });
+
     it("rejects when the overview container is missing", async () => {
         mockHtmlResponse("<div></div>");
 

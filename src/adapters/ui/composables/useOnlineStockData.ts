@@ -262,9 +262,13 @@ export function useOnlineStockData(t: TFunction) {
                                 : 1;
                 const divisor = rawDivisor > 0 ? rawDivisor : 1;
 
-                stockToUpdate.mMin = toNumber(data.min) / divisor;
-                stockToUpdate.mValue = toNumber(data.rate) / divisor;
-                stockToUpdate.mMax = toNumber(data.max) / divisor;
+                // Pinned to "en": every provider already normalizes to a dot
+                // decimal, so re-detecting the format here could only misread
+                // it (e.g. a leftover "33.30 / 33,40" was taken as German and
+                // parsed as 3330).
+                stockToUpdate.mMin = toNumber(data.min, {locale: "en"}) / divisor;
+                stockToUpdate.mValue = toNumber(data.rate, {locale: "en"}) / divisor;
+                stockToUpdate.mMax = toNumber(data.max, {locale: "en"}) / divisor;
                 // mChange is deliberately NOT written here. It is derived,
                 // not fetched: `portfolio.active` — the getter CompanyContent
                 // actually renders — recomputes it on every evaluation from

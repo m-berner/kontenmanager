@@ -256,7 +256,11 @@ function extractGoyaxRate(doc: Document): { rate: string; currency: string } {
         const rateText = listItems.length >= 4 ? (listItems[3].textContent ?? "") : "";
         const parts = rateText ? rateText.split(")") : [];
         if (parts.length > 1) {
-            return withCurrency(parts[1]?.trim() ?? DEFAULT_VALUE, rateText);
+            // extractFirstNumber, like every other branch: the raw text after
+            // ")" used to be returned as the rate, so "Geld/Brief) 33,30 / 33,40"
+            // reached the consumer as a whole string, and an empty remainder
+            // ("") slipped past the fetcher's DEFAULT_VALUE check as a price of 0.
+            return withCurrency(extractFirstNumber(parts[1] ?? ""), rateText);
         }
         return withCurrency(extractFirstNumber(rateText), rateText);
     } catch (error) {
