@@ -516,7 +516,7 @@
     },
     "nameRules": {
       "required": "Name is required",
-      "length": "Maximum 24 characters",
+      "length": "2 to 32 characters",
       "begin": "The first character must be a letter or a digit"
     },
     "swiftRules": {
@@ -541,6 +541,7 @@
       "required": "Count is required and must be greater than 0"
     },
     "symbolRules": {
+      "length": "Maximum 32 characters",
       "duplicate": "Symbol is already in use"
     },
     "urlRules": {

@@ -25,16 +25,13 @@ const {fetchAdapter, validationAdapter, alertAdapter} = useAdapters();
 const settings = useSettingsStore();
 const records = useRecordsStore();
 
-const NAME_RULES = [
-  t("validators.nameRules.required"),
-  t("validators.nameRules.length"),
-  t("validators.nameRules.begin")
-];
-
 // The symbol is backed by a per-account UNIQUE index (stocks_uk4) just like the
 // ISIN is (stocks_uk3), so it needs the same duplicate message the ISIN has.
+// Its own length message: symbolRules allows 1–32 characters, names 2–32.
 const SYMBOL_RULES = [
-  ...NAME_RULES,
+  t("validators.nameRules.required"),
+  t("validators.symbolRules.length"),
+  t("validators.nameRules.begin"),
   t("validators.symbolRules.duplicate")
 ];
 
