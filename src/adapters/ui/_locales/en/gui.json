@@ -541,6 +541,7 @@
       "required": "Count is required and must be greater than 0"
     },
     "symbolRules": {
+      "required": "Symbol is required",
       "length": "Maximum 32 characters",
       "duplicate": "Symbol is already in use"
     },

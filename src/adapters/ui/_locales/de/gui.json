@@ -299,6 +299,7 @@
       "required": "Anzahl ist erforderlich und muss größer als 0 sein"
     },
     "symbolRules": {
+      "required": "Symbol ist erforderlich",
       "length": "Maximal 32 Zeichen",
       "duplicate": "Symbol wird bereits verwendet"
     },

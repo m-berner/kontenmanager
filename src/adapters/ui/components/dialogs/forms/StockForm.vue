@@ -27,9 +27,10 @@ const records = useRecordsStore();
 
 // The symbol is backed by a per-account UNIQUE index (stocks_uk4) just like the
 // ISIN is (stocks_uk3), so it needs the same duplicate message the ISIN has.
-// Its own length message: symbolRules allows 1–32 characters, names 2–32.
+// Its own required and length messages: an empty symbol used to say "Name is
+// required", and symbolRules allows 1–32 characters where names need 2–32.
 const SYMBOL_RULES = [
-  t("validators.nameRules.required"),
+  t("validators.symbolRules.required"),
   t("validators.symbolRules.length"),
   t("validators.nameRules.begin"),
   t("validators.symbolRules.duplicate")
