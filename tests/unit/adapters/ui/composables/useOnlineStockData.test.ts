@@ -16,7 +16,7 @@ import type {StockItem} from "@/domain/types";
 const fetchMinRateMaxData = vi.fn();
 const fetchDateData = vi.fn();
 const getStorage = vi.fn().mockResolvedValue({});
-const stocksSave = vi.fn().mockResolvedValue(1);
+const stocksUpdateDates = vi.fn().mockResolvedValue(true);
 
 vi.mock("@/adapters/context", () => ({
     useAdapters: () => ({
@@ -24,7 +24,7 @@ vi.mock("@/adapters/context", () => ({
         storageAdapter: () => ({getStorage}),
         browserAdapter: {getUserLocale: () => "de-DE"},
         alertAdapter: {feedbackInfo: vi.fn(), feedbackError: vi.fn()},
-        repositories: {stocks: {save: stocksSave}}
+        repositories: {stocks: {updateDates: stocksUpdateDates}}
     })
 }));
 
@@ -83,10 +83,14 @@ describe("useOnlineStockData", () => {
 
         // cMeetingDay/cQuarterDay/cAskDates are persisted columns — without this
         // write-back, cAskDates 7-day re-fetch throttle would reset on reload.
-        expect(stocksSave).toHaveBeenCalledTimes(1);
-        expect(stocksSave).toHaveBeenCalledWith(
-            expect.objectContaining({cID: 1, cAskDates: updated.cAskDates})
-        );
+        // Only the three date columns, never the whole in-memory copy (a
+        // full-record put could revert a concurrent edit or resurrect a delete).
+        expect(stocksUpdateDates).toHaveBeenCalledTimes(1);
+        expect(stocksUpdateDates).toHaveBeenCalledWith(1, {
+            cMeetingDay: updated.cMeetingDay,
+            cQuarterDay: updated.cQuarterDay,
+            cAskDates: updated.cAskDates
+        });
     });
 
     it("does not write to the database when no date data came back", async () => {
@@ -108,7 +112,35 @@ describe("useOnlineStockData", () => {
 
         // A price-only refresh must not turn into a DB write on every poll.
         expect(stocks.items[0].mValue).toBe(150);
-        expect(stocksSave).not.toHaveBeenCalled();
+        expect(stocksUpdateDates).not.toHaveBeenCalled();
+    });
+
+    it("does not mark the page fresh when the account was switched during the date write", async () => {
+        const stocks = useStocksStore();
+        const runtime = useRuntimeStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        stocks.items = [createSampleStock({cID: 1, cISIN: "US123", mValue: 0})];
+
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [{id: 1, isin: "US123", min: "50", rate: "150", max: "250", cur: "EUR"}],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([
+            {key: 1, value: {gm: 1738944000000, qf: 1738944000000}}
+        ]);
+        // An account switch (clearStocksPages) lands while the dates are persisted.
+        stocksUpdateDates.mockImplementationOnce(async () => {
+            runtime.clearStocksPages();
+            return true;
+        });
+
+        const {loadOnlineData} = useOnlineStockData(t);
+        await loadOnlineData(1);
+
+        expect(runtime.loadedStocksPages.has(1)).toBe(false);
     });
 
     it("still marks the page loaded when persisting fetched dates fails", async () => {
@@ -127,7 +159,7 @@ describe("useOnlineStockData", () => {
         fetchDateData.mockResolvedValue([
             {key: 1, value: {gm: 1738944000000, qf: 1738944000000}}
         ]);
-        stocksSave.mockRejectedValueOnce(new Error("db down"));
+        stocksUpdateDates.mockRejectedValueOnce(new Error("db down"));
 
         const {loadOnlineData} = useOnlineStockData(t);
         await expect(loadOnlineData(1)).resolves.toBeUndefined();

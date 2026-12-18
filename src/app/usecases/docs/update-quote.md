@@ -136,10 +136,13 @@ refresh, or this full sweep):
    `useOnlineStockData.ts` for why writing it here would let two independent formulas
    disagree).
 7. **Persist fetched meeting/quarter dates and the `cAskDates` throttle** via
-   `repositories.stocks.save()` — these three are real DB columns, unlike the RAM-only
+   `repositories.stocks.updateDates()`, which merges only those columns into the stored row
+   (never a full-record `save()` of the in-memory copy, which could revert a concurrent edit
+   or resurrect a deleted stock) — these three are real DB columns, unlike the RAM-only
    `m*` price fields, so they must survive a reload; a persistence failure here is logged
    but does not fail the refresh, since the price data already landed successfully.
-8. `runtime.markStocksPageLoaded(page)` marks the page fresh, regardless of whether every
+8. `runtime.markStocksPageLoaded(page)` marks the page fresh (unless the page generation moved
+   on during step 7, e.g. an account switch), regardless of whether every
    individual fetch within it succeeded.
 
 ## Sequence diagram
@@ -169,7 +172,7 @@ sequenceDiagram
         Prov-->>OD: quotes + dates
         OD->>OD: generation still current?
         OD->>St: write mMin/mValue/mMax in place
-        OD->>Repo: stocks.save(datesToPersist)
+        OD->>Repo: stocks.updateDates(id, dates) per stock
         OD->>RT: markStocksPageLoaded(page)
     end
     UA->>RT: endStockLoading() + endDownload()

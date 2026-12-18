@@ -111,4 +111,45 @@ describe("StockRepository", () => {
         expect(indexMock.count).toHaveBeenCalledWith(123);
         expect(indexMock.getAll).not.toHaveBeenCalled();
     });
+
+    describe("updateDates", () => {
+        // Each request settles on the next tick, after executeRequest has
+        // attached its handlers — get() and put() run in sequence here.
+        const settling = (result: unknown) => {
+            const req: { onsuccess: (() => void) | null; onerror: (() => void) | null; result: unknown } =
+                {onsuccess: null, onerror: null, result};
+            setTimeout(() => req.onsuccess?.(), 0);
+            return req;
+        };
+        const stored = {
+            cID: 7, cCompany: "Edited Co", cISIN: "DE0007164600", cSymbol: "SAP",
+            cFadeOut: 0, cFirstPage: 1, cURL: "", cMeetingDay: "2026-05-01",
+            cQuarterDay: "2026-04-20", cAskDates: "2026-01-01", cAccountNumberID: 1
+        };
+        const dates = {cMeetingDay: "2027-05-01", cQuarterDay: "2027-02-10", cAskDates: "2026-12-25"};
+
+        it("merges only the date columns into the row as stored, in one readwrite transaction", async () => {
+            txMock.mode = "readwrite";
+            storeMock.get.mockImplementation(() => settling({...stored}));
+            storeMock.put.mockImplementation(() => settling(7));
+
+            await expect(repository.updateDates(7, dates)).resolves.toBe(true);
+
+            expect(transactionManagerMock.execute).toHaveBeenCalledTimes(1);
+            expect(transactionManagerMock.execute.mock.calls[0][1]).toBe("readwrite");
+            expect(storeMock.get).toHaveBeenCalledWith(7);
+            expect(storeMock.put).toHaveBeenCalledWith(expect.objectContaining({
+                ...dates, cCompany: "Edited Co", cFirstPage: 1
+            }));
+        });
+
+        it("does not recreate a stock that was deleted meanwhile", async () => {
+            txMock.mode = "readwrite";
+            storeMock.get.mockImplementation(() => settling(undefined));
+
+            await expect(repository.updateDates(7, dates)).resolves.toBe(false);
+            expect(storeMock.put).not.toHaveBeenCalled();
+            expect(storeMock.add).not.toHaveBeenCalled();
+        });
+    });
 });

@@ -292,14 +292,22 @@ export function useOnlineStockData(t: TFunction) {
         // for the session only: after a reload it reverted to its stored value
         // (in the past), so every session re-fetched dates for every stock
         // whose meeting/quarter day had passed, and the freshly fetched dates
-        // themselves were lost. repositories.stocks.save() runs validateStock,
-        // which rebuilds the record from an explicit cXxx whitelist, so the RAM
-        // m* fields are dropped rather than persisted. Failures are logged, not
+        // themselves were lost. Only the three date columns are written
+        // (repositories.stocks.updateDates merges them into the row as stored),
+        // never this whole in-memory copy: a full-record save could land after
+        // a concurrent UpdateStock save or stock delete and revert the edit or
+        // bring the deleted stock back. Failures are logged, not
         // surfaced: the dates are already correct in memory for this session,
         // and a write failure here must not break the price refresh.
         if (datesToPersist.length > 0) {
             const persisted = await Promise.allSettled(
-                datesToPersist.map((stock) => repositories.stocks.save(stock))
+                datesToPersist.map((stock) =>
+                    repositories.stocks.updateDates(stock.cID as number, {
+                        cMeetingDay: stock.cMeetingDay,
+                        cQuarterDay: stock.cQuarterDay,
+                        cAskDates: stock.cAskDates
+                    })
+                )
             );
             for (const result of persisted) {
                 if (result.status === "rejected") {
@@ -311,6 +319,11 @@ export function useOnlineStockData(t: TFunction) {
                 }
             }
         }
+
+        // Re-check after the persistence await: if the account was switched
+        // (clearStocksPages) meanwhile, marking the page fresh here would make
+        // the next visit skip loading the new account's quotes for that page.
+        if (!runtime.isStocksPageGenerationCurrent(page, generation)) return;
 
         runtime.markStocksPageLoaded(page);
     }

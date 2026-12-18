@@ -42,7 +42,7 @@ export function createStockRepository(transactionManager: TransactionManagerCont
     );
 
 
-    async function save(data: StockDb | Omit<StockDb, "cID">, options = {}): Promise<number> {
+    async function save(data: StockDb | Omit<StockDb, "cID">, options: QueryOptions = {}): Promise<number> {
         // Validate first to apply domain normalizations
         const validated = validateStock(data);
         // Important: Avoid unique index collisions on blank identifiers.
@@ -63,6 +63,35 @@ export function createStockRepository(transactionManager: TransactionManagerCont
             delete toPersist.cSymbol;
         }
         return base.save(toPersist, options);
+    }
+
+    /**
+     * Writes only the fetched date columns of one stock, read-modify-write in
+     * a single readwrite transaction. Returns false when the stock no longer
+     * exists.
+     *
+     * The quote refresh used to persist these with `save()` of its whole
+     * in-memory copy, a `put` (upsert): if an UpdateStock save or a stock
+     * delete committed while the refresh was in flight, that stale copy was
+     * written after it, reverting the edit in the database or bringing the
+     * deleted stock back. Merging into the row as it is when this transaction
+     * runs (IndexedDB serializes readwrite transactions on a store) keeps every
+     * other column, and skips a row that is gone.
+     */
+    async function updateDates(
+        id: number,
+        dates: Pick<StockDb, "cMeetingDay" | "cQuarterDay" | "cAskDates">
+    ): Promise<boolean> {
+        return transactionManager.execute(
+            INDEXED_DB.STORE.STOCKS.NAME,
+            "readwrite",
+            async (tx) => {
+                const stored = await base.findById(id, {tx});
+                if (!stored) return false;
+                await save({...stored, ...dates}, {tx});
+                return true;
+            }
+        );
     }
 
     /**
@@ -98,6 +127,7 @@ export function createStockRepository(transactionManager: TransactionManagerCont
     return {
         ...base,
         save,
+        updateDates,
         findByAccount,
         deleteByAccount,
         countByAccount
