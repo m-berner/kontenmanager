@@ -102,7 +102,7 @@
         "text": "A backup file with the name {filename} will be created in the browser's download folder.",
         "messages": {
           "estimatedSize": "Backup file ({size} KB) created",
-          "toBig": "The backup file ({size} KB) is too large?"
+          "toBig": "The backup file is very large ({size} KB). Export anyway?"
         }
       },
       "fadeInStock": {
@@ -139,7 +139,7 @@
         "fees": "Stock trading fees",
         "taxes": "Stock trading taxes",
         "itemsPerPageText": "Entries per page",
-        "noDataText": "No dividends received yet",
+        "noDataText": "No bookings yet",
         "year": "Year",
         "allYears": "Total",
         "undated": "No date"
@@ -395,7 +395,7 @@
             "The Company view provides a specialized table for managing your stock positions; use the three-dot menu on each row to edit or delete a company, view dividends received or the win/loss overview, or open its external link.",
             "Use 'Hide' in a company's edit dialog to remove it from the Company view without deleting its history; use 'Show company' in the header to bring it back.",
             "The Info Bar at the top shows live market data, including exchange rates, indexes, and commodity prices.",
-            "In the Company view, the title bar displays the total value of your portfolio (Depot Sum)."
+            "In the Company view, the title bar displays the total value of your portfolio ('Depot account')."
           ],
           "icon": ""
         },

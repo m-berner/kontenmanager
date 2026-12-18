@@ -66,8 +66,8 @@
         "title": "Buchungstyp hinzufügen",
         "placeholder": "Name eingeben",
         "messages": {
-          "success": "Buchungskategorie wurde hinzugefügt",
-          "duplicate": "Buchungskategorie existiert bereits"
+          "success": "Buchungstyp wurde hinzugefügt",
+          "duplicate": "Buchungstyp existiert bereits"
         }
       },
       "addStock": {
@@ -88,10 +88,10 @@
         "title": "Buchungstyp löschen",
         "messages": {
           "dbNotConnected": "Keine Datenbank Verbindung",
-          "noDelete": "Buchungskategorie kann nicht gelöscht werden. Es existieren zugeordnete Buchungen.",
-          "noSelection": "Keine Buchungskategorie ausgewählt",
-          "roleProtected": "Diese Buchungskategorie wird für Kauf-, Verkauf- oder Dividenden-Buchungen benötigt und kann nicht gelöscht werden. Zum Entfernen die Depot-Option des Kontos deaktivieren.",
-          "success": "Buchungskategorie wurde gelöscht"
+          "noDelete": "Der Buchungstyp kann nicht gelöscht werden, da ihm Buchungen zugeordnet sind.",
+          "noSelection": "Kein Buchungstyp ausgewählt",
+          "roleProtected": "Dieser Buchungstyp wird für Kauf-, Verkauf- oder Dividenden-Buchungen benötigt und kann nicht gelöscht werden. Zum Entfernen die Depot-Option des Kontos deaktivieren.",
+          "success": "Buchungstyp wurde gelöscht"
         }
       },
       "exportDatabase": {
@@ -102,7 +102,7 @@
         "text": "Eine Sicherungsdatei mit Namen {filename} wird im Herunterladen Verzeichnis des Browsers erstellt.",
         "messages": {
           "estimatedSize": "Sicherungsdatei ({size} KB) wurde erstellt",
-          "toBig": "Die Sicherungsdatei ({size} KB) ist zu groß?"
+          "toBig": "Die Sicherungsdatei ist sehr groß ({size} KB). Trotzdem exportieren?"
         }
       },
       "fadeInStock": {
@@ -126,20 +126,20 @@
           "importInfo": {
             "account": "Konto(s)",
             "booking": "Buchung(en)",
-            "bookingType": "Kategorie(n)",
+            "bookingType": "Buchungstyp(en)",
             "stock": "Unternehmen"
           }
         }
       },
       "showAccounting": {
         "title": "Buchungsergebnisse",
-        "nameLabel": "Buchungskategorie",
+        "nameLabel": "Buchungstyp",
         "sumLabel": "Betrag",
         "sum": "Summe",
         "fees": "Aktienhandel Gebühren",
         "taxes": "Aktienhandel Steuern",
         "itemsPerPageText": "Einträge pro Seite",
-        "noDataText": "Bisher keine Dividende erhalten",
+        "noDataText": "Bisher keine Buchungen vorhanden",
         "year": "Jahr",
         "allYears": "Gesamt",
         "undated": "Ohne Datum"
@@ -178,11 +178,11 @@
         "title": "Buchungstyp aktualisieren",
         "bookingTypeLabel": "Buchungstyp",
         "messages": {
-          "success": "Buchungskategorie wurde aktualisiert",
+          "success": "Buchungstyp wurde aktualisiert",
           "noId": "Datensatz ohne ID",
-          "noSelection": "Keine Buchungskategorie ausgewählt",
-          "duplicate": "Buchungskategorie existiert bereits",
-          "roleConflict": "Eine andere Buchungskategorie hat diese Rolle bereits"
+          "noSelection": "Kein Buchungstyp ausgewählt",
+          "duplicate": "Buchungstyp existiert bereits",
+          "roleConflict": "Ein anderer Buchungstyp hat diese Rolle bereits"
         }
       },
       "updateStock": {
@@ -349,7 +349,7 @@
         "noAccount": "Es ist noch kein Konto vorhanden.",
         "noCompany": "Keine Unternehmen vorhanden",
         "noBooking": "Keine Buchungen vorhanden",
-        "noBookingType": "Keine Buchungskategorien vorhanden"
+        "noBookingType": "Keine Buchungstypen vorhanden"
       }
     },
     "infoBar": {},
@@ -433,9 +433,9 @@
           "subTitle": "Buchungen verwalten",
           "content": [
             "Fügen Sie einzelne Buchungen für das ausgewählte Konto hinzu; über das Drei-Punkte-Menü am Ende jeder Zeile bearbeiten oder löschen Sie eine bestehende Buchung.",
-            "Kategorisieren Sie Ihre Transaktionen mit eigenen 'Buchungsarten', zum Beispiel für Miete, Gehalt oder Gebühren.",
-            "Nutzen Sie die Suche über der Tabelle, um Buchungen nach Datum, Bemerkung, Betrag oder Buchungsart zu finden.",
-            "Der aktuelle Kontostand ist auf der Startseite immer in der Titelleiste sichtbar; das Symbol 'Jahres-Berechnungen' zeigt Ihre Buchungsergebnisse je Buchungsart und Jahr."
+            "Kategorisieren Sie Ihre Transaktionen mit eigenen 'Buchungstypen', zum Beispiel für Miete, Gehalt oder Gebühren.",
+            "Nutzen Sie die Suche über der Tabelle, um Buchungen nach Datum, Bemerkung, Betrag oder Buchungstyp zu finden.",
+            "Der aktuelle Kontostand ist auf der Startseite immer in der Titelleiste sichtbar; das Symbol 'Jahres-Berechnungen' zeigt Ihre Buchungsergebnisse je Buchungstyp und Jahr."
           ],
           "icon": ""
         },
@@ -445,7 +445,7 @@
             "Die Firmenansicht bietet eine spezialisierte Tabelle zur Verwaltung Ihrer Aktienpositionen; über das Drei-Punkte-Menü je Zeile bearbeiten oder löschen Sie ein Unternehmen, zeigen die erhaltenen Dividenden oder die Gewinn/Verlust Übersicht an oder öffnen den externen Link.",
             "Über 'Ausblenden' im Bearbeiten-Dialog entfernen Sie ein Unternehmen aus der Firmenansicht, ohne seine Historie zu löschen; über 'Unternehmen einblenden' in der Kopfleiste holen Sie es zurück.",
             "Die Infoleiste am oberen Rand zeigt Live-Marktdaten, einschließlich Wechselkurse, Indizes und Rohstoffpreise.",
-            "In der Firmenansicht zeigt die Titelleiste den Gesamtwert Ihres Portfolios (Depot-Summe) an."
+            "In der Firmenansicht zeigt die Titelleiste den Gesamtwert Ihres Portfolios ('Depotkonto') an."
           ],
           "icon": ""
         },
