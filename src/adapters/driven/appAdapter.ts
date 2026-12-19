@@ -668,8 +668,11 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             await Promise.allSettled([
                 fetch.fetchExchangesData(basePairs, {signal}),
                 fetch.fetchExchangesData(infoPairs, {signal}),
-                fetch.fetchIndexData({signal}, marketDataProvider),
-                fetch.fetchMaterialData({signal}, marketDataProvider)
+                // Only the selected ones: wstreet fetches one page each. fnet
+                // reads a single overview page and ignores `keys`. A selection
+                // changed later is fetched by AppIndex's market-data watcher.
+                fetch.fetchIndexData({signal, keys: stores.settings.indexes}, marketDataProvider),
+                fetch.fetchMaterialData({signal, keys: stores.settings.materials}, marketDataProvider)
             ]);
 
         if (signal?.aborted) {

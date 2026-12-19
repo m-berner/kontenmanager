@@ -119,6 +119,17 @@ describe("fetchIndexDataWstreet", () => {
         expect(result.find((r) => r.key === SETTINGS.INDEXES.dax)).toBeUndefined();
     });
 
+    // One request per index: only the selected ones are fetched (the boot
+    // fetch used to request all 15 with 2 selected by default).
+    it("fetches only the indexes named in `keys`", async () => {
+        stubIndexPages();
+
+        const result = await fetchIndexDataWstreet({keys: ["dax", "dow"]});
+
+        expect(result.map((r) => r.key).sort()).toEqual(["dax", "dow"]);
+        expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    });
+
     it("skips a page with no parseable level instead of reporting a phantom value", async () => {
         stubIndexPages({dax: "<div>no data here</div>"});
 

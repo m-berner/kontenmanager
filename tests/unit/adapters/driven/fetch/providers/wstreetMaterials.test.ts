@@ -111,6 +111,16 @@ describe("fetchMaterialDataWstreet", () => {
         expect(result).toHaveLength(Object.keys(SLUGS).length);
     });
 
+    // Selected by settings key ("au"), reported by label, one request each.
+    it("fetches only the materials named in `keys`", async () => {
+        stubMaterialPages();
+
+        const result = await fetchMaterialDataWstreet({keys: ["au"]});
+
+        expect(result).toEqual([{key: SETTINGS.MATERIALS.au, value: 1234.56}]);
+        expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    });
+
     it("skips a page quoted in something other than USD (e.g. index points) instead of reporting it as a USD price", async () => {
         // wallstreet-online.de quotes some commodities (aluminum, lead, as of
         // this writing) via a "PKT" index-points figure rather than an actual

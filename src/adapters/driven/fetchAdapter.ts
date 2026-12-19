@@ -558,7 +558,7 @@ export async function fetchExchangesData(
  * @returns Array of index names and current values
  */
 export async function fetchIndexData(
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; keys?: readonly string[] },
     provider: MarketDataServiceName = "fnet"
 ): Promise<StringNumberPair[]> {
     if (provider === "wstreet") {
@@ -704,7 +704,7 @@ export async function fetchIsOk(options?: { signal?: AbortSignal }): Promise<boo
  * @returns Array of material names and prices
  */
 export async function fetchMaterialData(
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; keys?: readonly string[] },
     provider: MarketDataServiceName = "fnet"
 ): Promise<StringNumberPair[]> {
     if (provider === "wstreet") {

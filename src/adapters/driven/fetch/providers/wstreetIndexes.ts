@@ -85,7 +85,7 @@ function parseWstreetIndexPage(doc: Document): number | null {
  *          finanzen.net path already does for materials.
  */
 export async function fetchIndexDataWstreet(
-    options?: { signal?: AbortSignal }
+    options?: { signal?: AbortSignal; keys?: readonly string[] }
 ): Promise<StringNumberPair[]> {
     log("SERVICES fetch: Fetching index data (wstreet)");
 
@@ -94,7 +94,10 @@ export async function fetchIndexDataWstreet(
 
     const entries = Object.keys(SETTINGS.INDEXES)
         .map((key) => ({key, slug: WSTREET_INDEX_SLUGS[key]}))
-        .filter((entry): entry is { key: string; slug: string } => Boolean(entry.slug));
+        .filter((entry): entry is { key: string; slug: string } => Boolean(entry.slug))
+        // One page per index, so only the selected ones. Every index used to be
+        // fetched on every boot (15 requests with 2 selected by default).
+        .filter((entry) => options?.keys === undefined || options.keys.includes(entry.key));
 
     const settled = await Promise.allSettled(
         entries.map(async (entry): Promise<StringNumberPair> => {

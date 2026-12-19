@@ -93,7 +93,7 @@ function parseWstreetMaterialPage(doc: Document): number | null {
  *          uses) and their USD prices.
  */
 export async function fetchMaterialDataWstreet(
-    options?: { signal?: AbortSignal }
+    options?: { signal?: AbortSignal; keys?: readonly string[] }
 ): Promise<StringNumberPair[]> {
     log("SERVICES fetch: Fetching material data (wstreet)");
 
@@ -102,7 +102,11 @@ export async function fetchMaterialDataWstreet(
 
     const entries = Object.entries(SETTINGS.MATERIALS)
         .map(([key, label]) => ({key, label, slug: WSTREET_MATERIAL_SLUGS[key]}))
-        .filter((entry): entry is { key: string; label: string; slug: string } => Boolean(entry.slug));
+        .filter((entry): entry is { key: string; label: string; slug: string } => Boolean(entry.slug))
+        // One page per material, so only the selected ones (by settings key,
+        // e.g. "au"; results stay keyed by label). Every material used to be
+        // fetched on every boot (10 requests with 2 selected by default).
+        .filter((entry) => options?.keys === undefined || options.keys.includes(entry.key));
 
     const settled = await Promise.allSettled(
         entries.map(async (entry): Promise<StringNumberPair> => {
