@@ -5,7 +5,7 @@
  */
 
 import {beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
-import {createFetchAdapter, sanitizeArdDetailUrlFromOnclick} from "@/adapters/driven/fetchAdapter";
+import {createFetchAdapter, parseOnvistaDates, sanitizeArdDetailUrlFromOnclick} from "@/adapters/driven/fetchAdapter";
 import {isAppError} from "@/domain/errors";
 import {BROWSER_STORAGE, CACHE_POLICY} from "@/domain/constants";
 
@@ -1183,7 +1183,7 @@ describe("FetchService", () => {
         });
     });
 
-    describe("fetchDateData", () => {
+    describe("fetchDateData (fnet)", () => {
         it("should match row-type cells despite surrounding whitespace in the label cell", async () => {
             const datesHtml = `
                 <div class="table">
@@ -1208,7 +1208,7 @@ describe("FetchService", () => {
                 return Promise.resolve(new Response(datesHtml, {status: 200}));
             });
 
-            const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+            const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
 
             expect(result?.value.qf).toBe(Date.UTC(2025, 4, 15));
             expect(result?.value.gm).toBe(Date.UTC(2025, 5, 20));
@@ -1223,7 +1223,7 @@ describe("FetchService", () => {
         it("omits an entry whose lookup failed, so the caller leaves its stored dates alone", async () => {
             vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"));
 
-            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
 
             expect(result).toEqual([]);
         });
@@ -1243,7 +1243,7 @@ describe("FetchService", () => {
                 return Promise.resolve(new Response("<html><body>Bitte warten…</body></html>", {status: 200}));
             });
 
-            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Layout"}]);
+            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Layout"}], undefined, "fnet");
 
             // Omitted, not {gm: 0, qf: 0}: the caller must keep the stored dates.
             expect(result).toEqual([]);
@@ -1272,7 +1272,7 @@ describe("FetchService", () => {
                 return Promise.resolve(new Response(emptyDatesHtml, {status: 200}));
             });
 
-            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
 
             expect(result).toEqual([{key: 1, value: {gm: 0, qf: 0}}]);
         });
@@ -1315,7 +1315,7 @@ describe("FetchService", () => {
             it("reads the upcoming table when it comes first (2026 layout, no news table)", async () => {
                 mockDatesPage(upcomingTable + pastTable);
 
-                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}]);
+                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}], undefined, "fnet");
 
                 expect(result?.value.qf).toBe(Date.UTC(2026, 6, 23));
                 expect(result?.value.gm).toBe(Date.UTC(2027, 4, 12));
@@ -1324,7 +1324,7 @@ describe("FetchService", () => {
             it("reads the upcoming table after a news table (2024/2025 layout)", async () => {
                 mockDatesPage(newsTable + upcomingTable + pastTable);
 
-                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}]);
+                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}], undefined, "fnet");
 
                 expect(result?.value.qf).toBe(Date.UTC(2026, 6, 23));
                 expect(result?.value.gm).toBe(Date.UTC(2027, 4, 12));
@@ -1333,7 +1333,7 @@ describe("FetchService", () => {
             it("treats a page with only the past table as a failed lookup", async () => {
                 mockDatesPage(newsTable + pastTable);
 
-                const result = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}]);
+                const result = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}], undefined, "fnet");
 
                 expect(result).toEqual([]);
             });
@@ -1352,11 +1352,11 @@ describe("FetchService", () => {
                 .spyOn(globalThis, "fetch")
                 .mockResolvedValue(new Response("forbidden", {status: 403}));
 
-            const first = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+            const first = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
             expect(first).toEqual([]);
             expect(fetchMock).toHaveBeenCalledTimes(1);
 
-            const second = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+            const second = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
             expect(second).toEqual([]);
             // No new network request: the failure from the first call is
             // still within CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS.
@@ -1386,7 +1386,8 @@ describe("FetchService", () => {
 
             const aborted = await fetchAdapter.fetchDateData(
                 [{key: 1, value: "Example"}],
-                {signal: controller.signal}
+                {signal: controller.signal},
+                "fnet"
             );
             // Still omitted, so the caller leaves the stock's stored dates
             // alone — the abort only changes whether the failure is REMEMBERED.
@@ -1397,7 +1398,7 @@ describe("FetchService", () => {
             // abort had been cached, this would short-circuit and the call
             // count would stay at 1.
             fetchMock.mockResolvedValue(new Response("forbidden", {status: 403}));
-            const retried = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+            const retried = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
             expect(retried).toEqual([]);
             expect(fetchMock).toHaveBeenCalledTimes(2);
         });
@@ -1409,12 +1410,12 @@ describe("FetchService", () => {
                     .spyOn(globalThis, "fetch")
                     .mockResolvedValue(new Response("forbidden", {status: 403}));
 
-                await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+                await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
                 expect(fetchMock).toHaveBeenCalledTimes(1);
 
                 await vi.advanceTimersByTimeAsync(CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS + 1);
 
-                await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
+                await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
                 expect(fetchMock).toHaveBeenCalledTimes(2);
             } finally {
                 vi.useRealTimers();
@@ -1449,11 +1450,159 @@ describe("FetchService", () => {
             const result = await fetchAdapter.fetchDateData([
                 {key: 1, value: "Broken"},
                 {key: 2, value: "Example"}
-            ]);
+            ], undefined, "fnet");
 
             // Only the failed one is dropped; the good one survives with its data.
             expect(result.map((r) => r.key)).toEqual([2]);
             expect(result[0].value.qf).toBe(Date.UTC(2025, 4, 15));
+        });
+    });
+
+    // Shapes taken from onvista.de's live SAP / Apple / unknown-ISIN pages
+    // (2026-12-19): the stock page embeds its data as Next.js JSON, with
+    // only UPCOMING calendar events; an unknown ISIN redirects to the finder.
+    describe("fetchDateData (onvista, the default)", () => {
+        const event = (type: string, date: string, subcategory?: string) => ({
+            type: "V1CalendarEvent",
+            eventCategoryType: type,
+            datetimeStart: `${date}T00:00:00.000+00:00`,
+            stocksCompanyEvent: subcategory === undefined
+                ? {}
+                : {companyEvent: {nameSubcategory: subcategory}}
+        });
+        const onvistaPage = (calendarEvents: unknown, page = "/aktien/[...snapshot]") =>
+            `<html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">${
+                JSON.stringify({page, props: {pageProps: {data: {calendarEvents}}}})
+            }</script></body></html>`;
+        const sapEvents = [
+            event("RESULT_REPORTS", "2027-01-28", "Ergebnisberichte"),
+            event("RESULT_REPORTS", "2027-04-22", "Ergebnisberichte"),
+            event("GENERAL_MEETING", "2027-05-05", "Hauptversammlung"),
+            event("RESULT_REPORTS", "2027-07-21", "Ergebnisberichte")
+        ];
+        const NOW = Date.UTC(2026, 11, 19);
+
+        describe("parseOnvistaDates", () => {
+            it("takes the earliest meeting and result-report dates as UTC midnight", () => {
+                expect(parseOnvistaDates(onvistaPage(sapEvents), NOW)).toEqual({
+                    gm: Date.UTC(2027, 4, 5),
+                    qf: Date.UTC(2027, 0, 28)
+                });
+            });
+
+            it("does not depend on list order", () => {
+                expect(parseOnvistaDates(onvistaPage([...sapEvents].reverse()), NOW)).toEqual({
+                    gm: Date.UTC(2027, 4, 5),
+                    qf: Date.UTC(2027, 0, 28)
+                });
+            });
+
+            it("skips investor conferences filed under GENERAL_MEETING", () => {
+                const events = [
+                    event("GENERAL_MEETING", "2027-02-01", "Analysten-, Investoren- & Aktionärskonferenzen"),
+                    event("GENERAL_MEETING", "2027-05-05", "Hauptversammlung")
+                ];
+                expect(parseOnvistaDates(onvistaPage(events), NOW)?.gm).toBe(Date.UTC(2027, 4, 5));
+            });
+
+            it("accepts a GENERAL_MEETING without a subcategory", () => {
+                const events = [event("GENERAL_MEETING", "2027-05-05")];
+                expect(parseOnvistaDates(onvistaPage(events), NOW)?.gm).toBe(Date.UTC(2027, 4, 5));
+            });
+
+            it("ignores past events and other categories", () => {
+                const events = [
+                    event("RESULT_REPORTS", "2026-10-21", "Ergebnisberichte"),
+                    event("GENERAL_MEETING", "2026-05-05", "Hauptversammlung"),
+                    event("DIVIDENDS", "2027-02-18", "Dividenden"),
+                    event("RESULT_REPORTS", "2026-12-19", "Ergebnisberichte")
+                ];
+                // An event dated today still counts as upcoming.
+                expect(parseOnvistaDates(onvistaPage(events), NOW)).toEqual({gm: 0, qf: Date.UTC(2026, 11, 19)});
+            });
+
+            it("reports an empty calendar as a successful lookup with no dates", () => {
+                // Apple's page: a real stock page with `calendarEvents: []`.
+                expect(parseOnvistaDates(onvistaPage([]), NOW)).toEqual({gm: 0, qf: 0});
+            });
+
+            it("treats the finder page (unknown ISIN) as a failed lookup", () => {
+                expect(parseOnvistaDates(onvistaPage(undefined, "/aktien/finder/[[...finder]]"), NOW)).toBeNull();
+            });
+
+            it("treats a page without the data block, or with broken JSON, as a failed lookup", () => {
+                expect(parseOnvistaDates("<html><body>Bitte warten…</body></html>", NOW)).toBeNull();
+                expect(parseOnvistaDates(
+                    '<script id="__NEXT_DATA__" type="application/json">{not json</script>',
+                    NOW
+                )).toBeNull();
+                expect(parseOnvistaDates(onvistaPage("not an array"), NOW)).toBeNull();
+            });
+        });
+
+        it("is the default provider and addresses the stock page by ISIN", async () => {
+            const fetchMock = vi
+                .spyOn(globalThis, "fetch")
+                .mockResolvedValue(new Response(onvistaPage(sapEvents), {status: 200}));
+
+            const [result] = await fetchAdapter.fetchDateData([{key: 7, value: "DE0007164600"}]);
+
+            expect(String(fetchMock.mock.calls[0][0])).toBe("https://www.onvista.de/aktien/DE0007164600");
+            expect(result?.key).toBe(7);
+            expect(result?.value.gm).toBe(Date.UTC(2027, 4, 5));
+            expect(result?.value.qf).toBe(Date.UTC(2027, 0, 28));
+        });
+
+        it("caches the extracted dates, so a repeat call makes no request", async () => {
+            const fetchMock = vi
+                .spyOn(globalThis, "fetch")
+                .mockResolvedValue(new Response(onvistaPage(sapEvents), {status: 200}));
+
+            const first = await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}]);
+            const second = await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}]);
+
+            expect(second).toEqual(first);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            // Only the small result is cached, not the large page body.
+            const keys = fetchAdapter.getCacheStats().keys;
+            expect(keys).toContain("dates:https://www.onvista.de/aktien/DE0007164600");
+            expect(keys).not.toContain("https://www.onvista.de/aktien/DE0007164600");
+        });
+
+        it("omits an unknown ISIN and backs off instead of re-requesting it", async () => {
+            const fetchMock = vi
+                .spyOn(globalThis, "fetch")
+                .mockResolvedValue(new Response(onvistaPage(undefined, "/aktien/finder/[[...finder]]"), {status: 200}));
+
+            expect(await fetchAdapter.fetchDateData([{key: 1, value: "XX0000000000"}])).toEqual([]);
+            expect(await fetchAdapter.fetchDateData([{key: 1, value: "XX0000000000"}])).toEqual([]);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it("omits an entry whose request failed", async () => {
+            vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("forbidden", {status: 403}));
+
+            expect(await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}])).toEqual([]);
+        });
+
+        it("does not arm the backoff when the caller cancels", async () => {
+            const controller = new AbortController();
+            const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+                controller.abort();
+                const err = new Error("Aborted");
+                err.name = "AbortError";
+                return Promise.reject(err);
+            });
+
+            expect(await fetchAdapter.fetchDateData(
+                [{key: 1, value: "DE0007164600"}],
+                {signal: controller.signal}
+            )).toEqual([]);
+
+            fetchMock.mockResolvedValue(new Response(onvistaPage(sapEvents), {status: 200}));
+            const [retried] = await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}]);
+            expect(retried?.value.gm).toBe(Date.UTC(2027, 4, 5));
+            expect(fetchMock).toHaveBeenCalledTimes(2);
         });
     });
 

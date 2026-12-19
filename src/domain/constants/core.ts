@@ -683,6 +683,13 @@ export const BROWSER_STORAGE = {
      */
     MARKET_DATA_SERVICE: {key: "sMarketDataService", value: "fnet"},
     /**
+     * Source of meeting/quarterly-report dates — see `DatesServiceName`.
+     * Defaults to "onvista": finanzen.net, the only source these dates ever
+     * had, answers the extension with a bot-protection 403. "fnet" stays
+     * selectable as the alternative.
+     */
+    DATES_SERVICE: {key: "sDatesService", value: "onvista"},
+    /**
      * Runtime override for `log()`'s production gate (`domain/utils/utils.ts`).
      *
      * The build-time `VITE_DEBUG_LOGS` env var is the only other way to see

@@ -555,9 +555,13 @@ only — startup Phase 3 (exchanges / indexes / commodities) does not consult `s
 E2E tests additionally block external requests at the network layer (see `tests/README.md`).
 
 The active provider is stored in `settings.service`. The fetch service routes requests to the correct provider and falls
-back gracefully when a request fails. Meeting / quarterly-report dates are **not** provider-selectable: they are always
-fetched from Finanzen.Net (`fetchDateData` in `fetchAdapter.ts`
-hits the `FNET.SEARCH` / `FNET.DATES` endpoints directly), regardless of which provider is active for price quotes.
+back gracefully when a request fails. Meeting / quarterly-report dates do **not** follow the quote provider: they have
+their own setting, `settings.datesService` (`BROWSER_STORAGE.DATES_SERVICE`, key `sDatesService`, UI:
+`DatesServiceSelector` on the **Services** tab). The default `"onvista"` reads the `calendarEvents` JSON embedded in
+onvista.de's stock page, addressed by ISIN (`https://www.onvista.de/aktien/<ISIN>`); `"fnet"` uses the original
+Finanzen.Net scraper (`FNET.SEARCH` / `FNET.DATES`), which currently gets a bot-protection 403. Both live in
+`fetchDateData` in `fetchAdapter.ts`. onvista has no calendar for some (mainly US/French) stocks; those read as
+"no dates", which leaves a still-future stored date untouched.
 
 Commodity/material prices and market index levels are a further exception: they share their **own**,
 independent data-source setting, `settings.marketDataService` (`BROWSER_STORAGE.MARKET_DATA_SERVICE`, key

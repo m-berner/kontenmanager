@@ -500,6 +500,9 @@
       "marketDataSource": {
         "hint": "Datenquelle für Rohstoffpreise und Indexstände."
       },
+      "datesSource": {
+        "hint": "Datenquelle für Hauptversammlungs- und Quartalszahlen-Termine."
+      },
       "currency": {
         "hint": "Standardwährung für neue Konten. Die angezeigte Währung ist die des aktiven Kontos."
       },

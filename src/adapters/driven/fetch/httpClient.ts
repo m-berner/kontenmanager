@@ -153,6 +153,29 @@ async function fetchAndRead<T>(
 }
 
 /**
+ * Fetches a body as text together with its final (post-redirect) URL, with
+ * `fetchWithRetry`'s retry/timeout/abort handling kept in force while the body
+ * is read — and deliberately WITHOUT caching it.
+ *
+ * For large pages a caller reduces to a few values (onvista's ~700 KB stock
+ * page, read only for two dates): caching the whole body per stock would hold
+ * megabytes for the TTL, so the caller caches its extracted result instead.
+ *
+ * @param url - URL to fetch
+ * @param options - Fetch options forwarded to the underlying HTTP call
+ * @returns The body text and the response's final URL (`url` if none reported)
+ */
+export async function fetchTextNoCache(
+    url: string,
+    options: RequestInit = {}
+): Promise<{ text: string; responseUrl: string }> {
+    return fetchAndRead(url, options, 3, async (response) => ({
+        text: await response.text(),
+        responseUrl: response.url || url
+    }));
+}
+
+/**
  * Fetches text content with automatic caching.
  * Returns cached content if available and not expired.
  *

@@ -21,6 +21,7 @@ import {log} from "@/domain/utils/utils";
 import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
 import CheckboxGrid from "@/adapters/ui/components/CheckboxGrid.vue";
 import CurrencySelector from "@/adapters/ui/components/CurrencySelector.vue";
+import DatesServiceSelector from "@/adapters/ui/components/DatesServiceSelector.vue";
 import DebugLogsToggle from "@/adapters/ui/components/DebugLogsToggle.vue";
 import DynamicList from "@/adapters/ui/components/DynamicList.vue";
 import MarketDataServiceSelector from "@/adapters/ui/components/MarketDataServiceSelector.vue";
@@ -62,6 +63,9 @@ log("VIEWS OptionsIndex: setup", window.location.href, "info");
               </v-col>
               <v-col cols="12" md="6" sm="6">
                 <MarketDataServiceSelector/>
+              </v-col>
+              <v-col cols="12" md="6" sm="6">
+                <DatesServiceSelector/>
               </v-col>
             </v-row>
           </v-tabs-window-item>

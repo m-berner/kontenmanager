@@ -11,16 +11,17 @@ finanzen.net answers every request with an Akamai bot-protection 403 (still so
 on 2026-12-19, even with browser-like headers). Everything that has no other
 source is therefore broken:
 
-- **Meeting / quarterly dates** — `fetchDateData` always uses finanzen.net,
-  whatever quote provider is selected. F9's fix (choose the upcoming table by
-  its "Schätzung EPS" header) is verified only against Wayback Machine
-  snapshots, not against a live answer to the extension.
+- **Meeting / quarterly dates** — resolved 2026-12-19: onvista.de is now the
+  default source (`settings.datesService`); finanzen.net stays selectable on
+  the Services tab. onvista has no calendar for some US/French stocks (Apple,
+  Amazon, LVMH in a sample). F9's finanzen.net fix is still verified only
+  against Wayback Machine snapshots.
 - **InfoBar indexes and materials** — `MARKET_DATA_SERVICE` still defaults to
   `"fnet"`; only users who switch to `"wstreet"` get data.
 - **The `fnet` quote provider** itself.
 
-Needs a decision: switch the default market-data source to `"wstreet"`, find
-another source for the dates, or accept the gap.
+Needs a decision: switch the default market-data source to `"wstreet"`, or
+accept the gap.
 
 ## Test coverage gaps
 

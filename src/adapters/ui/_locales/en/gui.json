@@ -448,6 +448,9 @@
       "marketDataSource": {
         "hint": "Data source for commodity prices and market index levels."
       },
+      "datesSource": {
+        "hint": "Data source for general meeting and quarterly report dates."
+      },
       "currency": {
         "hint": "Default currency for new accounts. The currency shown is the active account's."
       },

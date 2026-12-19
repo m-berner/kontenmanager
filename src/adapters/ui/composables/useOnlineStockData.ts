@@ -204,7 +204,11 @@ export function useOnlineStockData(t: TFunction) {
 
         const [minRateMaxResponse, dateResponse] = await Promise.all([
             fetchAdapter.fetchMinRateMaxData(isin, getStorage, {signal: options?.signal}),
-            fetchAdapter.fetchDateData(isinDates, {signal: options?.signal})
+            fetchAdapter.fetchDateData(
+                isinDates,
+                {signal: options?.signal},
+                settings.datesService === "fnet" ? "fnet" : "onvista"
+            )
         ]);
 
         // Every stock superseded by a newer call (or cleared): nothing to

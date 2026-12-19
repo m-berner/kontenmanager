@@ -749,9 +749,10 @@ CompanyContent.vue onMounted / page change
         │   │   ├─ httpClient.get(providerURL)   [with retry & response caching]
         │   │   └─ parse HTML/JSON for mMin, mValue, mMax per ISIN
         │   │
-        │   fetchAdapter.fetchDateData(isinDatesNeeded)
-        │       └─ Finanzen.Net (FNET.SEARCH / FNET.DATES) → meeting / quarterly report dates
-        │           (always Finanzen.Net, independent of the active `settings.service` provider)
+        │   fetchAdapter.fetchDateData(isinDatesNeeded, {signal}, settings.datesService)
+        │       └─ onvista (default: ONVISTA.STOCK + ISIN, `__NEXT_DATA__` calendarEvents)
+        │          or Finanzen.Net (FNET.SEARCH / FNET.DATES) → meeting / quarterly report dates
+        │           (own setting `settings.datesService`, independent of `settings.service`)
         │ ])
         │
         ├─ Currency conversion (EUR ↔ USD, target = active account's cCurrency)
@@ -833,11 +834,12 @@ of the same fix.
 Cache is in-memory only; it is cleared on import, provider switch, and page reload.
 
 The failure row is a negative-result backoff, not a body cache: `fetchDateData` remembers a failed
-lookup (keyed `datefail:<searchUrl>`) so a host-level failure — e.g. finanzen.net's Akamai
+lookup (keyed `datefail:<lookupUrl>`, for either date source) so a host-level failure — e.g. finanzen.net's Akamai
 protection hard-403ing the extension — doesn't cost a fresh network request for every stock whose
 meeting/quarter day has passed on every single page load. Before this, there was no backoff at
 all: only the (separate, still-correct) refusal to overwrite a stock's stored dates with a
-failure.
+failure. The onvista path caches only its two extracted dates (`dates:<url>`, 5 minutes), never
+the ~700 KB page body.
 
 ---
 

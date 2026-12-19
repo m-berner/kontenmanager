@@ -175,6 +175,20 @@ export type ServiceName = "none" | "goyax" | "fnet" | "wstreet" | "acheck" | "ar
 export type MarketDataServiceName = "fnet" | "wstreet";
 
 /**
+ * Source of a stock's next general-meeting and quarterly-report dates
+ * (`fetchDateData`) — independent of `ServiceName` (the stock-quote provider)
+ * and of `MarketDataServiceName`.
+ *
+ * `onvista` (the default) reads the `calendarEvents` list embedded in
+ * onvista.de's stock page, addressed directly by ISIN. `fnet` is the original
+ * finanzen.net scraper (search redirect + `/termine/` table), kept selectable:
+ * finanzen.net's bot protection has been answering the extension with a flat
+ * 403, but it covers some (mainly US/French) stocks onvista has no calendar
+ * for.
+ */
+export type DatesServiceName = "onvista" | "fnet";
+
+/**
  * Represents a stock item that combines database fields with calculated RAM-only values.
  *
  * Built on {@link StockRecord} rather than `StockDb`, so `cISIN` and `cSymbol`

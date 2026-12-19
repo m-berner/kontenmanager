@@ -43,6 +43,7 @@ export const useSettingsStore = defineStore(
      * @property {Ref<string>} service - Key of the external financial service used for data fetching.
      * @property {Ref<string>} marketDataService - Data source shared by commodity/material prices
      *                                             and market index levels.
+     * @property {Ref<string>} datesService - Source of meeting/quarterly-report dates.
      * @property {Ref<string[]>} materials - List of enabled/visible material categories.
      * @property {Ref<string[]>} markets - List of enabled/visible stock market identifiers.
      * @property {Ref<string[]>} indexes - List of enabled/visible financial indexes.
@@ -110,6 +111,12 @@ export const useSettingsStore = defineStore(
          * always use the same source, never two different ones.
          */
         const marketDataService = ref<string>(BROWSER_STORAGE.MARKET_DATA_SERVICE.value);
+
+        /**
+         * Source of meeting/quarterly-report dates — independent of `service`
+         * and `marketDataService`; see `DatesServiceName`.
+         */
+        const datesService = ref<string>(BROWSER_STORAGE.DATES_SERVICE.value);
 
         /**
          * App-level default currency — see `BROWSER_STORAGE.CURRENCY`.
@@ -349,6 +356,12 @@ export const useSettingsStore = defineStore(
                 BROWSER_STORAGE.MARKET_DATA_SERVICE.key,
                 BROWSER_STORAGE.MARKET_DATA_SERVICE.value
             );
+            syncFromStorage(
+                datesService,
+                storage,
+                BROWSER_STORAGE.DATES_SERVICE.key,
+                BROWSER_STORAGE.DATES_SERVICE.value
+            );
             syncFromStorage(currency, storage, BROWSER_STORAGE.CURRENCY.key, BROWSER_STORAGE.CURRENCY.value);
             syncFromStorage(materials, storage, BROWSER_STORAGE.MATERIALS.key, [...BROWSER_STORAGE.MATERIALS.value]);
             syncFromStorage(markets, storage, BROWSER_STORAGE.MARKETS.key, [...BROWSER_STORAGE.MARKETS.value]);
@@ -372,6 +385,12 @@ export const useSettingsStore = defineStore(
                     BROWSER_STORAGE.MARKET_DATA_SERVICE.key,
                     marketDataService,
                     BROWSER_STORAGE.MARKET_DATA_SERVICE.value
+                );
+                applyStorageChange(
+                    changes,
+                    BROWSER_STORAGE.DATES_SERVICE.key,
+                    datesService,
+                    BROWSER_STORAGE.DATES_SERVICE.value
                 );
                 applyStorageChange(changes, BROWSER_STORAGE.CURRENCY.key, currency, BROWSER_STORAGE.CURRENCY.value);
                 applyStorageChange(changes, BROWSER_STORAGE.INDEXES.key, indexes, [...BROWSER_STORAGE.INDEXES.value]);
@@ -489,6 +508,11 @@ export const useSettingsStore = defineStore(
             await updateSetting(marketDataService, BROWSER_STORAGE.MARKET_DATA_SERVICE.key, v);
         }
 
+        /** Updates the meeting/quarterly-report date source. */
+        async function setDatesService(v: string): Promise<void> {
+            await updateSetting(datesService, BROWSER_STORAGE.DATES_SERVICE.key, v);
+        }
+
         /**
          * Updates the app-level default currency.
          *
@@ -594,6 +618,7 @@ export const useSettingsStore = defineStore(
             activeAccountId,
             service,
             marketDataService,
+            datesService,
             currency,
             materials,
             markets,
@@ -611,6 +636,7 @@ export const useSettingsStore = defineStore(
             setStocksPerPage,
             setService,
             setMarketDataService,
+            setDatesService,
             setActiveAccountId,
             setIndexes,
             setMaterials,

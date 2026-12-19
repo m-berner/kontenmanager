@@ -93,6 +93,32 @@ describe("useOnlineStockData", () => {
         });
     });
 
+    it.each([
+        [undefined, "onvista"],
+        ["fnet", "fnet"],
+        ["bogus", "onvista"]
+    ])("asks the date source the settings select (datesService=%s -> %s)", async (setting, expected) => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        if (setting !== undefined) settings.datesService = setting;
+        stocks.items = [createSampleStock({cID: 1, cISIN: "US123", mValue: 0})];
+
+        fetchMinRateMaxData.mockResolvedValue({data: [], failedIsins: []});
+        fetchDateData.mockResolvedValue([]);
+
+        const {loadOnlineData} = useOnlineStockData(t);
+        await loadOnlineData(1);
+
+        expect(fetchDateData).toHaveBeenCalledWith(
+            [{key: 1, value: "US123"}],
+            expect.anything(),
+            expected
+        );
+    });
+
     it("keeps a stored future date when the page lists only the other one", async () => {
         const stocks = useStocksStore();
         const settings = useSettingsStore();
@@ -562,7 +588,8 @@ describe("useOnlineStockData", () => {
 
         expect(fetchDateData).toHaveBeenCalledWith(
             [{key: 1, value: "US123"}],
-            expect.anything()
+            expect.anything(),
+            "onvista"
         );
     });
 
@@ -602,7 +629,8 @@ describe("useOnlineStockData", () => {
             );
             expect(fetchDateData).toHaveBeenCalledWith(
                 [{key: 1, value: "US123"}],
-                expect.anything()
+                expect.anything(),
+                "onvista"
             );
         });
 

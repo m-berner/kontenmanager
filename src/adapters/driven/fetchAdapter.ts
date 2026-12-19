@@ -9,6 +9,7 @@ import {appError, ERROR_DEFINITIONS, serializeError} from "@/domain/errors";
 import type {
     CompanyData,
     DateData,
+    DatesServiceName,
     ExchangeData,
     MarketDataServiceName,
     NumberStringPair,
@@ -22,6 +23,7 @@ import {log, toNumber} from "@/domain/utils/utils";
 
 import {clearCache, getCache, getCacheStats, setCache} from "@/adapters/driven/fetch/httpCache";
 import {
+    fetchTextNoCache,
     fetchTextWithCacheFollowRedirect,
     fetchWithCache,
     fetchWithRetry,
@@ -42,6 +44,16 @@ const FNET = {
     MATERIALS: "https://www.finanzen.net/rohstoffe/",
     ONLINE_TEST: "https://www.finanzen.net",
     SEARCH: "https://www.finanzen.net/suchergebnis.asp?_search="
+};
+/**
+ * onvista.de stock pages, addressed by bare ISIN: `/aktien/<ISIN>` redirects
+ * to the canonical `/aktien/<Name>-Aktie-<ISIN>` page, and an unknown ISIN
+ * to the `/aktien/finder` search page.
+ */
+const ONVISTA = {
+    STOCK: "https://www.onvista.de/aktien/",
+    /** Next.js route of a resolved stock page (`__NEXT_DATA__.page`). */
+    STOCK_PAGE_ROUTE: "/aktien/[...snapshot]"
 };
 const FX = {
     NAME: "fx-rate",
@@ -154,15 +166,96 @@ export async function fetchCompanyData(isin: string): Promise<CompanyData> {
 }
 
 /**
+ * Reads the next general-meeting and result-report dates out of an onvista.de
+ * stock page.
+ *
+ * The page is a Next.js render that embeds its data as JSON in
+ * `<script id="__NEXT_DATA__">`; `props.pageProps.data.calendarEvents` lists
+ * the stock's UPCOMING events, each with an `eventCategoryType`
+ * (`GENERAL_MEETING`, `RESULT_REPORTS`, `DIVIDENDS`, ...) and an ISO
+ * `datetimeStart` ("2027-05-05T00:00:00.000+00:00").
+ *
+ * `GENERAL_MEETING` also covers investor/analyst conferences, so a meeting is
+ * only taken when its company-event subcategory says "Hauptversammlung" (when
+ * onvista supplies one). `RESULT_REPORTS` covers quarterly, half-year and
+ * annual reports alike — all of them are the "next figures" date, which is
+ * what finanzen.net's "Quartalszahlen" rows meant too.
+ *
+ * Exported for unit tests only.
+ *
+ * @returns `{gm, qf}` as UTC-midnight timestamps, 0 where there is no such
+ * event; `null` when this is not a stock page we can read (unknown ISIN
+ * redirected to the finder, a redesign, a bot-challenge page) — a failed
+ * lookup, never "no dates".
+ */
+export function parseOnvistaDates(
+    html: string,
+    now: number = Date.now()
+): { gm: number; qf: number } | null {
+    const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if (!match) return null;
+
+    let nextData: unknown;
+    try {
+        nextData = JSON.parse(match[1]);
+    } catch {
+        return null;
+    }
+
+    type OnvistaEvent = {
+        eventCategoryType?: unknown;
+        datetimeStart?: unknown;
+        stocksCompanyEvent?: { companyEvent?: { nameSubcategory?: unknown } };
+    };
+    const root = nextData as {
+        page?: unknown;
+        props?: { pageProps?: { data?: { calendarEvents?: unknown } } };
+    } | null;
+    if (root?.page !== ONVISTA.STOCK_PAGE_ROUTE) return null;
+    const events = root.props?.pageProps?.data?.calendarEvents;
+    if (!Array.isArray(events)) return null;
+
+    // Midnight UTC today: an event dated today still counts as upcoming.
+    const today = new Date(now);
+    const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+
+    const toUtcDay = (value: unknown): number => {
+        if (typeof value !== "string") return 0;
+        const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+        if (!parts) return 0;
+        return Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+    };
+
+    // Earliest upcoming date per kind, rather than trusting list order.
+    const earliest = (accept: (_event: OnvistaEvent) => boolean): number =>
+        (events as OnvistaEvent[])
+            .filter((event) => event !== null && typeof event === "object" && accept(event))
+            .map((event) => toUtcDay(event.datetimeStart))
+            .filter((time) => time >= todayUtc)
+            .reduce((min, time) => (min === 0 || time < min ? time : min), 0);
+
+    const gm = earliest((event) => {
+        if (event.eventCategoryType !== "GENERAL_MEETING") return false;
+        const sub = event.stocksCompanyEvent?.companyEvent?.nameSubcategory;
+        return typeof sub !== "string" || /hauptversammlung/i.test(sub);
+    });
+    const qf = earliest((event) => event.eventCategoryType === "RESULT_REPORTS");
+
+    return {gm, qf};
+}
+
+/**
  * Fetches upcoming company event dates (general meetings, quarterly reports).
  *
- * @param obj - Array of company identifiers and search terms
+ * @param obj - Array of company identifiers (`key`) and ISINs (`value`)
  * @param options
+ * @param provider - Date source; see `DatesServiceName`. Defaults to onvista.
  * @returns Array of date data with timestamps for GM and quarterly reports
  */
 export async function fetchDateData(
     obj: NumberStringPair[],
-    options?: { signal?: AbortSignal }
+    options?: { signal?: AbortSignal },
+    provider: DatesServiceName = "onvista"
 ): Promise<DateData[]> {
     if (obj.length === 0) return [];
 
@@ -197,7 +290,10 @@ export async function fetchDateData(
         obj.map(async (entry: NumberStringPair): Promise<DateData | null> => {
             const gmqf = {gm: 0, qf: 0};
 
-            const searchUrl = `${FNET.SEARCH}${entry.value}`;
+            const searchUrl =
+                provider === "onvista"
+                    ? `${ONVISTA.STOCK}${encodeURIComponent(entry.value)}`
+                    : `${FNET.SEARCH}${entry.value}`;
             // Prefixed like `redirectCacheKey` below, to keep this bare-flag
             // cache entry out of the shared HTTP-text cache's key namespace.
             // Remembers a failed lookup for CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS
@@ -212,6 +308,31 @@ export async function fetchDateData(
             }
 
             try {
+                if (provider === "onvista") {
+                    // Only the two extracted dates are cached, not the
+                    // ~700 KB page (see `fetchTextNoCache`).
+                    const resultCacheKey = `dates:${searchUrl}`;
+                    const cachedResult = getCache(resultCacheKey, CACHE_POLICY.DEFAULT_HTTP_TTL_MS);
+                    let found: { gm: number; qf: number } | null;
+                    if (cachedResult !== null) {
+                        found = JSON.parse(cachedResult) as { gm: number; qf: number };
+                    } else {
+                        const {text} = await fetchTextNoCache(searchUrl, {signal: options?.signal});
+                        found = parseOnvistaDates(text);
+                        if (found) setCache(resultCacheKey, JSON.stringify(found));
+                    }
+                    if (!found) {
+                        log(
+                            "SERVICES fetch: unexpected onvista page (unknown ISIN or layout change)",
+                            {entry},
+                            "warn"
+                        );
+                        setCache(failureCacheKey, "1", CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS);
+                        return null;
+                    }
+                    return {key: entry.key, value: found};
+                }
+
                 // Prefixed to keep this URL-string cache entry out of the
                 // shared HTTP-text cache's key namespace (used elsewhere for
                 // cached HTML bodies, not bare URLs).
