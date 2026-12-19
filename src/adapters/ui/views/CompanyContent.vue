@@ -25,6 +25,7 @@ import {isValidISODate, log, utcDate, winLossClass} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import DotMenu from "@/adapters/ui/components/DotMenu.vue";
+import {planHoldingSweep} from "@/adapters/ui/composables/holdingSweep";
 import {useOnlineStockData} from "@/adapters/ui/composables/useOnlineStockData";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
@@ -141,21 +142,15 @@ const calculatePercentChange = (
 };
 
 /**
- * Loads online market data for every page from `startPage` to the last one that
- * holds stock, skipping pages whose quotes are still fresh.
+ * Loads online market data for the stocks `planHoldingSweep` selects: every
+ * page from `startPage` with a holding, minus the stocks whose quotes are
+ * still fresh (see that function for the rules). The pages are fetched in
+ * parallel.
  *
- * Each page in that range is examined independently and one without any holding
- * >= PORTFOLIO.MINIMUM_THRESHOLD (0.1) is skipped, not treated as a stop signal:
- * `cFirstPage`-pinned stocks with no holdings sort ahead of unpinned ones that
- * have them, so an empty page can sit between two that need quotes. The pages
- * that survive the filter are then fetched in parallel.
- *
- * Pages are positional slices of `activeStockItems`, which is always in the
- * default order, so a page here is the table's page only while the table is
- * unsorted. That is enough for this sweep's purpose — every holding gets a
- * quote for the depot total — but it is why `onCurrentItems` owns refetching
- * the rows actually on screen. Run from onBeforeMount and, via
- * `sweepHoldingPages`, after a divisor change.
+ * The pages are positional slices of `activeStockItems`, the table's pages only
+ * while it is unsorted — which is why `onCurrentItems` owns refetching the rows
+ * actually on screen. Run from onBeforeMount and, via `sweepHoldingPages`,
+ * after a divisor change.
  *
  * @async
  * @param {number} [startPage=1] - First page index to examine (1-based)
@@ -164,36 +159,15 @@ const calculatePercentChange = (
  * @returns {Promise<void>}
  */
 const loadRequiredPages = async (startPage: number = 1, signal: AbortSignal): Promise<void> => {
-  const pagesToLoad: { page: number; stockIds: number[] }[] = [];
-  const totalPages = Math.ceil(
-      activeStockItems.value.length / stocksPerPage.value
+  const requests = planHoldingSweep(
+      activeStockItems.value,
+      stocksPerPage.value,
+      startPage,
+      (id) => runtime.isStockFresh(id, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)
   );
 
-  for (let page = startPage; page <= totalPages; page++) {
-    const pageFirstIndex = stocksPerPage.value * (page - 1);
-    // activeStockItems is sorted by cFirstPage first, then by mPortfolio within
-    // that group, so a page can straddle the boundary between a "pinned, no
-    // holdings" tail and a "not pinned, has holdings" head. Checking only the
-    // page's first item would then wrongly skip real holdings later on the page.
-    const pageItems = activeStockItems.value.slice(pageFirstIndex, pageFirstIndex + stocksPerPage.value);
-
-    if (pageItems.length === 0 || !pageItems.some((stock) => hasPortfolio(stock.mPortfolio))) continue;
-    // loadOnlineData never skips a fresh stock itself, so a sweep from page 1
-    // would otherwise re-fetch quotes loaded less than a minute ago. Checked
-    // per stock, not per page: the visible-row refresh loads the table's
-    // SORTED page, whose number this default-order page shares but not its
-    // stocks — a page-number marker set by it skipped this page's off-screen
-    // rows, which then kept quotes converted with the old divisors.
-    const stockIds = pageItems
-        .map((stock) => stock.cID as number)
-        .filter((id) => !runtime.isStockFresh(id, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS));
-    if (stockIds.length === 0) continue;
-
-    pagesToLoad.push({page, stockIds});
-  }
-
   await Promise.all(
-      pagesToLoad.map(({page, stockIds}) => loadOnlineData(page, {signal, stockIds}))
+      requests.map(({page, stockIds}) => loadOnlineData(page, {signal, stockIds}))
   );
 };
 

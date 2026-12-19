@@ -56,6 +56,10 @@ convention the code did not follow.
 - `currencyParsing.ts`: Pure locale-aware parsing (`parseCurrency`, `getSeparators`) behind
   `CurrencyInput.vue`'s text field, extracted for the same reason as `bookingSearch.ts` — a
   `<script setup>` block isn't importable, and this had no test coverage otherwise.
+- `holdingSweep.ts`: `planHoldingSweep`, the page/stock selection behind `CompanyContent`'s holding sweep —
+  every default-order page with a holding, minus stocks whose quotes are still fresh (per stock, not per
+  page number, since the table's sorted pages share numbers but not stocks). Extracted for the same reason
+  as `currencyParsing.ts`.
 
 ## Conventions
 
@@ -81,6 +85,7 @@ convention the code did not follow.
 
 - `bookingSearch.ts`: BOOKING_SEARCH_KEYS, createBookingSearchFilter
 - `currencyParsing.ts`: getSeparators, parseCurrency
+- `holdingSweep.ts`: planHoldingSweep, HoldingSweepRequest
 - `useDialogGuards.ts`: useDialogGuards
 - `useExportDialog.ts`: useExportDatabaseDialogController
 - `useFavicon.ts`: useFavicon
