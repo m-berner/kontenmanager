@@ -44,12 +44,18 @@ const stocksPerPage = computed(() => settings.stocksPerPage);
 const HEADERS = computed(() => createCompanyHeaders(t));
 const MENU_ITEMS = computed(() => createCompanyMenuItems(t));
 
+// Visible-row fetches (onCurrentItems, the divisor watcher) supersede each
+// other, so they share one controller. The mount sweep over every holding page
+// has its own: it used to share this one, so a page click or a sort while the
+// sweep was running aborted the load of all the OTHER holding pages, and the
+// depot chip silently summed only the pages that had finished.
 let onlineLoadController: AbortController | null = null;
 const startOnlineLoad = (): AbortSignal => {
   if (onlineLoadController) onlineLoadController.abort();
   onlineLoadController = new AbortController();
   return onlineLoadController.signal;
 };
+let sweepController: AbortController | null = null;
 const isAbortError = (err: unknown): boolean => {
   return (
       typeof err === "object" &&
@@ -394,7 +400,9 @@ onBeforeMount(async () => {
   if (!runtime.isStocksPageFresh(runtime.stocksPage, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)) {
     runtime.beginDownload();
     runtime.beginStockLoading();
-    const signal = startOnlineLoad();
+    sweepController?.abort();
+    sweepController = new AbortController();
+    const signal = sweepController.signal;
     try {
       await loadRequiredPages(runtime.stocksPage, signal);
     } catch (err) {
@@ -424,6 +432,7 @@ onBeforeMount(async () => {
 
 onBeforeUnmount(() => {
   if (onlineLoadController) onlineLoadController.abort();
+  sweepController?.abort();
 });
 
 log("VIEWS CompanyContent: setup");
