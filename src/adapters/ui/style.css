@@ -106,10 +106,6 @@ thead tr div.v-progress-linear {
     color: darksalmon;
 }
 
-.color-green {
-    color: green;
-}
-
 /*
  * Theme-INDEPENDENT literal black. **Has no callers, and should not gain one.**
  *
