@@ -277,12 +277,17 @@ AccountForm.vue on the update path
        field is unchecked and effectively read-only; see AccountForm.vue's
        own comment for why a disabled input's rules still running was itself
        a prior bug (a blank/invalid legacy IBAN permanently blocked Save)
+    └─ swiftRules wrapped in validationAdapter.acceptUnchanged: the stored
+       value (even blank/invalid, e.g. from an import) passes unchanged; an
+       edited one is checked in full
 
 updateAccountUsecase(deps, payload)
     ├─ accountRepository.save(account)              [IndexedDB update]
     ├─ if withDepot flipped false → true: createDefaultBookingTypes(...)
     │   └─ seeds only the Buy/Sell/Dividend roles the account is still missing
     ├─ accountsStore.update(accountId, data)        [reactive UI update]
+    ├─ bookingTypesStore.add(created types)         [only if the edited account is
+    │                                                the active one, per settings]
     └─ runtimeStore.resetTeleport()
 ```
 
@@ -353,8 +358,8 @@ so the new id is applied OPTIMISTICALLY before the handler runs
     └─ AppIndex watchers fire on the changed settings.activeAccountId:
         ├─ runtime.clearStocksPages()
         └─ displayCurrency watcher (only if the new account's cCurrency differs)
-            ├─ appAdapter.refreshExchangeRates(...)   [re-fetches the FX pairs]
-            └─ runtime.clearStocksPages()             [after the await]
+            └─ appAdapter.refreshExchangeRates(...)   [re-fetches the FX pairs; clears the
+                                                       stocks pages with each divisor write]
 ```
 
 Note this does **not** go through `settingsStore.setActiveAccountId`, despite that setter existing for this key.
@@ -544,6 +549,10 @@ addBookingTypeUsecase(deps, {bookingTypeData, isDuplicateName})
     ├─ isDuplicateName(cName)   [caller-supplied — the store's own case-insensitive,
     │  trim/whitespace-collapsed check — not a validationAdapter.* Vuetify rule]
     │      → {status: "duplicate"}, nothing written
+    ├─ [cRole not "other"] repositories.bookingTypes.findByAccount(...)
+    │      already has that role → {status: "roleConflict"}, nothing written
+    │      [same one-type-per-role rule as update, §4.2; unreachable from the
+    │       form today, which always seeds "other"]
     ├─ repositories.bookingTypes.save(bookingTypeData)   [IndexedDB write; save() runs
     │   the domain validateBookingType() internally, same as every other repository]
     └─ records.bookingTypes.add(newType)                  [reactive update]
@@ -1004,6 +1013,7 @@ Read & validate
     ├─ importExportAdapter.validateBackup(backup)
     │   ├─ Check top-level structure (cDBVersion, entity arrays)
     │   ├─ Reject versions older than INDEXED_DB.MIN_SUPPORTED_VERSION
+    │   ├─ Reject versions newer than INDEXED_DB.CURRENT_VERSION
     │   └─ [invalid] → onInvalidBackup(); stop
     └─ importExportAdapter.validateDataIntegrity(backup)
         ├─ Cross-reference: every booking/stock references a valid account, every
@@ -1100,8 +1110,9 @@ settingsStore.setService(newProvider)
         └─ AppIndex.vue's watcher on settings.service fires
             ├─ fetchAdapter.clearCache?.()
             └─ once initialized: refreshRates()
-                ├─ appAdapter.refreshExchangeRates(...)   [see below — "none" skipped this before]
-                └─ runtimeStore.clearStocksPages()        [after the await]
+                └─ appAdapter.refreshExchangeRates(...)   [see below — "none" skipped this before;
+                                                           clears the stocks pages with each divisor
+                                                           write, and on the "none" return]
 ```
 
 Cache invalidation lives in watchers registered **once** in `AppIndex.vue`, not in the setter and not per call

@@ -85,9 +85,13 @@ and `validateAccount` only logs a warning on a bad checksum rather than rejectin
 an imported invalid IBAN persists. Before this was fixed, `submitGuard`'s fail-closed
 form check meant such an account could **never** be saved again through this dialog —
 currency, SWIFT, the depot flag, and the logo were all permanently uneditable, with
-nothing on screen explaining why a greyed-out field was blocking the form.
+nothing on screen explaining why a grayed-out field was blocking the form.
 
-Every other field (SWIFT, currency, depot switch, logo URL) behaves exactly as on add.
+Every other field (currency, depot switch, logo URL) behaves exactly as on add. SWIFT does
+too, with one exception: its rules are wrapped in `validationAdapter.acceptUnchanged`, so the
+*stored* value passes even if it is blank or malformed (repositories don't validate `cSwift`,
+and an import can carry any value) — otherwise such an account could not be saved at all.
+A changed SWIFT is checked in full.
 
 ### 4. Clicking OK
 
@@ -96,7 +100,7 @@ Same `submitGuard` shape, `errorContext` differs only by name. Inside `operation
 ```ts
 const account = mapAccountFormToDb() as AccountDb;
 await updateAccountUsecase(
-    {databaseAdapter, repositories, records: toRecordsPort(records), runtime},
+    {databaseAdapter, repositories, records: toRecordsPort(records), runtime, settings},
     {account, previousWithDepot: previousWithDepot.value, bookingTypeLabels: {...}}
 );
 ```
@@ -126,15 +130,18 @@ The `as AccountDb` cast reflects that `accountFormData.id` was populated with th
    types and any fee/tax-bearing bookings recorded under them remain exactly as they
    were.
 4. `records.accounts.update(input.account)`, then `records.bookingTypes.add(bt)` for each
-   newly created type.
+   newly created type — **only if the edited account is the active one**
+   (`deps.settings.activeAccountId`). The store holds just the active account's types;
+   another account's would be offered in the booking form and could win
+   `resolveTypeIdByRole`. They are in the DB and load on the next account switch.
 5. `runtime.resetTeleport()` closes the dialog.
 6. `runtime.clearStocksPages()` — unconditionally, not gated on whether `cCurrency`
    actually changed. Editing the account can change the currency quotes are converted
    into; invalidating the freshness markers forces the next render to re-fetch. This
    invalidation is **not** the complete fix for a currency change on its own — the actual
-   re-conversion divisors (`runtime.curUsd`/`curEur`) are written elsewhere (`AppIndex.vue`'s `displayCurrency` watcher,
-   which re-fetches FX rates and only then
-   clears the pages again); this call stays because currency is not the only reason to
+   re-conversion divisors (`runtime.curUsd`/`curEur`) are written elsewhere (`AppIndex.vue`'s `displayCurrency` watcher
+   calls `appAdapter.refreshExchangeRates`, which clears the pages again together with
+   each divisor write); this call stays because currency is not the only reason to
    invalidate here, and this usecase's own concern must not depend on a UI-layer watcher
    for correctness.
 

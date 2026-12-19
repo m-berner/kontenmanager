@@ -68,7 +68,10 @@ fields the add form never shows: meeting day, quarterly-report day, the fade-out
 checkbox, and the first-page checkbox, plus the URL field. ISIN and symbol remain
 editable, and their duplicate rules exclude the record's own id (`props.isUpdate ? stockFormData.id : undefined`) so
 saving a stock with its own
-unchanged ISIN doesn't flag itself as a duplicate of itself.
+unchanged ISIN doesn't flag itself as a duplicate of itself. Both rule sets are also wrapped
+in `validationAdapter.acceptUnchanged`: a stored blank or malformed ISIN/symbol (import and
+the repository accept both) passes as long as it is left unchanged, so such a stock stays
+editable; a changed value is checked in full.
 
 ### 4. Clicking OK — same `submitGuard`, `errorContext: "UPDATE_STOCK"`
 

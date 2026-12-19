@@ -149,7 +149,7 @@ src/
 │   │
 │   └── driven/                 ← driven by the application (infrastructure layer)
 │       ├── alertAdapter.ts     ← alert / feedback adapter
-│       ├── appAdapter.ts       ← 3-phase app initialisation adapter
+│       ├── appAdapter.ts       ← 3-phase app initialization adapter
 │       ├── browserAdapter.ts   ← browser API wrapper (tabs, windows, downloads, …)
 │       ├── faviconAdapter.ts   ← favicon caching
 │       ├── fetchAdapter.ts     ← market-data HTTP adapter (multi-provider + cache)
@@ -163,7 +163,7 @@ src/
 ├── app/                        ← application core (framework-agnostic)
 │   └── usecases/               ← use-case functions (accounts, stocks, bookings, bookingTypes)
 │       ├── backup/             ← export / import use cases and their helpers
-│       ├── records/            ← records store initialisation (init.ts)
+│       ├── records/            ← records store initialization (init.ts)
 │       ├── ports.ts            ← port interfaces consumed by use cases
 │       └── portAdapters.ts     ← adapts Pinia stores to port interfaces
 │
@@ -468,7 +468,8 @@ account switch the store calls
 
 The extension stores all user data in **IndexedDB** (database name
 `kontenmanager.db`, current schema version 30 — `INDEXED_DB.CURRENT_VERSION`).
-`INDEXED_DB.MIN_SUPPORTED_VERSION` is 27: backups written by older schema versions are rejected on import.
+`INDEXED_DB.MIN_SUPPORTED_VERSION` is 27: backups written by older schema versions are rejected on import, and so are
+backups from a newer version than `CURRENT_VERSION` (this build's field whitelist would silently drop what it added).
 
 #### Object stores
 
@@ -639,8 +640,8 @@ watch(() => settings.service, async () => {
     else runtime.clearStocksPages()
 })
 
-// refreshRates(): await appAdapter.refreshExchangeRates(...), then
-// runtime.clearStocksPages() AFTER the await, never before.
+// refreshRates(): await appAdapter.refreshExchangeRates(...), which clears
+// the stocks pages itself, in the same synchronous step as each divisor write.
 ```
 
 ---
@@ -709,8 +710,11 @@ the conversion target and the printed symbol cannot drift apart. Three details a
 - **Both** divisors reset to `1` on every resolve, not just the self-pair. A failed fetch must not leave the previous
   currency's rate converting; `1` shows the quote unconverted, the fallback `useOnlineStockData` and `InfoBar` already
   use.
-- `clearStocksPages()` runs **after** the await. Before it, the re-fetch would convert with the divisors being replaced;
-  it is also what supersedes in-flight loads, since it clears every page's generation entry (generations come from one
+- `clearStocksPages()` runs **inside `refreshExchangeRates`, in the same synchronous step as each divisor write** (the
+  reset to `1`, and the fetched result). Not after the caller's `await`: by the time an `await` resumes, Vue's pre-flush
+  has already run `CompanyContent`'s divisor watcher (below), whose re-fetch bumped its page generation — a later clear
+  wiped that entry, the re-fetch's write-back was discarded, and the visible rows never repainted. Clearing first means
+  that watcher's re-fetch is the one that counts. The clear is also what supersedes in-flight loads, since it clears every page's generation entry (generations come from one
   store-wide counter that is never reset, so an in-flight load's number can match neither the missing entry nor any
   later re-bump, and its write-back is discarded). It only **invalidates freshness markers**, though — see the
   correction below for what actually repaints an already-mounted `CompanyContent`.

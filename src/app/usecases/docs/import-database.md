@@ -110,7 +110,8 @@ twice.
 1. **Parse**: `importExportAdapter.readJsonFile(fileBlob)`.
 2. **Structural validation**: `validateBackup(backup)` — checks the top-level shape (`cDBVersion`, entity arrays
    present) and rejects a version older than
-   `INDEXED_DB.MIN_SUPPORTED_VERSION`. On failure, `onInvalidBackup()` runs and the
+   `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (a later
+   build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
    function returns — nothing else in this list executes.
 3. **Referential integrity**: `validateDataIntegrity(backup)` — the shared check
    documented in [Export Database](export-database.md) §4 step 2, run here on the *incoming* data instead of the live
