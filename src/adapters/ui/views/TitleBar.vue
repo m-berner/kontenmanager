@@ -136,7 +136,7 @@ const connectionIcon = computed((): string => {
  *
  * Offline is `warning`, not `error`: stored records are entirely unaffected by a
  * missing connection — only quotes and rates are — which is the same distinction
- * `mixed.smFetchDegraded.fetchDegradedMessage` already draws in words.
+ * `views.appIndex.fetchDegradedMessage` already draws in words.
  */
 const connectionColor = computed((): string | undefined => {
   switch (connectionState.value) {
