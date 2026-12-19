@@ -54,6 +54,18 @@ export function validateBackup(data: unknown): BackupValidationResult {
         };
     }
 
+    // The other bound. A backup written by a later build is normalized through
+    // THIS build's field whitelist, so any field it added or renamed is silently
+    // dropped — after the user has already confirmed that every existing record
+    // will be deleted. Refuse it instead of importing a lossy copy.
+    if (base.sm.cDBVersion > INDEXED_DB.CURRENT_VERSION) {
+        return {
+            isValid: false,
+            version: base.sm.cDBVersion,
+            error: `Version ${base.sm.cDBVersion} is newer than this app supports (maximum: ${INDEXED_DB.CURRENT_VERSION})`
+        };
+    }
+
     const modern = data as Partial<ModernBackupData>;
     const requiredFields = [
         {field: modern.accounts, name: "accounts"},

@@ -31,6 +31,18 @@ describe("Import/Export Validator", () => {
             expect(validateBackup(data).isValid).toBe(false);
         });
 
+        // A later build's backup would be normalized through this build's field
+        // whitelist, dropping whatever it added, after the wipe was confirmed.
+        it("should return invalid for a version newer than this app", () => {
+            const data = {
+                sm: {cDBVersion: INDEXED_DB.CURRENT_VERSION + 1},
+                accounts: [], stocks: [], bookingTypes: [], bookings: []
+            };
+            const result = validateBackup(data);
+            expect(result.isValid).toBe(false);
+            expect(result.error).toContain("newer");
+        });
+
         it("should return invalid for missing required arrays", () => {
             const data = {sm: {cDBVersion: INDEXED_DB.CURRENT_VERSION}, accounts: []};
             const result = validateBackup(data);
