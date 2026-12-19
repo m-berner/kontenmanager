@@ -472,7 +472,7 @@
         },
         {
           "subTitle": "Barrierefreiheit",
-          "content": "Die Benutzeroberfläche ist in erster Linie für Maus- und Touch-Bedienung ausgelegt. Eine Ausnahme ist die Tastenkombination Strg+Alt+R: Sie setzt nach einer Sicherheitsabfrage alle Daten der Erweiterung zurück – nutzen Sie sie nur, wenn Sie wirklich neu beginnen möchten.",
+          "content": "Die Benutzeroberfläche ist in erster Linie für Maus- und Touch-Bedienung ausgelegt. Eine Ausnahme ist die Tastenkombination Strg+Alt+R: Sie setzt nach einer Sicherheitsabfrage alle Einstellungen der Erweiterung zurück (Dienste, Börsenplätze, Indizes, Ansicht). Konten, Buchungen und Aktien bleiben erhalten.",
           "icon": ""
         },
         {
@@ -544,12 +544,12 @@
         "paragraphs": [
           {
             "subTitle": "Lokale Daten",
-            "content": "Es werden keine Daten an einen Server gesendet. Die Daten werden in einer IndexedDB Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert.",
+            "content": "Es werden keine Daten an einen Server gesendet. Die Daten werden in einer IndexedDB Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten und die exportierten Sicherungsdateien sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil oder eine Sicherungsdatei hat, kann sie lesen. Bewahren Sie Sicherungen deshalb an einem geschützten Ort auf.",
             "icon": ""
           },
           {
             "subTitle": "Öffentliche Daten",
-            "content": "KontenManager übernimmt keine Garantie für die Richtigkeit der Daten. Beim Abruf werden URIs inklusive ISINs über das Internet versendet. Andere Daten werden nicht weitergegeben.",
+            "content": "KontenManager übernimmt keine Garantie für die Richtigkeit der Daten. Beim Abruf werden URIs inklusive ISINs über das Internet versendet. Der gewählte Kursanbieter erfährt dadurch, für welche Wertpapiere Kurse abgefragt werden, also welche Wertpapiere Sie halten. Andere Daten werden nicht weitergegeben. Wer das vermeiden möchte, kann den Kursdienst in den Einstellungen abschalten.",
             "icon": ""
           },
           {

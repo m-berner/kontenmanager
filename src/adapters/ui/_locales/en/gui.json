@@ -420,7 +420,7 @@
         },
         {
           "subTitle": "Accessibility",
-          "content": "The interface is primarily designed for mouse and touch interaction. One exception is the Ctrl+Alt+R shortcut: after a confirmation prompt, it resets all the extension's data — use it only if you really want to start over.",
+          "content": "The interface is primarily designed for mouse and touch interaction. One exception is the Ctrl+Alt+R shortcut: after a confirmation prompt, it resets all of the extension's settings (services, exchanges, indexes, view). Accounts, bookings and stocks are kept.",
           "icon": ""
         },
         {
@@ -492,12 +492,12 @@
         "paragraphs": [
           {
             "subTitle": "Local data",
-            "content": "No data is sent to a server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage.",
+            "content": "No data is sent to a server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage. The data and exported backup files are not encrypted: anyone with access to your browser profile or a backup file can read them. Keep backups in a protected place.",
             "icon": ""
           },
           {
             "subTitle": "Public data",
-            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. Other data is not shared.",
+            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. The selected quote provider therefore learns which securities quotes are requested for, that is, which securities you hold. Other data is not shared. To avoid this, switch the quote service off in the settings.",
             "icon": ""
           },
           {
