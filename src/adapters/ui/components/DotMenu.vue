@@ -70,7 +70,6 @@ log("COMPONENTS DotMenu: setup");
       <MenuItem
           v-for="item in items"
           :key="item.id"
-          :is-highlighted="highlightedItems.has(recordId)"
           :item="item"
           @click="handleItemClick"/>
     </v-list>

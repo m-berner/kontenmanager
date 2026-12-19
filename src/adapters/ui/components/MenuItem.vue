@@ -10,7 +10,6 @@ import {log} from "@/domain/utils/utils";
 
 defineProps<{
   item: MenuItemData;
-  isHighlighted?: boolean;
 }>();
 const emit = defineEmits<{
   click: [item: MenuItemData];
@@ -31,14 +30,13 @@ log("COMPONENTS MenuItem: setup");
   `props`, and those were never bound, so `isHovering` sat at its `null`
   default. Reviving the orange would also have hidden the danger red on hover.
 
-  `active` uses Vuetify's built-in activated overlay for the highlight;
-  deliberately no `active-color`, so a highlighted delete item keeps its red
-  text rather than having the highlight repaint it.
+  No `active` highlight: DotMenu used to pass the same flag to every entry, so
+  opening a row's menu lit up all of them (Delete included) for ~3 s without
+  singling any out. The row is marked by the menu button's color instead.
   -->
 <template>
   <v-list-item
       :id="item.id"
-      :active="isHighlighted"
       :aria-label="item.title"
       :base-color="item.variant === 'danger' ? 'error' : ''"
       :prepend-icon="item.icon"
