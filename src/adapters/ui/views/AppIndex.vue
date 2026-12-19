@@ -115,20 +115,21 @@ const displayCurrency = computed(() => resolveDisplayCurrency(
 let ratesController: AbortController | null = null;
 
 /**
- * Re-fetches the FX rates and, once they land (or the fetch was skipped
- * outright), invalidates the quote cache so the next render picks them up.
+ * Re-fetches the FX rates; `refreshExchangeRates` invalidates the quote cache
+ * itself, so the next render (and `CompanyContent`'s divisor watcher) picks
+ * them up.
  *
  * Shared by the `displayCurrency` and `settings.service` watchers below, one
  * abort controller for both: whichever of the two fires most recently wins,
  * and an in-flight fetch a newer trigger supersedes is simply discarded
  * rather than racing its write-back against the newer one's.
  *
- * `clearStocksPages()` runs AFTER await, not before. It is what makes the
- * next render re-fetch, and a fetch kicked off before the new rates land would
- * convert with the very divisors this is replacing. It is also what supersedes
- * anything already in flight: it bumps every page's generation, so an in-flight
- * `loadOnlineData` discards its write-back rather than committing a
- * wrongly-converted quote.
+ * This no longer calls `clearStocksPages()` after the await. By the time the
+ * await resumed, Vue's pre-flush had already run `CompanyContent`'s
+ * `[curUsd, curEur]` watcher, whose re-fetch had bumped the page generation —
+ * so a clear here wiped that generation, the re-fetch's write-back was
+ * discarded, and nothing re-fetched again. The clear now happens inside
+ * `refreshExchangeRates`, in the same synchronous step as each divisor write.
  */
 async function refreshRates(): Promise<void> {
   ratesController?.abort();
@@ -148,9 +149,6 @@ async function refreshRates(): Promise<void> {
   } finally {
     if (ratesController === rates) ratesController = null;
   }
-
-  if (rates.signal.aborted) return;
-  runtime.clearStocksPages();
 }
 
 /**

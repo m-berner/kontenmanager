@@ -530,11 +530,15 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      * `currencySync` has already relabeled every figure with the NEW currency
      * symbol, so the label was right and the number was wrong.
      *
-     * Callers must invalidate the quote cache AFTER awaiting this, not before:
-     * `clearStocksPages()` is what makes the next render re-fetch, and a fetch
-     * that starts while this is still in flight would convert with the divisors
-     * this call is about to replace. `AppIndex`'s display-currency watcher is
-     * the one production caller and does exactly that.
+     * **This clears the quote cache itself, in the same synchronous step as
+     * each divisor write** (the reset to 1, and the fetched result). That
+     * supersedes every fetch in flight with the old divisors, and it happens
+     * before Vue's pre-flush runs `CompanyContent`'s `[curUsd, curEur]`
+     * watcher, so the re-fetch that watcher starts is the one that survives.
+     * The cache used to be cleared by the caller after awaiting this; by then
+     * the watcher's fetch had already started, the clear wiped its page
+     * generation, its write-back was discarded, and nothing re-fetched — the
+     * visible rows kept the previous currency's figures until the user paged.
      *
      * Deliberately does NOT fetch indexes or materials: those are currency-
      * independent scrapes, and re-running them on every account switch would be
@@ -554,13 +558,19 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         // Same escape hatch as fetchExternalData's — see its comment.
         if (stores.settings.service === "none") {
             log("SERVICES app", {phase: "refreshExchangeRates", info: "service=none; skipping"});
+            stores.runtime.clearStocksPages();
             return false;
         }
 
         if (signal?.aborted) return false;
 
         const base = resolveBaseExchangePairs(stores);
-        if (!base) return false;
+        if (!base) {
+            stores.runtime.clearStocksPages();
+            return false;
+        }
+        // Divisors were just reset to 1 — see the doc comment.
+        stores.runtime.clearStocksPages();
 
         // Nothing to fetch: the display currency's only pair is the self-pair,
         // already seeded to 1 above. Not a failure.
@@ -577,6 +587,8 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         if (signal?.aborted) return false;
 
         const ok = applyBaseExchangeResult(stores, settled, base.basePairs);
+        // Same tick as the divisor write, before the watcher runs.
+        stores.runtime.clearStocksPages();
         log("SERVICES app", {phase: "refreshExchangeRates", event: "done", ok});
         return ok;
     }

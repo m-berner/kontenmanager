@@ -311,6 +311,35 @@ describe("appAdapter", () => {
             expect(stores.runtime.curEur).toBe(1);
         });
 
+        // The cache must be cleared in the same synchronous step as the divisor
+        // write, not by the caller after awaiting: by then CompanyContent's
+        // [curUsd, curEur] watcher has already started its re-fetch, and a later
+        // clear wiped that fetch's page generation, discarding its write-back.
+        it("clears the quote cache right after writing the new divisors, inside the call", async () => {
+            const stores = createStores();
+            await adapter.initializeApp(stores, {});
+            stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
+            stores.settings.activeAccountId = 2;
+            const divisorsAtClear: number[] = [];
+            stores.runtime.clearStocksPages = vi.fn(() => {
+                divisorsAtClear.push(stores.runtime.curEur);
+            });
+            fetchAdapterDep.fetchExchangesData.mockResolvedValueOnce([{key: "USDEUR", value: 0.9}]);
+
+            await adapter.refreshExchangeRates(stores);
+
+            // Once after the reset to 1, once after the fetched rate landed.
+            expect(divisorsAtClear).toEqual([1, 0.9]);
+        });
+
+        it("clears the quote cache when the provider is disabled, as the caller used to", async () => {
+            const stores = createStores({settings: {service: "none"}});
+
+            await adapter.refreshExchangeRates(stores);
+
+            expect(stores.runtime.clearStocksPages).toHaveBeenCalledTimes(1);
+        });
+
         it("does not re-fetch indexes or materials, which are currency-independent", async () => {
             const stores = createStores();
             await adapter.initializeApp(stores, {});
