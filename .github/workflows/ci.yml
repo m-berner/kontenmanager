@@ -31,8 +31,17 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Check (lint, i18n lint, typecheck, unit tests)
-        run: npm run check
+      # `npm run check`, with the unit tests run under coverage so the
+      # thresholds in vite.config.js are enforced (running both would run the
+      # suite twice).
+      - name: Check (lint, i18n lint, typecheck)
+        run: |
+          npm run lint
+          npm run lint:i18n
+          npm run test:typescript
+
+      - name: Unit tests with coverage thresholds
+        run: npm run test:coverage
 
       - name: Build (dev)
         run: npm run build:dev
@@ -47,3 +56,36 @@ jobs:
         run: |
           npm run build:prod
           npm run lint:addon
+
+  # The Playwright suite drives the built extension in Firefox. It used to run
+  # only when started by hand, and went unrun for long stretches.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright Firefox
+        run: npx playwright install --with-deps firefox
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

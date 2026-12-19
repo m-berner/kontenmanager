@@ -146,7 +146,26 @@ export default defineConfig(({ mode }) => {
       include: [
         "tests/unit/**/*.test.ts",
         "tests/unit/**/*.spec.ts"
-      ]
+      ],
+      // `npm run test:coverage`. The thresholds sit just below the coverage
+      // measured when this was added (2026-12-20: 87.1% statements, 80.9%
+      // branches, 87.6% functions, 88.0% lines), so a change that drops
+      // coverage noticeably fails the run instead of going unnoticed.
+      coverage: {
+        provider: "v8",
+        // .ts only: v8 cannot parse a raw .vue file that no unit test loads
+        // (47 PARSE_ERRORs), and the components are covered by the e2e suite.
+        include: ["src/**/*.ts"],
+        exclude: ["src/**/*.d.ts", "src/**/_locales/**"],
+        reporter: ["text-summary", "html"],
+        reportsDirectory: "coverage",
+        thresholds: {
+          statements: 86,
+          branches: 80,
+          functions: 86,
+          lines: 87
+        }
+      }
     }
   };
 
