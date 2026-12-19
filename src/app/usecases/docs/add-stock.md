@@ -155,7 +155,12 @@ successfully" immediately followed by an add-stock *error*, for a stock that had
 fact, already been added. `importDatabaseUsecase` draws the identical line for the same
 reason. Passing `stockIds: [res.id]` rather than relying on `refreshOnlineData`'s
 positional page-slice fallback is what keeps this correct even if the user has sorted the
-Company table between opening the dialog and the fetch resolving.
+Company table between opening the dialog and the fetch resolving. `res.page` is the page being
+*viewed* (`addStockUsecase` returns `deps.stocksPage`), not the page the stock lands on — a
+stock without holdings sorts to the end of its `cFirstPage` group. It only keys the fetch's
+generation and freshness marker; the stock itself is named by id, so it is fetched wherever
+it landed. [Edit Stock](edit-stock.md) §4 reuses the same isolated refresh after an ISIN
+correction.
 
 ## Sequence diagram
 

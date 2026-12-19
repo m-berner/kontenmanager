@@ -359,7 +359,8 @@ so the new id is applied OPTIMISTICALLY before the handler runs
         ├─ runtime.clearStocksPages()
         └─ displayCurrency watcher (only if the new account's cCurrency differs)
             └─ appAdapter.refreshExchangeRates(...)   [re-fetches the FX pairs; clears the
-                                                       stocks pages with each divisor write]
+                                                       stocks pages with the reset to 1, and
+                                                       again only if the result moved a divisor]
 ```
 
 Note this does **not** go through `settingsStore.setActiveAccountId`, despite that setter existing for this key.
@@ -630,7 +631,8 @@ AddStock dialog submit
             └─ runtimeStore.resetTeleport()
         │
         └─ post-save, OUTSIDE the add's error path:
-            refreshOnlineData(res.page, {stockIds: [res.id]})
+            refreshOnlineData(res.page, {stockIds: [res.id]})   [res.page = the viewed page; it
+            │                                                     only keys the fetch, the stock is named by id]
             ├─ bracketed by runtime.beginDownload()/beginStockLoading()
             └─ its own try/catch — a provider timeout here logs and is not
                reported as an add-stock failure, since the stock is already saved
@@ -664,8 +666,14 @@ the table.
 ```
 updateStockUsecase(deps, payload)
     ├─ stockRepository.save(stock)              [IndexedDB update]
-    ├─ stocksStore.update(stockId, data)         [reactive update]
-    └─ runtimeStore.resetTeleport()
+    ├─ stocksStore.update(stock)                 [reactive update; drops mMin/mValue/mMax
+    │                                              when cISIN changed — the quote belonged
+    │                                              to the previous security]
+    ├─ runtimeStore.resetTeleport()
+    └─ runtimeStore.clearStocksPages()           [cFirstPage/cFadeOut are paging inputs]
+│
+└─ post-save, only if cISIN changed, OUTSIDE the update's error path:
+    refreshOnlineData(runtime.stocksPage, {stockIds: [cID]})   [same isolation as 5.1]
 ```
 
 ---
@@ -980,6 +988,8 @@ ExportDatabase dialog
             └─ browserAdapter.writeBufferToFile(data, filename)
                 filename = `${isoDate}_${INDEXED_DB.CURRENT_VERSION}_${INDEXED_DB.NAME}.json`
                 (createExportFilename, in exportHelpers.ts)
+                └─ resolves false when the user cancels Firefox's "Save as" dialog
+                   ("Always ask where to save files") → {cancelled: true}, no error
                 └─ browser.downloads.download(objectURL)
 ```
 
@@ -1018,8 +1028,18 @@ Read & validate
     └─ importExportAdapter.validateDataIntegrity(backup)
         ├─ Cross-reference: every booking/stock references a valid account, every
         │  booking references a valid booking type, no duplicate buy/sell/dividend
-        │  role per account (checkDuplicateBookingTypeRoles)
+        │  role per account (checkDuplicateBookingTypeRoles, keyed on the Number-coerced
+        │  account id, as the import writes it)
         └─ [errors] → onIntegrityErrors(sliced to 5, +remainder note); resetTeleport(); stop
+
+Checks on the normalized backup (normalized = normalizeModernBackup(backup), computed once)
+    ├─ findDuplicateIdentifiers(normalized)   [domain/importExport/validator.ts: an IBAN on two
+    │  accounts, or an ISIN/symbol twice in one account — incl. pairs that collide only after
+    │  normalization strips spaces/uppercases; the unique indexes would otherwise reject the
+    │  write only after the wipe was confirmed]
+    │   └─ [any] → onIntegrityErrors(sliced to 5, +remainder note); resetTeleport(); stop
+    └─ findOversoldStocks(normalized)   [a sale with no FIFO cost basis]
+        └─ [any] → onOversoldStocks(names); resetTeleport(); stop
 
 Undated-bookings confirmation (only if getImportCounts finds any)
     └─ confirmUndatedBookings(counts) → declined: onResetFileInput(); stop

@@ -224,14 +224,17 @@ canceled on component unmount or user navigation.
 - `refreshOnlineData(page, {signal})` — same
 - Callers that own the AbortController must abort it in `onBeforeUnmount` / `onUnmounted`
 
-Pattern used in `CompanyContent.vue`:
+Pattern used in `CompanyContent.vue` (`sweepHoldingPages`; the visible-row fetches use
+`startOnlineLoad()` instead, a separate controller, so a page change can't cancel the sweep):
 
 ```ts
 runtime.beginDownload();
 runtime.beginStockLoading();
-const signal = startOnlineLoad(); // aborts previous, returns new signal
+sweepController?.abort(); // a newer sweep supersedes an older one
+sweepController = new AbortController();
+const signal = sweepController.signal;
 try {
-    await loadRequiredPages(startPage, signal);
+    await loadRequiredPages(1, signal); // every holding page that isn't fresh
 } catch (err) {
     if (!isAbortError(err)) await alertAdapter.feedbackError(/* ... */);
 } finally {

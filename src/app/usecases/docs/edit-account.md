@@ -122,9 +122,15 @@ The `as AccountDb` cast reflects that `accountFormData.id` was populated with th
    filtering it by account id would look account-scoped while being correct only because
    this dialog can edit nothing but the active account; a future caller without that
    constraint would silently create a duplicate Buy/Sell/Dividend set.
-   `existingRoles` makes the whole thing idempotent: toggling the switch off and back on
-   repeatedly fills in only whatever roles are still missing, never creating a same-role
-   duplicate (which `resolveTypeIdByRole` would then resolve inconsistently).
+   Skipping the roles the account already has makes the whole thing idempotent: toggling
+   the switch off and back on repeatedly fills in only whatever roles are still missing,
+   never creating a same-role duplicate (which `resolveTypeIdByRole` would then resolve
+   inconsistently). The same repository read also supplies the existing **names**: a
+   default whose label is already taken case-insensitively (e.g. a hand-made `other`-role
+   "Dividende") is saved as "Dividende (2)", "(3)", … — every other create/rename path
+   refuses a duplicate name, and two same-named types would each block the other from being
+   saved unchanged. The user's type is not re-roled instead: its bookings would become
+   dividend/buy/sell bookings and could break that role's invariants.
 3. Turning `withDepot` **off** deletes nothing — no booking types, no bookings. The
    account simply stops advertising itself as depot-enabled; existing Buy/Sell/Dividend
    types and any fee/tax-bearing bookings recorded under them remain exactly as they

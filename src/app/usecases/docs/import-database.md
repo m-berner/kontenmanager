@@ -118,8 +118,15 @@ twice.
    database. Errors are sliced to the first 5 (plus a
    "…and N more" note) and reported via `onIntegrityErrors`; the function returns without
    writing anything.
-4. **Oversell check**: `findOversoldStocks(normalized)`, where `normalized = normalizeModernBackup(backup)`
-   (reused by step 11, so the backup is deep-cloned once), replays each
+4. **Checks on the normalized backup**, `normalized = normalizeModernBackup(backup)` (reused by
+   step 11, so the backup is deep-cloned once). First **duplicate identifiers**:
+   `findDuplicateIdentifiers(normalized)` (`/src/domain/importExport/validator.ts`) reports an
+   IBAN used by two accounts (`accounts_uk1` is global) or an ISIN/symbol used twice in one
+   account (`stocks_uk3`/`uk4`), including pairs that only collide once normalization has
+   stripped spaces and uppercased them; any hit goes to `onIntegrityErrors` like step 3. Without
+   it, such a file passed every check, the user confirmed the wipe, and only then did the write
+   fail with an opaque ConstraintError (rolled back, but after the user agreed to destroy their
+   data). Then the **oversell check**: `findOversoldStocks(normalized)` replays each
    stock's buys and sells on the normalized data the import would write, with that stock's
    own account's booking types (the same check the booking usecases and the export run). If
    any sale sells more shares than are held at its date, `onOversoldStocks(companies)`
@@ -274,7 +281,11 @@ sequenceDiagram
     IC->>UC: importDatabaseUsecase({fileBlob, callbacks...})
     UC->>IE: readJsonFile + validateBackup
     UC->>IE: validateDataIntegrity
-    UC->>UC: findOversoldStocks(normalized = normalizeModernBackup(backup))
+    UC->>UC: findDuplicateIdentifiers + findOversoldStocks(normalized = normalizeModernBackup(backup))
+    alt colliding IBAN / same-account ISIN or symbol
+        UC->>IC: onIntegrityErrors(errors)
+        IC->>U: error alert, nothing written
+    end
     alt oversold sale in backup
         UC->>IC: onOversoldStocks(companies)
         IC->>U: error alert, nothing written

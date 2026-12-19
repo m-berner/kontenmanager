@@ -711,7 +711,9 @@ the conversion target and the printed symbol cannot drift apart. Three details a
   currency's rate converting; `1` shows the quote unconverted, the fallback `useOnlineStockData` and `InfoBar` already
   use.
 - `clearStocksPages()` runs **inside `refreshExchangeRates`, in the same synchronous step as each divisor write** (the
-  reset to `1`, and the fetched result). Not after the caller's `await`: by the time an `await` resumes, Vue's pre-flush
+  reset to `1`, and the fetched result — the latter only when a divisor actually moved: after a failed fetch the
+  divisors stay at `1`, the watcher does not fire again, and a second clear would discard the re-fetch it started after
+  the reset). Not after the caller's `await`: by the time an `await` resumes, Vue's pre-flush
   has already run `CompanyContent`'s divisor watcher (below), whose re-fetch bumped its page generation — a later clear
   wiped that entry, the re-fetch's write-back was discarded, and the visible rows never repainted. Clearing first means
   that watcher's re-fetch is the one that counts. The clear is also what supersedes in-flight loads, since it clears every page's generation entry (generations come from one
@@ -730,8 +732,9 @@ whatever is already rendered. A quote that finished loading (with the wrong divi
 previous currency's now-stale rate) inside the window between the reset and the new rates landing stays on screen,
 marked fresh, until something else triggers a fetch. If the user simply stays on the Company view — no pagination, no
 re-sort — nothing else does. `CompanyContent.vue` closes that gap with its own `watch(() => [runtime.curUsd,
-runtime.curEur], ...)`, gated on having already loaded once, that re-fetches exactly the currently rendered rows
-whenever the divisors actually change while the view is mounted. `updateAccountUsecase`'s own `clearStocksPages()` call
+runtime.curEur], ...)`, gated on having already loaded once, that re-fetches the currently rendered rows whenever the
+divisors actually change while the view is mounted — and then sweeps every other holding page that isn't fresh
+(`sweepHoldingPages`), because the depot chip sums all holdings, not just the visible ones. `updateAccountUsecase`'s own `clearStocksPages()` call
 for a `cCurrency` edit relies on the same watcher for a live repaint; without it, invalidating only prepares a correct
 re-fetch for whenever the view next mounts.
 

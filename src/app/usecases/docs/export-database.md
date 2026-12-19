@@ -120,7 +120,11 @@ right now.
       `input.notifyEstimatedSize` just informs them of the size. Declining the large-file
       confirmation returns `{cancelled: true}` without writing anything.
 7. **Write**: `browserAdapter.writeBufferToFile(exportData, filename)` triggers the
-   browser's download mechanism, then `runtime.resetTeleport()` closes the dialog.
+   browser's download mechanism, then `runtime.resetTeleport()` closes the dialog. With
+   Firefox set to "Always ask where to save files", the download opens a "Save as" dialog;
+   canceling it makes `downloads.download()` reject with "Download canceled by the user",
+   which `writeBufferToFile` turns into a `false` result (blob URL released), so the usecase
+   returns `{cancelled: true}` — the user's decision, not an export error.
 
 ### 5. Confirmation callbacks — the same busy-dialog handling as everywhere else
 
@@ -172,8 +176,9 @@ sequenceDiagram
             UC->>EC: notifyEstimatedSize(size)
         end
         UC->>FS: writeBufferToFile(exportData, filename)
+        FS-->>UC: true, or false if the "Save as" dialog was canceled
         UC->>UC: resetTeleport()
-        UC-->>ED: {estimatedSizeKb, cancelled: false}
+        UC-->>ED: {estimatedSizeKb, cancelled: !written}
         ED->>U: dialog closes / browser download prompt
     end
 ```

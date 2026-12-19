@@ -77,13 +77,23 @@ editable; a changed value is checked in full.
 
 ```ts
 const stock = mapStockFormToDb(activeAccountId.value) as StockDb;
+const previousIsin = records.stocks.getById(stock.cID as number)?.cISIN ?? "";
 await updateStockUsecase({repositories, records: toRecordsPort(records), runtime}, {stock});
-await alertAdapter.feedbackInfo(t(...), t("components.dialogs.updateStock.messages.success"));
+await alertAdapter.feedbackSuccess(t(...), t("components.dialogs.updateStock.messages.success"));
+if ((stock.cISIN ?? "") !== previousIsin) {
+    // bracketed by begin/endDownload + begin/endStockLoading; a failure is only logged
+    await refreshOnlineData(runtime.stocksPage, {stockIds: [stock.cID as number]});
+}
 ```
 
-No post-save online refresh here, unlike [Add Stock](add-stock.md) — editing meeting/
-quarter dates or the URL doesn't change the live quote, and the price fields themselves
-aren't editable through this form at all.
+Editing meeting/quarter dates, the URL or the flags doesn't change the live quote, so
+there is no post-save refresh for those. **An ISIN correction is the exception:** the quote
+belongs to the security the ISIN names, so `records.stocks.update()` drops `mMin`/`mValue`/
+`mMax` when `cISIN` changed (otherwise the row kept showing the previous security's price,
+and win/loss and the depot total were computed from it), and the dialog then fetches the
+new security's quote for that one row, by id — the same isolated post-save refresh as
+[Add Stock](add-stock.md), so a provider failure can't turn a committed save into an error.
+The row id is unchanged, so `CompanyContent.onCurrentItems` would not re-fetch it on its own.
 
 ### 5. The usecase — `updateStockUsecase`
 
@@ -146,9 +156,13 @@ sequenceDiagram
     Repo->>Repo: validateStock(data)
     Repo->>DB: put(record)
     UC->>PA: stocks.update(stock)
-    PA->>St: update(stock)
+    PA->>St: update(stock) — drops the quote fields if cISIN changed
     UC->>RT: resetTeleport() + clearStocksPages()
-    US->>U: success toast — dialog closes
+    US->>U: success toast
+    opt cISIN changed
+        US->>US: refreshOnlineData(stocksPage, {stockIds: [cID]})
+    end
+    US->>U: dialog closes
 ```
 
 ## Related documents
