@@ -192,6 +192,16 @@ describe("DomainUtils: compareIsoDateDesc", () => {
         ]);
     });
 
+    it("treats a non-ISO date the engine can parse as undated, like isValidISODate does", () => {
+        // `new Date("2024-6-1")` is a real date to the engine, but the rest of
+        // the app (year grouping, import normalization) calls it undated. The
+        // sort must agree, or a backup round trip reorders FIFO lots.
+        for (const loose of ["2024-6-1", "2024/06/01", "June 1, 2024"]) {
+            expect(compareIsoDateDesc(loose, "")).toBe(0);
+            expect(compareIsoDateDesc(loose, "2020-01-01")).toBeGreaterThan(0);
+        }
+    });
+
     it("produces the same order regardless of the input permutation", () => {
         // A NaN comparator made the result depend on the starting order.
         const a = ["2020-01-01", "", "2024-01-01"];

@@ -377,12 +377,22 @@ export function utcMs(isoDate: string): number {
 }
 
 /**
- * Sort key for an ISO date string, mapping anything unparseable to
- * `-Infinity` so it orders as "oldest" instead of poisoning comparisons.
+ * Sort key for an ISO date string, mapping anything that is not a strict
+ * `YYYY-MM-DD` date to `-Infinity` so it orders as "oldest" instead of
+ * poisoning comparisons.
+ *
+ * Strict on purpose, not `new Date(str)`: the engine also parses
+ * `"2024-6-1"`, `"2024/06/01"` or `"June 1, 2024"` (as local midnight), while
+ * `isValidISODate`, `getBookingYear` and validateBooking's `normalizeDate`
+ * treat those as undated. A legacy row with such a date then sorted at its
+ * real date in FIFO but as undated after a backup round trip, so the export's
+ * oversell check (raw rows) passed while the import's (normalized rows)
+ * refused the app's own backup.
  */
 function isoSortKey(isoDate: string): number {
-    const ms = utcMs(isoDate);
-    return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+    return isValidISODate(isoDate)
+        ? utcDate(isoDate).getTime()
+        : Number.NEGATIVE_INFINITY;
 }
 
 /**
