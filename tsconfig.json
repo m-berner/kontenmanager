@@ -44,7 +44,6 @@
       "node",
       "@types/firefox-webext-browser",
       "@types/firefox",
-      "@types/chrome",
       "@types/web",
       "vite/client"
     ],
