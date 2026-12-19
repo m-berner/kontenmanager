@@ -142,7 +142,7 @@ const calculatePercentChange = (
 
 /**
  * Loads online market data for every page from `startPage` to the last one that
- * holds stock.
+ * holds stock, skipping pages whose quotes are still fresh.
  *
  * Each page in that range is examined independently and one without any holding
  * >= PORTFOLIO.MINIMUM_THRESHOLD (0.1) is skipped, not treated as a stop signal:
@@ -175,6 +175,9 @@ const loadRequiredPages = async (startPage: number = 1, signal: AbortSignal): Pr
     const pageItems = activeStockItems.value.slice(pageFirstIndex, pageFirstIndex + stocksPerPage.value);
 
     if (pageItems.length === 0 || !pageItems.some((stock) => hasPortfolio(stock.mPortfolio))) continue;
+    // loadOnlineData never skips a fresh page itself, so a sweep from page 1
+    // would otherwise re-fetch pages loaded less than a minute ago.
+    if (runtime.isStocksPageFresh(page, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)) continue;
 
     pagesToLoad.push(page);
   }
@@ -397,22 +400,26 @@ onBeforeMount(async () => {
     runtime.stocksPage = lastPage;
   }
 
-  if (!runtime.isStocksPageFresh(runtime.stocksPage, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)) {
-    runtime.beginDownload();
-    runtime.beginStockLoading();
-    sweepController?.abort();
-    sweepController = new AbortController();
-    const signal = sweepController.signal;
-    try {
-      await loadRequiredPages(runtime.stocksPage, signal);
-    } catch (err) {
-      if (!isAbortError(err)) {
-        await alertAdapter.feedbackError(t("views.companyContent.errorTitle"), err, {data: "loadRequiredPages"});
-      }
-    } finally {
-      runtime.endStockLoading();
-      runtime.endDownload();
+  // From page 1, not from the remembered `runtime.stocksPage`, and with no
+  // gate on that page's freshness: the value outlives this view, while
+  // `records.init` (account switch, import, reset) re-seeds every quote with
+  // 0. Starting at a remembered page 2 left page 1 — the largest holdings,
+  // `portfolio.active` sorts by holding size — unquoted, and the depot chip
+  // without them. loadRequiredPages skips every page that is still fresh.
+  runtime.beginDownload();
+  runtime.beginStockLoading();
+  sweepController?.abort();
+  sweepController = new AbortController();
+  const signal = sweepController.signal;
+  try {
+    await loadRequiredPages(1, signal);
+  } catch (err) {
+    if (!isAbortError(err)) {
+      await alertAdapter.feedbackError(t("views.companyContent.errorTitle"), err, {data: "loadRequiredPages"});
     }
+  } finally {
+    runtime.endStockLoading();
+    runtime.endDownload();
   }
 });
 
