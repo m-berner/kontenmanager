@@ -392,11 +392,16 @@ AddBooking dialog submit
         ├─ form.validate()   [isoDateRules, amountRules, countRules, nameRules]
         │
         └─ addBookingUsecase(deps, payload)
-            ├─ bookingRepository.save(newBooking)     [IndexedDB write; runs
+            ├─ no active account → throw xx_no_active_account
+            ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
+            ├─ assertNoNewOversell()                   [repositories.bookings.findByStock;
+            │   a sale that oversells its stock → throw xx_oversold_sale]
+            ├─ repositories.bookings.save(newBooking)  [IndexedDB write; runs
             │   domain validateBooking() on the way in]
             ├─ bookingsStore.add(newBooking)           [reactive UI update]
             │   └─ derived accountBalance recalculates automatically
-            └─ runtimeStore.resetTeleport()
+            └─ runtimeStore.clearStocksPages()         [holdings changed → re-fetch quotes]
+               (deliberately no resetTeleport(): AddBooking stays open for the next entry)
 ```
 
 **What the user sees:**
@@ -420,10 +425,14 @@ AddBooking dialog submit
 
 ```
 updateBookingUsecase(deps, payload)
-    ├─ bookingRepository.save(booking)             [IndexedDB update]
-    ├─ bookingsStore.update(bookingId, data)        [reactive update]
+    ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
+    ├─ assertNoNewOversell()                       [findById + findByStock; checks the
+    │   stock the booking moves to and the one it leaves → throw xx_oversold_sale]
+    ├─ repositories.bookings.save(booking)         [IndexedDB update]
+    ├─ bookingsStore.update(booking)               [reactive update]
     │   └─ balance recalculates
-    └─ runtimeStore.resetTeleport()
+    ├─ runtimeStore.resetTeleport()
+    └─ runtimeStore.clearStocksPages()
 ```
 
 ---
@@ -440,11 +449,14 @@ updateBookingUsecase(deps, payload)
 **Processing:**
 
 ```
-deleteBookingUsecase(deps, bookingId)
-    ├─ bookingRepository.remove(bookingId)   [IndexedDB delete]
+removeBookingUsecase(deps, {bookingId})
+    ├─ assertNoNewOversell()                  [findById + findByStock; deleting a buy
+    │   that later sales depend on → throw xx_oversold_delete]
+    ├─ repositories.bookings.delete(bookingId) [IndexedDB delete]
     ├─ bookingsStore.remove(bookingId)        [reactive update]
     │   └─ balance recalculates
-    └─ runtimeStore.resetTeleport()
+    ├─ runtimeStore.resetTeleport()
+    └─ runtimeStore.clearStocksPages()
 ```
 
 ---
@@ -728,11 +740,14 @@ CompanyContent.vue onMounted / page change
         │   ├─ Vue reactivity propagates to table cells
         │   └─ mChange is deliberately NOT written — portfolio.active derives it
         ├─ Write fetched cMeetingDay / cQuarterDay / cAskDates onto the same items,
-        │   then persist those stocks via repositories.stocks.save()
-        │   └─ these three are real DB columns; cAskDates is the "don't re-fetch for
-        │      7 days" throttle, so store-only writes would reset it on every reload
-        │      (failures are logged, not surfaced — prices already refreshed fine)
+        │   then persist them via repositories.stocks.updateDates(id, dates)
+        │   └─ merges only these three columns into the stored row (never a full
+        │      save() of the in-memory copy); they are real DB columns, and cAskDates
+        │      is the "don't re-fetch for 7 days" throttle, so store-only writes would
+        │      reset it on every reload (failures are logged, not surfaced — prices
+        │      already refreshed fine)
         └─ runtimeStore.markStocksPageLoaded(page)
+           (skipped if the page generation moved on meanwhile, e.g. an account switch)
 ```
 
 A third trigger besides mount/page-change: `CompanyContent.vue` also watches `runtime.curUsd`/
