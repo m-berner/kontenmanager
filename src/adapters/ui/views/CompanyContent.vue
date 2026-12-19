@@ -150,9 +150,12 @@ const calculatePercentChange = (
  * have them, so an empty page can sit between two that need quotes. The pages
  * that survive the filter are then fetched in parallel.
  *
- * Positional slicing of `activeStockItems` only identifies the right rows while
- * the table is in its default order, which is why this runs from onBeforeMount
- * (pre-sort) and `onCurrentItems` owns every later refetch.
+ * Pages are positional slices of `activeStockItems`, which is always in the
+ * default order, so a page here is the table's page only while the table is
+ * unsorted. That is enough for this sweep's purpose — every holding gets a
+ * quote for the depot total — but it is why `onCurrentItems` owns refetching
+ * the rows actually on screen. Run from onBeforeMount and, via
+ * `sweepHoldingPages`, after a divisor change.
  *
  * @async
  * @param {number} [startPage=1] - First page index to examine (1-based)
@@ -185,6 +188,34 @@ const loadRequiredPages = async (startPage: number = 1, signal: AbortSignal): Pr
   await Promise.all(
       pagesToLoad.map((page) => loadOnlineData(page, {signal}))
   );
+};
+
+/**
+ * Fetches quotes for every holding page that isn't fresh, under the sweep's
+ * own controller (see `sweepController`); a newer sweep supersedes an older one.
+ *
+ * From page 1, not from the remembered `runtime.stocksPage`, and with no gate
+ * on that page's freshness: the value outlives this view, while `records.init`
+ * (account switch, import, reset) re-seeds every quote with 0. Starting at a
+ * remembered page 2 left page 1 — the largest holdings, `portfolio.active`
+ * sorts by holding size — unquoted, and the depot chip without them.
+ */
+const sweepHoldingPages = async (): Promise<void> => {
+  runtime.beginDownload();
+  runtime.beginStockLoading();
+  sweepController?.abort();
+  sweepController = new AbortController();
+  const signal = sweepController.signal;
+  try {
+    await loadRequiredPages(1, signal);
+  } catch (err) {
+    if (!isAbortError(err)) {
+      await alertAdapter.feedbackError(t("views.companyContent.errorTitle"), err, {data: "loadRequiredPages"});
+    }
+  } finally {
+    runtime.endStockLoading();
+    runtime.endDownload();
+  }
 };
 
 /**
@@ -373,6 +404,13 @@ watch(() => [runtime.curUsd, runtime.curEur], async () => {
     runtime.endStockLoading();
     runtime.endDownload();
   }
+  // Every other holding page still carries quotes converted with the old
+  // divisors — or none at all after a provider change away from "none" — and
+  // the depot chip sums them all. Re-fetching only the rows on screen left
+  // that total wrong until each page was visited. Run after the visible
+  // refresh, so the page it just marked fresh is skipped rather than fetched
+  // twice under the same page-number generation.
+  if (!signal.aborted) await sweepHoldingPages();
 });
 
 /**
@@ -400,27 +438,7 @@ onBeforeMount(async () => {
     runtime.stocksPage = lastPage;
   }
 
-  // From page 1, not from the remembered `runtime.stocksPage`, and with no
-  // gate on that page's freshness: the value outlives this view, while
-  // `records.init` (account switch, import, reset) re-seeds every quote with
-  // 0. Starting at a remembered page 2 left page 1 — the largest holdings,
-  // `portfolio.active` sorts by holding size — unquoted, and the depot chip
-  // without them. loadRequiredPages skips every page that is still fresh.
-  runtime.beginDownload();
-  runtime.beginStockLoading();
-  sweepController?.abort();
-  sweepController = new AbortController();
-  const signal = sweepController.signal;
-  try {
-    await loadRequiredPages(1, signal);
-  } catch (err) {
-    if (!isAbortError(err)) {
-      await alertAdapter.feedbackError(t("views.companyContent.errorTitle"), err, {data: "loadRequiredPages"});
-    }
-  } finally {
-    runtime.endStockLoading();
-    runtime.endDownload();
-  }
+  await sweepHoldingPages();
 });
 
 // The `stocksPerPage` watcher that used to sit here has been removed: `AppIndex`
