@@ -21,9 +21,9 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
 ## Findings
 
 ### M1 — Medium: changing page or sort during the initial quote sweep cancels the other pages' load
-- **File:** `src/adapters/ui/views/CompanyContent.vue:47` (`startOnlineLoad`),
-  used by `onBeforeMount`'s `loadRequiredPages` sweep, `onCurrentItems` and the
-  `[curUsd, curEur]` watcher
+- **File:** `src/adapters/ui/views/CompanyContent.vue` — at audit time one
+  `startOnlineLoad` controller was shared by `onBeforeMount`'s sweep,
+  `onCurrentItems` and the `[curUsd, curEur]` watcher
 - **Issue:** all three share one `AbortController`; any later
   `update:current-items` emit aborts the whole mount sweep (the AbortError is
   swallowed) and only the rows now on screen are fetched again.
@@ -32,11 +32,12 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
   depot chip silently sums only pages 1–2 until each page is visited.
 - **Suggested fix:** give the mount sweep its own controller, so visible-row
   fetches only cancel each other; abort both on unmount.
-- **Status:** fixed
+- **Status:** fixed (`e7a6ccd`) — the sweep now has its own `sweepController`
+  (`CompanyContent.vue:58`, `sweepHoldingPages` at `:203`), aborted on unmount.
 
 ### M2 — Medium: the mount sweep starts at the remembered page, skipping earlier holding pages
-- **File:** `src/adapters/ui/views/CompanyContent.vue:399`
-  (`loadRequiredPages(runtime.stocksPage, signal)`)
+- **File:** `src/adapters/ui/views/CompanyContent.vue` — at audit time
+  `onBeforeMount` called `loadRequiredPages(runtime.stocksPage, signal)`
 - **Issue:** `runtime.stocksPage` outlives the view; after `records.init`
   (account switch, import, reset) every stock's `mValue` is 0 again, but the
   sweep only covers pages `stocksPage..n`.
@@ -46,11 +47,12 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
   positions.
 - **Suggested fix:** sweep from page 1, skipping pages that are still fresh
   (`loadOnlineData` itself never skips a fresh page).
-- **Status:** fixed
+- **Status:** fixed (`4c09034`) — `sweepHoldingPages` calls
+  `loadRequiredPages(1, signal)` (`CompanyContent.vue:210`).
 
 ### M3 — Medium: editing a stock's ISIN keeps the old security's quote
 - **File:** `src/adapters/ui/stores/stocks.ts:111` (`update` re-attaches
-  `mValue`/`mMin`/`mMax`), `src/adapters/ui/components/dialogs/UpdateStock.vue:94`
+  `mValue`/`mMin`/`mMax`), `src/adapters/ui/components/dialogs/UpdateStock.vue:119`
 - **Issue:** the row id is unchanged, so `onCurrentItems` does not refetch, and
   `clearStocksPages()` doesn't repaint rows already on screen.
 - **Failure scenario:** correct a mistyped ISIN via Update stock: the row keeps
@@ -58,10 +60,12 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
   computed from it until the user pages or re-sorts.
 - **Suggested fix:** drop the quote fields in `stocks.update` when `cISIN`
   changed, and refresh that one stock after the save, as `AddStock` does.
-- **Status:** fixed
+- **Status:** fixed (`927c5ab`) — `stocks.update` drops `mValue`/`mMin`/`mMax`
+  on an ISIN change; UpdateStock re-fetches that one stock after the save.
 
 ### L1 — Low: a failed FX refresh's second page-cache clear discards the watcher's re-fetch
-- **File:** `src/adapters/driven/appAdapter.ts:595` (with the first clear at `:577`)
+- **File:** `src/adapters/driven/appAdapter.ts` (`refreshExchangeRates`; first
+  clear at `:577`, post-fetch clear now at `:603`)
 - **Issue:** round 5's M1 fix clears the page cache after applying the result
   unconditionally. If the rate fetch fails, the divisors stay at the reset
   value 1, so the clear wipes the generation of the fetch the
@@ -71,10 +75,11 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
   provider's quotes with the old divisor (or stay blank) until paged. The
   degraded banner does show.
 - **Suggested fix:** clear after applying only when a divisor actually changed.
-- **Status:** fixed
+- **Status:** fixed (`c4e72f2`) — the post-fetch clear runs only when
+  `curUsd`/`curEur` changed.
 
 ### L2 — Low: enabling "depot" on an account can create a same-named second booking type
-- **File:** `src/app/usecases/accounts.ts:69` (`createDefaultBookingTypes`)
+- **File:** `src/app/usecases/accounts.ts:70` (`createDefaultBookingTypes`)
 - **Issue:** defaults are skipped by role only; every other create/rename path
   refuses a case-insensitive duplicate name (`isDuplicateBookingTypeName`).
 - **Failure scenario:** a non-depot account with a manual `other`-role type
@@ -85,7 +90,7 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
   non-colliding name ("Dividende (2)"). Re-roling the user's existing type was
   rejected: its existing bookings would become dividend/buy/sell bookings and
   could violate that role's invariants.
-- **Status:** fixed
+- **Status:** fixed (`1810816`)
 
 ## Checked and confirmed correct
 
@@ -152,7 +157,7 @@ either a concrete failure (fixed below) or a reason it cannot occur.
 ### Confirmed not reachable / not a bug
 
 - `updateBookingTypeUsecase` role change buy/sell/dividend → other: the role
-  is copied from the loaded record (`BookingTypeForm.vue:48`); no UI edits it.
+  is copied from the loaded record (`dialogs/forms/BookingTypeForm.vue:48`); no UI edits it.
 - `settings.applyStorageChange` echo: echoes arrive in write order, so the last
   one always carries the final value; losing a value needs two more user
   actions inside the few-ms echo window.
@@ -180,12 +185,12 @@ either a concrete failure (fixed below) or a reason it cannot occur.
 
 ## Coverage gaps / caveats
 
-- Follow-up fixes: `npm run check` green (1066/1066). F2–F7 have regression
-  tests; F1 (CompanyContent) has none, like M1/M2.
-- Static reading, then fixes verified with the unit gate (1056/1056,
-  `test:typescript`, `lint`, `lint:i18n`). L1, M3 and L2 have new regression
-  tests; L1's was confirmed to fail without the fix.
-- M1/M2 (`CompanyContent.vue`) and M3's `UpdateStock.vue` refresh have no unit
-  test — no CompanyContent/UpdateStock component test exists to extend.
-- `test:e2e` not run (standing preference: not during audit rounds), although
-  M1–M3 touch the /company flow.
+- Unit gate green after the follow-up: `npm run check` 1066/1066
+  (`test:typescript`, `lint`, `lint:i18n` included).
+- Regression tests: L1 (confirmed to fail without the fix), M3, L2, F2–F7.
+- No unit test for the `CompanyContent.vue` changes (M1, M2, F1) or M3's
+  `UpdateStock.vue` post-save refresh — no component test exists for either
+  to extend.
+- `test:e2e` not run this round (standing preference during audits), although
+  M1–M3 and F1 touch the /company flow.
+- Round-6 commits (`e7a6ccd`..`329db05`) are on `dev-808`, not yet pushed.
