@@ -172,16 +172,55 @@ either a concrete failure (fixed below) or a reason it cannot occur.
 - Legacy role guess by cID 1/2/3: left alone per the standing decision not to
   re-touch import role invariants.
 
-### Still unconfirmed
+### Second pass on the remaining three (2026-12-19)
 
-- `fetchExchangesData` `data-rate` regex and thousands grouping: fx-rate.net
-  answers 403 to a plain request, so its live markup could not be checked;
-  stripping commas could break a decimal-comma rendering, so nothing changed.
-- fnet `"(e)"` date suffix / index title containment: moot while finanzen.net
-  returns 403.
-- After a sort, the visible refresh and the sweep share page-number-keyed
-  generations, so rows that a sort moved off-screen can stay unquoted until
-  visited — inherent to that keying.
+The live sites were checked with browser-like request headers: fx-rate.net
+then answers 200 (it only refuses a bare request); finanzen.net still answers
+Akamai's 403, so its markup was read from Wayback Machine snapshots
+(`/termine/sap` 2023-05 … 2026-05, `/indizes/` 2024-08 … 2026-12).
+
+- **fx-rate.net `data-rate` — not a bug, removed.** The page has exactly one
+  `[data-rate]` element (`div.display_area.parameters`, the requested pair),
+  and its value is plain digits with a decimal point, no grouping, even for
+  large rates (USD→IDR `18425.9`, USD→VND `26045.058392`). The regex takes
+  the whole number.
+- **fnet `"(e)"` date suffix — not a bug, removed.** The markup is literally
+  `28.01.2027<span …>(e)*</span>` (2024/2025: `"21.10.2024 (e)*"`), so the
+  string (not regex) `replaceAll("(e)*", "")` plus `trim()` leaves a
+  10-character date.
+- **fnet index title containment — not a bug, removed.** On the last full
+  `/indizes/` snapshot (2026-07-19), every configured label has an exact
+  case-folded title match (`"Euro Stoxx 50"` ↔ `EURO STOXX 50`), so the
+  containment fallback never runs; the value is the link's first `<span>`
+  (`24.830,98` → 24830.98 with the pinned `de` locale). The snapshots without
+  `.index-world-map` have no `<title>`: bot-challenge pages, not a redesign.
+- **New, found while checking the "(e)" lead — F9, Medium (latent):
+  `fetchDateData` read the PAST dates table.** It took `tables[1]`, which was
+  the upcoming table only while a news-teaser `.table` came first (snapshots
+  2024-08, 2025-08). Since the 2026 layout (snapshot 2026-05) has just
+  upcoming + past, `tables[1]` is "Tatsächliches EPS", so every stock got its
+  last, already-held AGM and quarterly report as its "next" dates, which then
+  re-qualify for a re-fetch every 7 days and get the same past dates again.
+  Latent only because finanzen.net currently 403s the extension. **Fixed:**
+  the table is now chosen by its header ("Schätzung EPS"); a page without it
+  is a failed lookup (stored dates kept, backoff armed). Tests use both real
+  layouts; the 2026-layout ones fail on the old code.
+- **Sort vs. page-number keying — CONFIRMED, not fixed yet (F10, Medium).**
+  The mount sweep fetches *positional* pages (default order); the visible
+  refresh in `onCurrentItems` fetches the *sorted* rows on screen under the
+  same page number. Both share `stocksPageGeneration` and the freshness marker,
+  keyed by page number only:
+  1. Sort during the initial sweep: `refreshOnlineData(p, sortedIds)` bumps
+     page p's generation, so the sweep's in-flight fetch for positional page p
+     is discarded (`useOnlineStockData.ts:204`). Rows that the sort moved off
+     page p keep no quote; nothing re-sweeps; the depot chip omits them until
+     each is visited.
+  2. FX/provider change while sorted: the divisor watcher's visible refresh
+     marks page p fresh (`:342`), then `sweepHoldingPages` skips positional
+     page p as fresh (`CompanyContent.vue:183`), so its off-screen rows keep
+     quotes converted with the old divisors, and the depot chip sums them.
+  Suggested fix: key the visible refresh separately from the positional sweep
+  (or track generation/freshness per stock instead of per page).
 
 ## Coverage gaps / caveats
 
@@ -193,4 +232,6 @@ either a concrete failure (fixed below) or a reason it cannot occur.
   to extend.
 - `test:e2e` not run this round (standing preference during audits), although
   M1–M3 and F1 touch the /company flow.
+- F9's test fixtures now carry a "Schätzung EPS" header row; the
+  position-based tests relied on a dummy first `.table`.
 - Round-6 commits (`e7a6ccd`..`329db05`) are on `dev-808`, not yet pushed.
