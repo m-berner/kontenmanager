@@ -19,8 +19,9 @@ import type {BookingTypeRoleType} from "@/domain/constants";
 import {BOOKING_TYPE_ROLE, ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {createPlaceholderStock} from "@/domain/logic";
-import type {AccountDb, StorageValueType} from "@/domain/types";
+import type {AccountDb, BookingTypeDb, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
+import {isDuplicateBookingTypeName} from "@/domain/validation/duplicates";
 import {normalizeBookingTypeName} from "@/domain/validation/validators";
 
 export type AddAccountUsecaseDeps = {
@@ -70,9 +71,10 @@ async function createDefaultBookingTypes(
     repositories: RepositoriesPort,
     accountId: number,
     labels: { buy: string; sell: string; dividend: string },
-    existingRoles: Set<BookingTypeRoleType>,
+    existing: BookingTypeDb[],
     options?: TxOptions
 ): Promise<DefaultBookingType[]> {
+    const existingRoles = new Set<BookingTypeRoleType>(existing.map((bt) => bt.cRole));
     const defaults = [
         {
             cName: normalizeBookingTypeName(labels.buy),
@@ -92,7 +94,20 @@ async function createDefaultBookingTypes(
     ].filter((bt) => !existingRoles.has(bt.cRole));
 
     const createdTypes: DefaultBookingType[] = [];
-    for (const bt of defaults) {
+    // Every other create/rename path refuses a case-insensitive duplicate name.
+    // Skipping by role alone let an `other`-role type the user had named
+    // "Dividende" by hand get a second, role-dividend "Dividende" on the
+    // false → true withDepot transition: two indistinguishable ShowAccounting
+    // rows, and neither type could be saved unchanged (each was the other's
+    // duplicate). The user's type is NOT re-roled instead — its bookings would
+    // become dividend/buy/sell bookings and could break that role's invariants.
+    const taken: BookingTypeDb[] = [...existing];
+    for (const def of defaults) {
+        let cName = def.cName;
+        for (let n = 2; isDuplicateBookingTypeName(taken, cName); n++) {
+            cName = `${def.cName} (${n})`;
+        }
+        const bt = {...def, cName};
         const id = await repositories.bookingTypes.save(bt, options);
         if (id === INDEXED_DB.INVALID_ID) {
             throw appError(
@@ -103,6 +118,7 @@ async function createDefaultBookingTypes(
             );
         }
         createdTypes.push({cID: id, ...bt});
+        taken.push({cID: id, ...bt});
     }
     return createdTypes;
 }
@@ -135,7 +151,7 @@ export async function addAccountUsecase(
                     deps.repositories,
                     accountId,
                     input.bookingTypeLabels,
-                    new Set(),
+                    [],
                     {tx}
                 )
                 : [];
@@ -286,15 +302,12 @@ export async function updateAccountUsecase(
             // `updateAccount` handler would break. The repository read is
             // account-scoped by construction, and runs on the same `tx` so it
             // sees a consistent view.
-            const existingRoles = new Set(
-                (await deps.repositories.bookingTypes.findByAccount(input.account.cID, {tx}))
-                    .map((bt) => bt.cRole)
-            );
+            const existing = await deps.repositories.bookingTypes.findByAccount(input.account.cID, {tx});
             return createDefaultBookingTypes(
                 deps.repositories,
                 input.account.cID,
                 input.bookingTypeLabels,
-                existingRoles,
+                existing,
                 {tx}
             );
         }

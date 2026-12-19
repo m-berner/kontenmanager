@@ -379,6 +379,42 @@ describe("usecases/accounts", () => {
         );
     });
 
+    // Skipping by role alone created a second, same-named "Div" next to a
+    // user's `other`-role "div": two indistinguishable ShowAccounting rows,
+    // each blocking the other from being saved unchanged as a duplicate.
+    it("updateAccountUsecase gives a default type a free name when an existing type already uses its label", async () => {
+        const bookingTypesSave = vi.fn()
+            .mockResolvedValueOnce(300)
+            .mockResolvedValueOnce(301)
+            .mockResolvedValueOnce(302);
+
+        await updateAccountUsecase(
+            {
+                databaseAdapter: createDatabaseAccountsPortMock(),
+                repositories: createRepositoriesPortMock({
+                    accounts: {save: vi.fn().mockResolvedValue(1)},
+                    bookingTypes: {
+                        save: bookingTypesSave,
+                        findByAccount: vi.fn().mockResolvedValue([
+                            {cID: 10, cAccountNumberID: 1, cRole: "other", cName: "div"},
+                            {cID: 11, cAccountNumberID: 1, cRole: "other", cName: "Div (2)"}
+                        ])
+                    }
+                }),
+                records: createRecordsPortMock(),
+                runtime: createRuntimePortMock(),
+                settings: createSettingsPortMock(1)
+            },
+            {
+                account: {cID: 1, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"},
+                previousWithDepot: false,
+                bookingTypeLabels: {buy: "Buy", sell: "Sell", dividend: "Div"}
+            }
+        );
+
+        expect(bookingTypesSave.mock.calls.map(([bt]) => bt.cName)).toEqual(["Buy", "Sell", "Div (3)"]);
+    });
+
     it("updateAccountUsecase rolls back the whole transaction if a default booking type fails mid-loop, leaving records untouched", async () => {
         const bookingTypesSave = vi.fn()
             .mockResolvedValueOnce(200) // Buy succeeds
