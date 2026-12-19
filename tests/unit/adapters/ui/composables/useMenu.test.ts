@@ -48,61 +48,47 @@ describe("useMenuHighlight", () => {
         vi.useFakeTimers();
     });
 
-    it("highlight() marks a record as highlighted with the given color", () => {
-        const {highlight, isHighlighted, getHighlightColor} = useMenuHighlight();
-        highlight(1, "red");
+    it("highlightTemporary() marks a record with the given color, green by default", () => {
+        const {highlightTemporary, highlightedItems} = useMenuHighlight();
+        highlightTemporary(1, {color: "red"});
+        highlightTemporary(2);
 
-        expect(isHighlighted(1)).toBe(true);
-        expect(getHighlightColor(1)).toBe("red");
+        expect(highlightedItems.value.get(1)).toBe("red");
+        expect(highlightedItems.value.get(2)).toBe("green");
     });
 
-    it("defaults to green when no color is given", () => {
-        const {highlight, getHighlightColor} = useMenuHighlight();
-        highlight(1);
-        expect(getHighlightColor(1)).toBe("green");
-    });
-
-    it("clearHighlight() removes the highlight for one record", () => {
-        const {highlight, clearHighlight, isHighlighted} = useMenuHighlight();
-        highlight(1);
-
-        clearHighlight(1);
-
-        expect(isHighlighted(1)).toBe(false);
-    });
-
-    it("clearAllHighlights() removes every highlighted record", () => {
-        const {highlight, clearAllHighlights, isHighlighted} = useMenuHighlight();
-        highlight(1);
-        highlight(2);
+    it("clearAllHighlights() removes every highlighted record and its timer", () => {
+        const {highlightTemporary, clearAllHighlights, highlightedItems} = useMenuHighlight();
+        highlightTemporary(1);
+        highlightTemporary(2);
 
         clearAllHighlights();
 
-        expect(isHighlighted(1)).toBe(false);
-        expect(isHighlighted(2)).toBe(false);
+        expect(highlightedItems.value.size).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
     });
 
     it("highlightTemporary() auto-clears the highlight after the given duration", () => {
-        const {highlightTemporary, isHighlighted} = useMenuHighlight();
+        const {highlightTemporary, highlightedItems} = useMenuHighlight();
         highlightTemporary(1, {duration: 1000});
 
-        expect(isHighlighted(1)).toBe(true);
+        expect(highlightedItems.value.has(1)).toBe(true);
         vi.advanceTimersByTime(999);
-        expect(isHighlighted(1)).toBe(true);
+        expect(highlightedItems.value.has(1)).toBe(true);
         vi.advanceTimersByTime(1);
-        expect(isHighlighted(1)).toBe(false);
+        expect(highlightedItems.value.has(1)).toBe(false);
     });
 
     it("highlightTemporary() replaces an existing timer instead of stacking them", () => {
-        const {highlightTemporary, isHighlighted} = useMenuHighlight();
+        const {highlightTemporary, highlightedItems} = useMenuHighlight();
         highlightTemporary(1, {duration: 1000});
         vi.advanceTimersByTime(500);
         highlightTemporary(1, {duration: 1000}); // restart the clock
 
         vi.advanceTimersByTime(999);
-        expect(isHighlighted(1)).toBe(true);
+        expect(highlightedItems.value.has(1)).toBe(true);
         vi.advanceTimersByTime(1);
-        expect(isHighlighted(1)).toBe(false);
+        expect(highlightedItems.value.has(1)).toBe(false);
     });
 });
 

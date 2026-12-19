@@ -41,7 +41,7 @@ convention the code did not follow.
 
 ### UI Interaction
 
-- `useMenu.ts`: Menu action execution and temporary row highlighting for table interactions.
+- `useMenu.ts`: Menu action execution, and the temporary color of a row's menu button while its menu is open.
 - `useKeyboardShortcuts.ts`: Registration and cleanup of global keyboard shortcuts.
 - `useHeaderBarActions.ts`: Header bar icon/action handling (dialog opening, online data refresh).
 - `bookingSearch.ts`: Search configuration for `HomeContent`'s bookings table — filter keys plus the

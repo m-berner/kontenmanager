@@ -22,11 +22,11 @@ import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 
 /**
- * Manages temporary row highlighting for table-like UIs.
+ * Manages the temporary highlight color of a row's menu button.
  *
- * The composable stores a highlight color per record id and optionally removes it
- * after a timeout. It is intended for short-lived visual feedback after user
- * actions such as add, update, or delete a record.
+ * The composable stores a highlight color per record id and removes it after a
+ * timeout. DotMenu uses it to color its button while the row's menu is open or
+ * its action runs.
  *
  * Returned state is exposed as readonly to keep the mutation in one place.
  *
@@ -108,36 +108,18 @@ export function useMenuHighlight() {
         timeouts.set(recordId, timeout);
     };
 
-    /**
-     * Checks whether a record is currently highlighted.
-     *
-     * @param recordId - Record identifier.
-     */
-    const isHighlighted = (recordId: number): boolean => {
-        return highlightedItems.value.has(recordId);
-    };
-
-    /**
-     * Returns the highlight color for a record, if any.
-     *
-     * @param recordId - Record identifier.
-     */
-    const getHighlightColor = (recordId: number): HighlightColor | undefined => {
-        return highlightedItems.value.get(recordId);
-    };
-
     onUnmounted(() => {
         clearAllHighlights();
     });
 
     return {
+        // Only what DotMenu (the sole consumer) uses: it reads the color for
+        // its menu button. `highlight`/`clearHighlight` stay internal helpers of
+        // highlightTemporary; `isHighlighted`/`getHighlightColor` were removed
+        // as unused (DotMenu reads `highlightedItems` directly).
         highlightedItems: readonly(computed(() => highlightedItems.value)),
-        highlight,
-        clearHighlight,
         clearAllHighlights,
-        highlightTemporary,
-        isHighlighted,
-        getHighlightColor
+        highlightTemporary
     };
 }
 
