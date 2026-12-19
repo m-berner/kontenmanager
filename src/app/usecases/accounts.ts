@@ -42,6 +42,8 @@ export type DeleteAccountUsecaseDeps = {
 
 export type UpdateAccountUsecaseDeps = PersistDeps & {
     databaseAdapter: DatabaseAccountsPort;
+    /** Read to decide whether the edited account's new types belong in the store. */
+    settings: SettingsPort;
 };
 
 type DefaultBookingType = {
@@ -299,7 +301,14 @@ export async function updateAccountUsecase(
     );
 
     deps.records.accounts.update(input.account);
-    for (const bt of createdTypes) deps.records.bookingTypes.add(bt);
+    // `records.bookingTypes` holds only the ACTIVE account's types — the same
+    // contract the repository read above respects. Pushing another account's
+    // new Buy/Sell/Dividend types into it would offer them in the booking form,
+    // and `resolveTypeIdByRole` (first match wins) could pick the other
+    // account's Buy id. They are in the DB and load on the next account switch.
+    if (input.account.cID === deps.settings.activeAccountId) {
+        for (const bt of createdTypes) deps.records.bookingTypes.add(bt);
+    }
 
     deps.runtime.resetTeleport();
     // Editing an account can change `cCurrency`, which is the currency quotes are

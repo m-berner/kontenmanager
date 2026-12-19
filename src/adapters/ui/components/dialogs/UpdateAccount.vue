@@ -26,7 +26,8 @@ import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 const {t} = useI18n();
-const {activeAccountId} = storeToRefs(useSettingsStore());
+const settings = useSettingsStore();
+const {activeAccountId} = storeToRefs(settings);
 const runtime = useRuntimeStore();
 const accountForm = createAccountFormManager();
 provideAccountFormManager(accountForm);
@@ -99,7 +100,8 @@ const onClickOk = async (): Promise<void> => {
             databaseAdapter,
             repositories,
             records: toRecordsPort(records),
-            runtime
+            runtime,
+            settings
           },
           {
             account,

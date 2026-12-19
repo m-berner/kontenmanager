@@ -225,7 +225,8 @@ describe("usecases/accounts", () => {
                 databaseAdapter,
                 repositories: createRepositoriesPortMock({accounts: {save}}),
                 records,
-                runtime
+                runtime,
+                settings: createSettingsPortMock(1)
             },
             {
                 account: {cID: 1, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: false, cCurrency: "EUR"},
@@ -251,7 +252,8 @@ describe("usecases/accounts", () => {
                     bookingTypes: {save: bookingTypesSave}
                 }),
                 records,
-                runtime: createRuntimePortMock()
+                runtime: createRuntimePortMock(),
+                settings: createSettingsPortMock(1)
             },
             {
                 account: {cID: 1, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"},
@@ -279,7 +281,8 @@ describe("usecases/accounts", () => {
                     bookingTypes: {save: bookingTypesSave}
                 }),
                 records,
-                runtime: createRuntimePortMock()
+                runtime: createRuntimePortMock(),
+                settings: createSettingsPortMock(1)
             },
             {
                 account: {cID: 1, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"},
@@ -299,6 +302,35 @@ describe("usecases/accounts", () => {
         expect(records.bookingTypes.add).toHaveBeenCalledWith(
             expect.objectContaining({cID: 202, cRole: "dividend", cAccountNumberID: 1})
         );
+    });
+
+    // records.bookingTypes holds only the active account's types; another
+    // account's new defaults go to the DB only, and load on the next switch.
+    it("updateAccountUsecase keeps a non-active account's new types out of the store", async () => {
+        const records = createRecordsPortMock();
+        const save = vi.fn().mockResolvedValue(200);
+
+        await updateAccountUsecase(
+            {
+                databaseAdapter: createDatabaseAccountsPortMock(),
+                repositories: createRepositoriesPortMock({
+                    accounts: {save: vi.fn().mockResolvedValue(2)},
+                    bookingTypes: {save}
+                }),
+                records,
+                runtime: createRuntimePortMock(),
+                settings: createSettingsPortMock(1)
+            },
+            {
+                account: {cID: 2, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"},
+                previousWithDepot: false,
+                bookingTypeLabels: {buy: "Buy", sell: "Sell", dividend: "Dividend"}
+            }
+        );
+
+        expect(save).toHaveBeenCalledTimes(3);
+        expect(records.accounts.update).toHaveBeenCalled();
+        expect(records.bookingTypes.add).not.toHaveBeenCalled();
     });
 
     it("updateAccountUsecase only creates roles the account doesn't already have (idempotent re-toggle)", async () => {
@@ -330,7 +362,8 @@ describe("usecases/accounts", () => {
                     }
                 }),
                 records,
-                runtime: createRuntimePortMock()
+                runtime: createRuntimePortMock(),
+                settings: createSettingsPortMock(1)
             },
             {
                 account: {cID: 1, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"},
@@ -361,7 +394,8 @@ describe("usecases/accounts", () => {
                         bookingTypes: {save: bookingTypesSave}
                     }),
                     records,
-                    runtime: createRuntimePortMock()
+                    runtime: createRuntimePortMock(),
+                    settings: createSettingsPortMock(1)
                 },
                 {
                     account: {cID: 1, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"},

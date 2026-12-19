@@ -175,8 +175,10 @@ sequenceDiagram
     TX-->>UC: createdTypes
     UC->>PA: accounts.update(account)
     PA->>AccSt: update(account)
-    UC->>PA: bookingTypes.add(bt) for each created type
-    PA->>BTSt: add(bt)
+    opt edited account is the active one
+        UC->>PA: bookingTypes.add(bt) for each created type
+        PA->>BTSt: add(bt)
+    end
     UC->>RT: resetTeleport() + clearStocksPages()
     UA->>U: success toast — dialog closes
 ```
