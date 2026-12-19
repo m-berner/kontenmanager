@@ -119,4 +119,32 @@ describe("Bookings Store", () => {
             expect(bookingsStore.hasUndatedBookings).toBe(true);
         });
     });
+
+    describe("realizedWinLoss", () => {
+        const bookingTypes = [
+            {cID: 1, cName: "Kauf", cRole: "buy" as const, cAccountNumberID: 1},
+            {cID: 2, cName: "Verkauf", cRole: "sell" as const, cAccountNumberID: 1}
+        ];
+
+        it("sums FIFO trading gains for all years or one year, reactively", () => {
+            const bookingsStore = useBookingsStore();
+            bookingsStore.add({...sampleBooking, cID: 1, cDebit: 1000, cBookDate: "2023-01-01"});
+            bookingsStore.add({
+                ...sampleBooking, cID: 2, cBookingTypeID: 2, cCount: 5, cDebit: 0, cCredit: 600,
+                cBookDate: "2024-01-01"
+            });
+
+            expect(bookingsStore.realizedWinLoss(bookingTypes)).toBe(100);
+            expect(bookingsStore.realizedWinLoss(bookingTypes, 2024)).toBe(100);
+            expect(bookingsStore.realizedWinLoss(bookingTypes, 2023)).toBe(0);
+
+            bookingsStore.add({
+                ...sampleBooking, cID: 3, cBookingTypeID: 2, cCount: 5, cDebit: 0, cCredit: 400,
+                cBookDate: "2025-01-01"
+            });
+
+            expect(bookingsStore.realizedWinLoss(bookingTypes)).toBe(0);
+            expect(bookingsStore.realizedWinLoss(bookingTypes, 2025)).toBe(-100);
+        });
+    });
 });

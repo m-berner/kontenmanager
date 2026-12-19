@@ -11,6 +11,7 @@ import {
     aggregateBookingsPerType,
     calculateInvestByStockId,
     calculatePortfolioByStockId,
+    calculateRealizedWinLoss,
     calculateSumAllFees,
     calculateSumAllTaxes,
     calculateSumFees,
@@ -200,6 +201,17 @@ export const useBookingsStore = defineStore("bookings", function () {
     });
 
     /**
+     * Realized price gain/loss from stock trading over all stocks (FIFO).
+     *
+     * @param bookingTypes - The account's own booking types (to resolve Buy/Sell ids).
+     * @param y - A calendar year, `DATE.UNDATED_YEAR`, or omitted for all years.
+     * @returns The summed gain (negative for a loss) — see `calculateRealizedWinLoss`.
+     */
+    const realizedWinLoss = computed(() => (bookingTypes: BookingTypeDb[], y?: number) => {
+        return calculateRealizedWinLoss(items.value, bookingTypes, y);
+    });
+
+    /**
      * Set of all years that have at least one booking.
      *
      * `isValidISODate` first: the `Number.isFinite` filter below catches the
@@ -289,6 +301,7 @@ export const useBookingsStore = defineStore("bookings", function () {
         investByStockId,
         dividendsByStockId,
         winLossByStockId,
+        realizedWinLoss,
         add,
         update,
         remove,

@@ -331,6 +331,49 @@ describe("DomainLogic", () => {
         });
     });
 
+    describe("calculateRealizedWinLoss", () => {
+        const bookingTypes = [
+            {cID: 41, cRole: "buy" as const},
+            {cID: 42, cRole: "sell" as const}
+        ];
+        const bookings: Partial<BookingDb>[] = [
+            // Stock 5: bought 2020, sold in two years — the 2022 sale's cost
+            // comes from the 2020 purchase, outside the selected year.
+            {cID: 1, cStockID: 5, cBookingTypeID: 41, cCount: 10, cDebit: 100, cBookDate: "2020-01-01"},
+            {cID: 2, cStockID: 5, cBookingTypeID: 42, cCount: 5, cCredit: 80, cBookDate: "2021-06-01"},
+            {cID: 3, cStockID: 5, cBookingTypeID: 42, cCount: 5, cCredit: 40, cBookDate: "2022-06-01"},
+            // Stock 6: one sale in 2022.
+            {cID: 4, cStockID: 6, cBookingTypeID: 41, cCount: 2, cDebit: 20, cBookDate: "2022-01-01"},
+            {cID: 5, cStockID: 6, cBookingTypeID: 42, cCount: 2, cCredit: 50, cBookDate: "2022-03-01"},
+            // Stock 7: sale without any purchase — cost unknown, left out.
+            {cID: 6, cStockID: 7, cBookingTypeID: 42, cCount: 1, cCredit: 999, cBookDate: "2022-04-01"},
+            // Stock 8: undated legacy sale.
+            {cID: 7, cStockID: 8, cBookingTypeID: 41, cCount: 1, cDebit: 10, cBookDate: ""},
+            {cID: 8, cStockID: 8, cBookingTypeID: 42, cCount: 1, cCredit: 13, cBookDate: ""}
+        ];
+        const run = (year?: number) =>
+            DomainLogic.calculateRealizedWinLoss(bookings as BookingDb[], bookingTypes, year);
+
+        it("sums every stock's FIFO gains over all years", () => {
+            // 30 + (-10) + 30 + 3
+            expect(run()).toBe(53);
+        });
+
+        it("attributes a sale to its own year, with cost from earlier years", () => {
+            expect(run(2021)).toBe(30);
+            expect(run(2022)).toBe(20);
+            expect(run(2020)).toBe(0);
+        });
+
+        it("selects undated sales with DATE.UNDATED_YEAR", () => {
+            expect(run(DATE.UNDATED_YEAR)).toBe(3);
+        });
+
+        it("is 0 for an account without a sell booking type", () => {
+            expect(DomainLogic.calculateRealizedWinLoss(bookings as BookingDb[], [{cID: 41, cRole: "buy"}])).toBe(0);
+        });
+    });
+
     describe("getRealizedWinLossByStockId", () => {
         const bookingTypes = [
             {cID: 41, cRole: "buy" as const},

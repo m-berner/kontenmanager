@@ -166,8 +166,38 @@ const summaryEntries = computed(() => {
     sumClass: total < 0 ? "font-weight-bold color-red" : "font-weight-bold"
   });
 
+  // Informational, not a booking sum: it is not part of the clearing-account
+  // total above, so it comes after that row. Shown only for an account that
+  // has sales at all (any year), so a plain bank account gets no 0.00 row,
+  // while a depot keeps the row in every year selection.
+  if (hasSales.value) {
+    const winLoss = getWinLoss(selected.value);
+    result.push({
+      name: t("components.dialogs.showAccounting.winLoss"),
+      sum: winLoss,
+      nameClass: HIGHLIGHT_NAME_CLASS,
+      sumClass: winLoss < 0 ? "color-red" : ""
+    });
+  }
+
   return result.map((entry, i): AccountEntry => ({id: sums.length + i, ...entry}));
 });
+
+const hasSales = computed(() => {
+  const sellTypeId = records.bookingTypes.items.find(
+      (type) => type.cRole === BOOKING_TYPE_ROLE.SELL
+  )?.cID;
+  return sellTypeId !== undefined &&
+      records.bookings.items.some((entry) => entry.cBookingTypeID === sellTypeId);
+});
+
+/** Realized trading gain/loss for the selection; `null` (cleared) means all years, as in getAccountData. */
+const getWinLoss = (year: number | null): number => {
+  const bookingTypes = records.bookingTypes.items;
+  return year === COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS_ID || year === null
+      ? records.bookings.realizedWinLoss(bookingTypes)
+      : records.bookings.realizedWinLoss(bookingTypes, year);
+};
 
 const getAccountData = (year: number | null) => {
   // The year select is `clearable`, which emits `null` (not `undefined`) when

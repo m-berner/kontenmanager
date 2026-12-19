@@ -356,6 +356,44 @@ export function getRealizedWinLossByStockId(
 }
 
 /**
+ * Realized price gain/loss from stock trading across every stock of the
+ * account — the sum of `getRealizedWinLossByStockId`'s per-sale figures, so it
+ * always agrees with the per-company win/loss dialogs.
+ *
+ * A sale is attributed to the year of its own `cBookDate`; the FIFO lot walk
+ * itself always runs over the stock's full history, because a sale's cost
+ * basis can come from purchases in earlier years. Sales with an unknown cost
+ * basis (`winLoss === null`) are left out, as in ShowWinLoss.vue's total.
+ *
+ * @param bookings - Array of bookings.
+ * @param bookingTypes - The account's own booking types (to resolve Buy/Sell ids).
+ * @param year - A calendar year, `DATE.UNDATED_YEAR`, or omitted for all years.
+ * @returns The realized gain (negative for a loss), rounded to two decimals.
+ */
+export function calculateRealizedWinLoss(
+    bookings: BookingDb[],
+    bookingTypes: Pick<BookingTypeDb, "cID" | "cRole">[],
+    year?: number
+): number {
+    const sellTypeId = resolveTypeIdByRole(bookingTypes, BOOKING_TYPE_ROLE.SELL);
+    const stockIds = new Set(
+        bookings
+            .filter((entry) => entry.cBookingTypeID === sellTypeId)
+            .map((entry) => entry.cStockID)
+    );
+
+    let total = 0;
+    for (const stockId of stockIds) {
+        for (const sale of getRealizedWinLossByStockId(bookings, stockId, bookingTypes)) {
+            if (sale.winLoss === null) continue;
+            if (year !== undefined && !matchesBookingYear({cBookDate: sale.bookDate}, year)) continue;
+            total += sale.winLoss;
+        }
+    }
+    return round2(total);
+}
+
+/**
  * The trade order every lot-matching walk uses: oldest first, BUYs before SELLs
  * on the same date (a same-day buy and sell is a day trade, not a short sale),
  * then by `cID`. Undated legacy rows sort as oldest via `compareIsoDateDesc`.

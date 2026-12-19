@@ -139,6 +139,7 @@
         "sum": "Verrechnungskonto",
         "fees": "Aktienhandel Gebühren",
         "taxes": "Aktienhandel Steuern",
+        "winLoss": "Aktienhandel Gewinn/Verlust",
         "itemsPerPageText": "Einträge pro Seite",
         "noDataText": "Bisher keine Buchungen vorhanden",
         "year": "Jahr",

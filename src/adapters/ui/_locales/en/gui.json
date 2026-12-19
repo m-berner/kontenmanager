@@ -139,6 +139,7 @@
         "sum": "Settlement account",
         "fees": "Stock trading fees",
         "taxes": "Stock trading taxes",
+        "winLoss": "Stock trading gain/loss",
         "itemsPerPageText": "Entries per page",
         "noDataText": "No bookings yet",
         "year": "Year",
