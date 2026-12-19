@@ -65,11 +65,11 @@ const onClickOk = async (): Promise<void> => {
       );
       reset();
 
-      // addStockUsecase has already invalidated every page's freshness marker;
+      // addStockUsecase has already cleared every quote's freshness marker;
       // fetch the new stock's quote now rather than on the next visit.
       // `res.page` is the page being VIEWED, not the one the stock lands on
       // (a stock without holdings sorts to the end of its cFirstPage group);
-      // it only keys the fetch's generation and freshness marker; the stock
+      // it would only pick a positional slice if no ids were given; the stock
       // itself is named by id below, so it is fetched wherever it landed.
       //
       // Isolated from the add itself, in its own try/catch. This is a network

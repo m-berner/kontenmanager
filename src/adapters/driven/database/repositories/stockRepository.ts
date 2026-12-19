@@ -80,7 +80,7 @@ export function createStockRepository(transactionManager: TransactionManagerCont
      *
      * `isin` is the ISIN the dates were fetched for; a row with that cID but a
      * different ISIN is skipped too. An import restores rows with their
-     * original cIDs, and the page generation that guards the caller is bumped
+     * original cIDs, and the per-stock claim that guards the caller is cleared
      * only after the import finishes, so a date lookup that resolved while the
      * import transaction was open queued this write behind it, onto the
      * backup's stock with that cID — possibly another company, which then got

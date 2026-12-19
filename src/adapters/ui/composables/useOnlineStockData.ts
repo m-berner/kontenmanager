@@ -117,19 +117,25 @@ export function useOnlineStockData(t: TFunction) {
 
         if (portfolio.active.length === 0) return;
 
-        // Claim this page for this call before any await: if a newer call for the
-        // same page starts (from this or another caller) before this one's fetch
-        // resolves, its write-back below is skipped instead of overwriting fresher
-        // data that already landed.
-        const generation = runtime.bumpStocksPageGeneration(page);
-
         const pageStocks = resolvePageStocks(page, options?.stockIds);
+
+        // Claim these stocks for this call before any await: if a newer call
+        // covering one of them starts (from this or another caller) before this
+        // one's fetch resolves, this call's write-back skips that stock instead
+        // of overwriting fresher data that already landed. Per stock, not per
+        // page number: the holding sweep's default-order page and the table's
+        // sorted page share a number but not their stocks, and a page claim let
+        // a visible refresh discard the sweep's quotes for every stock the
+        // visible rows did not include.
+        const generation = runtime.claimStocks(pageStocks.map((s) => s.cID as number));
+        const owns = (stock: StockItem): boolean =>
+            runtime.isStockClaimCurrent(stock.cID as number, generation);
 
         // A caller that named rows explicitly, none of which resolve, has a real
         // problem — and staying silent about it is expensive. The rest of this
-        // function still runs: it fetches nothing, writes nothing, and then
-        // calls markStocksPageLoaded(page), so the freshness marker suppresses
-        // the next attempt for a full minute while the page shows no quotes.
+        // function would still run: it fetched nothing, wrote nothing, and then
+        // marked the rows loaded, so the freshness marker suppressed the next
+        // attempt for a full minute while the page showed no quotes.
         // That is precisely how CompanyContent handing over Vuetify's
         // DataTableItem wrappers (every id `undefined`) stayed invisible.
         // Bail out without marking, so a later attempt is still allowed.
@@ -177,7 +183,7 @@ export function useOnlineStockData(t: TFunction) {
                 {page, pageStocks: pageStocks.length},
                 "warn"
             );
-            runtime.markStocksPageLoaded(page);
+            runtime.markStocksLoaded(pageStocks.map((s) => s.cID as number));
             return;
         }
 
@@ -201,25 +207,31 @@ export function useOnlineStockData(t: TFunction) {
             fetchAdapter.fetchDateData(isinDates, {signal: options?.signal})
         ]);
 
-        if (!runtime.isStocksPageGenerationCurrent(page, generation)) return;
+        // Every stock superseded by a newer call (or cleared): nothing to
+        // write, and nothing to report — the newer call reports for itself.
+        if (!quotableStocks.some(owns)) return;
 
-        if (minRateMaxResponse.failedIsins.length > 0) {
+        // Only the failures among stocks this call still owns: a superseded
+        // stock's failure belongs to the newer call, which reports its own.
+        const failedIsins = minRateMaxResponse.failedIsins.filter((isinCode) =>
+            quotableStocks.some((s) => s.cISIN === isinCode && owns(s))
+        );
+        if (failedIsins.length > 0) {
             const companies = quotableStocks
-                .filter((s) => minRateMaxResponse.failedIsins.includes(s.cISIN))
+                .filter((s) => failedIsins.includes(s.cISIN))
                 .map((s) => s.cCompany);
             const names = companies.length > 0
                 ? companies.join(", ")
-                : minRateMaxResponse.failedIsins.join(", ");
+                : failedIsins.join(", ");
             await alertAdapter.feedbackInfo(
                 t("composables.useOnlineStockData.title"),
                 t("composables.useOnlineStockData.messages.fetchFailed", {names}),
                 {duration: null}
             );
 
-            // Re-check after this await: a newer call for the same page may have
-            // bumped the generation while this one was showing the alert, and its
-            // write-back below must not clobber that newer call's fresher data.
-            if (!runtime.isStocksPageGenerationCurrent(page, generation)) return;
+            // A newer call may have claimed some of these stocks while this
+            // one was showing the alert; the write-back below re-checks each
+            // stock, so it cannot clobber that newer call's fresher data.
         }
 
         const datesToPersist: StockItem[] = [];
@@ -227,6 +239,8 @@ export function useOnlineStockData(t: TFunction) {
         // `quotableStocks`, not `pageStocks` — see the note at the filter: `i`
         // indexes `minRateMaxResponse.data`, which was built from this array.
         quotableStocks.forEach((stock, i) => {
+            // Claimed by a newer call (or cleared) meanwhile: its data wins.
+            if (!owns(stock)) return;
             const stockToUpdate = stocks.getById(stock.cID as number);
             if (!stockToUpdate) return;
 
@@ -334,19 +348,22 @@ export function useOnlineStockData(t: TFunction) {
             }
         }
 
-        // Re-check after the persistence await: if the account was switched
-        // (clearStocksPages) meanwhile, marking the page fresh here would make
-        // the next visit skip loading the new account's quotes for that page.
-        if (!runtime.isStocksPageGenerationCurrent(page, generation)) return;
-
-        runtime.markStocksPageLoaded(page);
+        // Re-checked after the persistence await: if the account was switched
+        // (clearStocksPages) meanwhile, marking these stocks fresh would make
+        // the next load skip them. Only the stocks this call still owns are
+        // marked — the rest are a newer call's to mark.
+        runtime.markStocksLoaded(
+            quotableStocks.filter(owns).map((s) => s.cID as number)
+        );
     }
 
     async function refreshOnlineData(
         page: number,
         options?: { signal?: AbortSignal; stockIds?: number[] }
     ): Promise<void> {
-        runtime.invalidateStocksPage(page);
+        // No marker to invalidate first: `loadOnlineData` never skips a fresh
+        // stock itself (only `CompanyContent`'s sweep consults freshness), and
+        // its claim supersedes any older in-flight fetch of the same stocks.
         await loadOnlineData(page, options);
     }
 

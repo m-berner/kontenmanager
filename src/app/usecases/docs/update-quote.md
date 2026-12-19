@@ -16,10 +16,10 @@ triggered for one stock instead of every page.
 |---------------------|------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 | Entry point         | `/src/adapters/ui/views/HeaderBar.vue` (Company view)                                                                        | Renders the **Refresh Quotes** toolbar button                                            |
 | Action wiring       | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                                                        | Owns the `AbortController` supersession, loading flags, cache clear, and error reporting |
-| Fetch orchestration | `/src/adapters/ui/composables/useOnlineStockData.ts` (`refreshAllOnlineData`, `loadOnlineData`)                              | Invalidates every page's freshness marker, then re-fetches page by page                  |
+| Fetch orchestration | `/src/adapters/ui/composables/useOnlineStockData.ts` (`refreshAllOnlineData`, `loadOnlineData`)                              | Invalidates every stock's freshness marker, then re-fetches page by page                 |
 | HTTP cache          | `/src/adapters/driven/fetch/...` (`fetchAdapter.clearCache`)                                                                 | Drops cached provider responses so a stale price can't survive the refresh               |
 | Currency conversion | `/src/domain/logic.ts` (`resolveDisplayCurrency`)                                                                            | Resolves the active account's currency as the fetch's conversion target                  |
-| Runtime state       | `/src/adapters/ui/stores/runtime.ts` (`beginStockLoading`/`endStockLoading`, `beginDownload`/`endDownload`, page generation) | Ref-counted loading flags shared with every other caller of the fetch composable         |
+| Runtime state       | `/src/adapters/ui/stores/runtime.ts` (`beginStockLoading`/`endStockLoading`, `beginDownload`/`endDownload`, per-stock claims) | Ref-counted loading flags shared with every other caller of the fetch composable         |
 
 ## Step by step
 
@@ -101,9 +101,9 @@ async function refreshAllOnlineData(options?: {signal?: AbortSignal}): Promise<v
 }
 ```
 
-This invalidates every page's freshness marker (`clearStocksPages`) and then walks **every** page sequentially, not just
+This invalidates every stock's freshness marker (`clearStocksPages`) and then walks **every** page sequentially, not just
 the one currently on screen — unlike
-`refreshOnlineData` (singular), which invalidates and reloads one named page for a
+`refreshOnlineData` (singular), which reloads one named page (or the given stock ids) for a
 single-stock refresh (see [Add Stock](add-stock.md) §6). The loop checks the abort signal
 between pages, so a superseding click stops the sweep at the next page boundary rather
 than continuing to fetch pages nobody will see.
@@ -113,20 +113,22 @@ than continuing to fetch pages nobody will see.
 Each page's fetch, inside `loadOnlineData`, is identical regardless of caller (automatic mount-time load, per-page force
 refresh, or this full sweep):
 
-1. **Page generation claim** (`runtime.bumpStocksPageGeneration(page)`), taken *before*
-   any `await`, so a newer call for the same page — from this sweep or a different
-   caller — can invalidate this call's eventual write-back rather than racing it.
-2. **Resolve which stocks to fetch** — `resolvePageStocks`, using a positional slice of
+1. **Resolve which stocks to fetch** — `resolvePageStocks`, using a positional slice of
    `portfolio.active` here (this sweep covers every page anyway, so the slice's
    sort-order fragility documented in [Add Stock](add-stock.md) §6 doesn't matter for
    this particular caller).
+2. **Per-stock claim** (`runtime.claimStocks(ids)`), taken *before* any `await`, so a
+   newer call covering one of these stocks — from this sweep or a different caller —
+   invalidates this call's write-back for that stock rather than racing it. Keyed by
+   stock, not page number: the table's sorted page and the default-order page share a
+   number but not their stocks.
 3. **Drop stocks with no ISIN** before building the request — an empty ISIN would
    otherwise hit the provider's search endpoint with a blank query, fail to parse, and
    raise a non-dismissing failure alert on every future refresh of that page.
 4. **Fetch price and date data in parallel** (`fetchMinRateMaxData`, `fetchDateData`),
-   then re-check the page generation is still current before writing anything back — a
-   newer call may have superseded this one while the request was in flight, including
-   during the failed-ISIN alert's own `await`.
+   then write back only the stocks whose claim is still this call's — a newer call may
+   have superseded some of them while the request was in flight, including during the
+   failed-ISIN alert's own `await`.
 5. **Convert currency**: `resolveDisplayCurrency(accounts.items, settings.activeAccountId,
    settings.currency)` resolves the **active account's** currency as the conversion
    target — never derived from the browser's locale, since a user's UI language says
@@ -142,9 +144,9 @@ refresh, or this full sweep):
    or resurrect a deleted stock. These three are real DB columns, unlike the RAM-only
    `m*` price fields, so they must survive a reload; a persistence failure here is logged
    but does not fail the refresh, since the price data already landed successfully.
-8. `runtime.markStocksPageLoaded(page)` marks the page fresh (unless the page generation moved
-   on during step 7, e.g. an account switch), regardless of whether every
-   individual fetch within it succeeded.
+8. `runtime.markStocksLoaded(ids)` marks the stocks this call still owns fresh (none if
+   their claims moved on during step 7, e.g. an account switch), regardless of whether
+   every individual fetch within it succeeded.
 
 ## Sequence diagram
 
@@ -168,13 +170,13 @@ sequenceDiagram
     UA->>OD: refreshAllOnlineData({signal})
     OD->>RT: clearStocksPages()
     loop each page, until aborted
-        OD->>RT: bumpStocksPageGeneration(page)
+        OD->>RT: claimStocks(ids)
         OD->>Prov: fetchMinRateMaxData + fetchDateData
         Prov-->>OD: quotes + dates
-        OD->>OD: generation still current?
+        OD->>OD: claim still current? (per stock)
         OD->>St: write mMin/mValue/mMax in place
         OD->>Repo: stocks.updateDates(id, isin, dates) per stock
-        OD->>RT: markStocksPageLoaded(page)
+        OD->>RT: markStocksLoaded(ownedIds)
     end
     UA->>RT: endStockLoading() + endDownload()
     UA->>U: table repaints with fresh quotes (or a superseded-refresh no-op)

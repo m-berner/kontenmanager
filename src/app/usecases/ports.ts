@@ -195,7 +195,7 @@ export type PersistDeps = {
 export interface RuntimePort {
     resetTeleport: () => void;
     /**
-     * Invalidates every stock page's online-data freshness marker.
+     * Invalidates every stock's online-data freshness marker (and in-flight claim).
      *
      * Any write that adds, removes, or edits a stock — or a booking, which is
      * what drives a stock's holdings — can change which page a stock lands on:

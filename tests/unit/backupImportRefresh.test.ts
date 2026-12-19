@@ -62,8 +62,8 @@ describe("backup import refresh integration", () => {
             } satisfies StockItem
         ];
 
-        runtime.markStocksPageLoaded(1);
-        expect(runtime.isStocksPageFresh(1, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)).toBe(true);
+        runtime.markStocksLoaded([1]);
+        expect(runtime.isStockFresh(1, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)).toBe(true);
 
         const backup: ModernBackupData = {
             sm: {cVersion: "1", cDBVersion: INDEXED_DB.CURRENT_VERSION, cEngine: "indexeddb"},
@@ -112,10 +112,10 @@ describe("backup import refresh integration", () => {
             }
         );
 
-        expect(runtime.loadedStocksPages.has(1)).toBe(false);
+        expect(runtime.loadedStocksAt.has(1)).toBe(false);
         expect(onError).not.toHaveBeenCalled();
         expect(onImported).toHaveBeenCalledTimes(1);
         expect(clearCache).toHaveBeenCalledTimes(1);
-        expect(runtime.isStocksPageFresh(1, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)).toBe(false);
+        expect(runtime.isStockFresh(1, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)).toBe(false);
     });
 });

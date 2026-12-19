@@ -113,97 +113,86 @@ export const useRuntimeStore = defineStore("runtime", function () {
     const getCurrentView = computed((): ViewTypeSelectionType => currentView.value);
 
     /**
-     * Set of page numbers that have successfully loaded stock data.
-     * Prevents redundant API calls for the same page.
+     * When each stock's quote was last loaded (ms since epoch), keyed by stock
+     * id. Used to expire the marker after some time, so rates can refresh.
+     *
+     * Keyed by STOCK, not by page number. Two kinds of caller number their
+     * pages differently: `CompanyContent`'s holding sweep slices
+     * `portfolio.active` in its default order, while the visible-row refresh
+     * fetches the rows of the table's own SORTED page. Under one page number
+     * they hold different stocks, and a page-number marker let one stand in
+     * for the other: a visible refresh of sorted page 1 marked "page 1" fresh,
+     * and the sweep after a divisor change then skipped the default-order
+     * page 1, whose off-screen rows kept quotes converted with the old
+     * divisors.
      */
-    const loadedStocksPages = ref<Set<number>>(new Set());
+    const loadedStocksAt = ref<Map<number, number>>(new Map());
 
     /**
-     * Timestamp (ms since epoch) when a given page was last successfully loaded.
-     * Used to expire the "loaded" marker after some time, so rates can refresh.
+     * Per-stock claim: the generation of the most recently started fetch that
+     * covers the stock. Several callers (visible-row refresh, holding sweep,
+     * header-bar refresh-all, add/update dialogs) can have fetches in flight
+     * at once, each with its own AbortController. A fetch writes back only the
+     * stocks it still owns, so a response that was superseded for a stock is
+     * discarded for that stock instead of clobbering fresher data.
+     *
+     * Per stock rather than per page number for the same reason as
+     * `loadedStocksAt`: with a page-number claim, a visible refresh of a
+     * sorted page superseded the sweep's in-flight fetch of the default-order
+     * page with that number, and the stocks only the sweep covered got no
+     * quote at all.
      */
-    const loadedStocksPagesAt = ref<Map<number, number>>(new Map());
+    const stockClaims = ref<Map<number, number>>(new Map());
 
     /**
-     * Monotonic per-page counter. Three independent callers (per-row quote
-     * update, header-bar refresh-all, company-page loads) can each have an
-     * online-data fetch for the same page in flight at once, each with its own
-     * AbortController that only cancels requests from within its own caller.
-     * This counter lets loadOnlineData detect a response that resolved after
-     * being superseded by a newer request for the same page from a *different*
-     * caller, so it can discard the stale write instead of clobbering fresher
-     * data that already landed.
+     * Source of every generation number, never reset — not even by
+     * `clearStocksPages()`, which empties the map above. A counter that
+     * restarted after that clear handed the first new fetch the SAME number as
+     * a fetch still in flight from before it, and that stale fetch then passed
+     * `isStockClaimCurrent` and wrote back after all. Header-bar "update
+     * quotes" hits exactly this: it clears, then immediately claims page 1's
+     * stocks while a mount-time load of them may still be pending. A number
+     * drawn from here is strictly greater than any issued before, so it can
+     * never collide with an outstanding one.
      */
-    const stocksPageGeneration = ref<Map<number, number>>(new Map());
+    let lastClaimGeneration = 0;
 
-    /**
-     * Source of every generation number, shared across all pages and never
-     * reset — not even by `clearStocksPages()`, which empties the map above.
-     * A per-page counter derived from the map (`get(page) ?? 0) + 1`) restarted
-     * at 1 after that clear, so the first new fetch for a page was handed the
-     * SAME number as a fetch still in flight from before it — and that stale
-     * fetch then passed `isStocksPageGenerationCurrent` and wrote back after
-     * all. Header-bar "update quotes" hits exactly this: it clears, then
-     * immediately bumps page 1 while a mount-time load of page 1 may still be
-     * pending. A number drawn from here is strictly greater than any issued
-     * before, so it can never collide with an outstanding one.
-     */
-    let lastStocksPageGeneration = 0;
-
-    /** Marks the start of a new fetch attempt for a page; returns its generation number. */
-    function bumpStocksPageGeneration(page: number): number {
-        lastStocksPageGeneration += 1;
-        stocksPageGeneration.value.set(page, lastStocksPageGeneration);
-        return lastStocksPageGeneration;
+    /** Starts a fetch attempt for these stocks; returns its generation number. */
+    function claimStocks(stockIds: readonly number[]): number {
+        lastClaimGeneration += 1;
+        for (const id of stockIds) stockClaims.value.set(id, lastClaimGeneration);
+        return lastClaimGeneration;
     }
 
-    /** Returns whether `generation` is still the most recently started fetch attempt for `page`. */
-    function isStocksPageGenerationCurrent(page: number, generation: number): boolean {
-        return stocksPageGeneration.value.get(page) === generation;
+    /** Returns whether `generation` is still the most recently started fetch covering `stockId`. */
+    function isStockClaimCurrent(stockId: number, generation: number): boolean {
+        return stockClaims.value.get(stockId) === generation;
     }
 
     /**
-     * Clears all tracked loaded stock pages.
-     * Also clears every tracked page's generation entirely, rather than
-     * bumping each one in place: a fetch already in flight for one of these
-     * pages looks up `stocksPageGeneration.get(page)`, which after a full
-     * clear comes back `undefined` — and, once a newer fetch re-bumps the
-     * page, a number greater than its own (see `lastStocksPageGeneration`) —
-     * so it can never match that fetch's generation again, and its write-back
-     * is discarded exactly as it would be after a bump. The map itself does
-     * not accumulate one permanent entry per page number ever seen.
+     * Forgets every quote's freshness and every claim. Clearing the claims
+     * rather than bumping them in place still discards each in-flight fetch's
+     * write-back: its stocks' claims come back `undefined` — and, once a newer
+     * fetch claims them, a number greater than its own (see
+     * `lastClaimGeneration`) — so they never match its generation again.
+     * (Named after the page-keyed markers it replaced; its callers mean
+     * "every loaded quote is stale now".)
      */
     function clearStocksPages(): void {
-        loadedStocksPages.value.clear();
-        loadedStocksPagesAt.value.clear();
-        stocksPageGeneration.value.clear();
+        loadedStocksAt.value.clear();
+        stockClaims.value.clear();
     }
 
-    /**
-     * Marks a stock page as loaded "now".
-     */
-    function markStocksPageLoaded(page: number): void {
-        loadedStocksPages.value.add(page);
-        loadedStocksPagesAt.value.set(page, Date.now());
+    /** Marks these stocks' quotes as loaded "now". */
+    function markStocksLoaded(stockIds: readonly number[]): void {
+        const now = Date.now();
+        for (const id of stockIds) loadedStocksAt.value.set(id, now);
     }
 
-    /**
-     * Invalidates a previously loaded page marker (so it will be re-fetched).
-     * Also bumps the page's generation — see `clearStocksPages`'s doc comment.
-     */
-    function invalidateStocksPage(page: number): void {
-        loadedStocksPages.value.delete(page);
-        loadedStocksPagesAt.value.delete(page);
-        bumpStocksPageGeneration(page);
-    }
-
-    /**
-     * Returns whether a page is considered "fresh" based on its last loaded timestamp.
-     */
-    function isStocksPageFresh(page: number, maxAgeMs: number): boolean {
-        if (!loadedStocksPages.value.has(page)) return false;
-        const ts = loadedStocksPagesAt.value.get(page);
-        if (!ts) return false;
+    /** Returns whether a stock's quote was loaded no longer than `maxAgeMs` ago. */
+    function isStockFresh(stockId: number, maxAgeMs: number): boolean {
+        const ts = loadedStocksAt.value.get(stockId);
+        if (ts === undefined) return false;
         return Date.now() - ts <= maxAgeMs;
     }
 
@@ -257,16 +246,14 @@ export const useRuntimeStore = defineStore("runtime", function () {
         beginStockLoading,
         endStockLoading,
         stocksPage,
-        loadedStocksPages,
-        loadedStocksPagesAt,
+        loadedStocksAt,
         setTeleport,
         resetTeleport,
         clearStocksPages,
-        markStocksPageLoaded,
-        invalidateStocksPage,
-        isStocksPageFresh,
-        bumpStocksPageGeneration,
-        isStocksPageGenerationCurrent,
+        markStocksLoaded,
+        isStockFresh,
+        claimStocks,
+        isStockClaimCurrent,
         setCurrentView
     };
 });

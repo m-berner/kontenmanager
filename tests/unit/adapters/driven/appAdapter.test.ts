@@ -333,7 +333,7 @@ describe("appAdapter", () => {
         // The cache must be cleared in the same synchronous step as the divisor
         // write, not by the caller after awaiting: by then CompanyContent's
         // [curUsd, curEur] watcher has already started its re-fetch, and a later
-        // clear wiped that fetch's page generation, discarding its write-back.
+        // clear wiped that fetch's stock claims, discarding its write-back.
         it("clears the quote cache right after writing the new divisors, inside the call", async () => {
             const stores = createStores();
             await adapter.initializeApp(stores, {});

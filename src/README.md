@@ -449,12 +449,14 @@ Every settings setter calls `storageAdapter().setStorage(key, value)` so prefere
 restarts. Cross-context sync is handled by `addStorageChangedListener`: when the options page changes a setting, the app
 context picks it up automatically.
 
-#### Runtime page cache
+#### Runtime quote freshness
 
-`runtime.loadedStocksPages` is a `Set<number>` tracking which portfolio pages have up-to-date online prices.
-`runtime.loadedStocksPagesAt` stores the timestamp. `isStocksPageFresh(page, maxAgeMs)` combines both to decide whether
-a network request is needed. Cache is cleared by `clearStocksPages()` whenever the account, provider, or pagination
-settings change.
+`runtime.loadedStocksAt` maps a stock id to when its quote was last loaded; `isStockFresh(id, maxAgeMs)` decides
+whether `CompanyContent`'s holding sweep may skip it. Freshness and the per-stock fetch claims
+(`claimStocks`/`isStockClaimCurrent`) are keyed by **stock**, not by page number: the sweep pages through
+`portfolio.active` in its default order while the visible-row refresh loads the table's sorted page, so one page number
+names different stocks for the two. Everything is cleared by `clearStocksPages()` whenever the account, provider, or
+pagination settings change, or a stock/booking write changes the holdings.
 
 #### Records initialization
 
@@ -587,16 +589,17 @@ same reason (see `WSTREET_MATERIAL_SLUGS`' comment).
 1. **HTTP response cache** (`driven/fetch/httpCache.ts`) — caches raw HTTP responses by URL with a configurable TTL
    (`CACHE_POLICY.DEFAULT_HTTP_TTL_MS`
    = 5 min, `CACHE_POLICY.QUOTE_TTL_MS` = 1 min).
-2. **UI page freshness cache** (`runtime.loadedStocksPages`) — tracks which portfolio pages have been loaded within
+2. **UI quote freshness** (`runtime.loadedStocksAt`) — tracks which stocks' quotes have been loaded within
    `CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS`
-   (1 min). Pages outside the window trigger a new network request.
+   (1 min). The holding sweep re-fetches only stocks outside the window.
 
 #### Online data flow
 
 ```
-useOnlineStockData.loadOnlineData(page)
+useOnlineStockData.loadOnlineData(page, {stockIds?})
 │
-├─ Compute ISINs for the requested page (via portfolio.active + settings.stocksPerPage)
+├─ Resolve the stocks (stockIds, else a positional slice of portfolio.active)
+├─ runtime.claimStocks(ids) — a newer call covering a stock supersedes this one for that stock
 ├─ Identify stocks needing date refresh (meeting / quarter day overdue)
 │
 ├─ Promise.all([
@@ -609,16 +612,18 @@ useOnlineStockData.loadOnlineData(page)
 │       → the ACTIVE ACCOUNT's cCurrency (NOT the UI locale)
 │     stockCur vs targetCur → divisor from runtime.curUsd / runtime.curEur
 │
-├─ Write mMin, mValue, mMax back into stocks.items (in place)
+├─ Write mMin, mValue, mMax back into stocks.items (in place), only for stocks
+│     this call still owns (runtime.isStockClaimCurrent)
 │     (mChange is NOT written here — portfolio.active derives it)
 ├─ Write updated meeting / quarter dates back into stocks.items
-└─ runtime.markStocksPageLoaded(page)
+└─ runtime.markStocksLoaded(ownedIds)
 ```
 
 `useOnlineStockData` exposes three functions:
 
-- `loadOnlineData(page)` — loads a single page if not already fresh.
-- `refreshOnlineData(page)` — forces a reload of one page.
+- `loadOnlineData(page, {stockIds?})` — loads one page's stocks (or the given ids); it never skips fresh ones itself —
+  only `CompanyContent`'s holding sweep consults freshness, per stock.
+- `refreshOnlineData(page, {stockIds?})` — the same load, named for callers that force a reload.
 - `refreshAllOnlineData()` — reloads all pages that have holdings.
 
 Cache invalidation watchers run **once** in `AppIndex.vue` (not per call site — it is the app shell, so its watchers
@@ -714,11 +719,11 @@ the conversion target and the printed symbol cannot drift apart. Three details a
   reset to `1`, and the fetched result — the latter only when a divisor actually moved: after a failed fetch the
   divisors stay at `1`, the watcher does not fire again, and a second clear would discard the re-fetch it started after
   the reset). Not after the caller's `await`: by the time an `await` resumes, Vue's pre-flush
-  has already run `CompanyContent`'s divisor watcher (below), whose re-fetch bumped its page generation — a later clear
-  wiped that entry, the re-fetch's write-back was discarded, and the visible rows never repainted. Clearing first means
-  that watcher's re-fetch is the one that counts. The clear is also what supersedes in-flight loads, since it clears every page's generation entry (generations come from one
+  has already run `CompanyContent`'s divisor watcher (below), whose re-fetch claimed its stocks — a later clear
+  wiped those claims, the re-fetch's write-back was discarded, and the visible rows never repainted. Clearing first means
+  that watcher's re-fetch is the one that counts. The clear is also what supersedes in-flight loads, since it clears every stock's claim (generations come from one
   store-wide counter that is never reset, so an in-flight load's number can match neither the missing entry nor any
-  later re-bump, and its write-back is discarded). It only **invalidates freshness markers**, though — see the
+  later re-claim, and its write-back is discarded). It only **invalidates freshness markers**, though — see the
   correction below for what actually repaints an already-mounted `CompanyContent`.
 - The watcher is gated on `isInitialized`, because Phase 2 loading the accounts is itself a currency change and Phase 3
   already reads the post-Phase-2 value.

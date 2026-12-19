@@ -9,7 +9,7 @@
  *
  * Note: there are multiple cache layers:
  * - fetch-service HTTP response caching (per URL/provider)
- * - UI "page freshness" caching (to avoid reloading the same table page too often)
+ * - UI per-stock quote freshness (so the holding sweep doesn't reload a quote too often)
  */
 export const CACHE_POLICY = {
     /** Default TTL for generic HTTP cache entries (non-quote endpoints). */
@@ -27,7 +27,7 @@ export const CACHE_POLICY = {
      * backoff at all.
      */
     DATE_LOOKUP_FAILURE_TTL_MS: 10 * 60 * 1000,
-    /** Max age for considering a CompanyContent stocks page "fresh" without reloading online data. */
+    /** Max age for considering a stock's quote "fresh", so CompanyContent's holding sweep skips it. */
     ONLINE_RATES_MAX_AGE_MS: 60_000,
     /** Hard cap on the in-memory HTTP cache size; oldest entries are evicted once exceeded. */
     MAX_HTTP_CACHE_ENTRIES: 100

@@ -164,7 +164,7 @@ const calculatePercentChange = (
  * @returns {Promise<void>}
  */
 const loadRequiredPages = async (startPage: number = 1, signal: AbortSignal): Promise<void> => {
-  const pagesToLoad: number[] = [];
+  const pagesToLoad: { page: number; stockIds: number[] }[] = [];
   const totalPages = Math.ceil(
       activeStockItems.value.length / stocksPerPage.value
   );
@@ -178,24 +178,31 @@ const loadRequiredPages = async (startPage: number = 1, signal: AbortSignal): Pr
     const pageItems = activeStockItems.value.slice(pageFirstIndex, pageFirstIndex + stocksPerPage.value);
 
     if (pageItems.length === 0 || !pageItems.some((stock) => hasPortfolio(stock.mPortfolio))) continue;
-    // loadOnlineData never skips a fresh page itself, so a sweep from page 1
-    // would otherwise re-fetch pages loaded less than a minute ago.
-    if (runtime.isStocksPageFresh(page, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)) continue;
+    // loadOnlineData never skips a fresh stock itself, so a sweep from page 1
+    // would otherwise re-fetch quotes loaded less than a minute ago. Checked
+    // per stock, not per page: the visible-row refresh loads the table's
+    // SORTED page, whose number this default-order page shares but not its
+    // stocks — a page-number marker set by it skipped this page's off-screen
+    // rows, which then kept quotes converted with the old divisors.
+    const stockIds = pageItems
+        .map((stock) => stock.cID as number)
+        .filter((id) => !runtime.isStockFresh(id, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS));
+    if (stockIds.length === 0) continue;
 
-    pagesToLoad.push(page);
+    pagesToLoad.push({page, stockIds});
   }
 
   await Promise.all(
-      pagesToLoad.map((page) => loadOnlineData(page, {signal}))
+      pagesToLoad.map(({page, stockIds}) => loadOnlineData(page, {signal, stockIds}))
   );
 };
 
 /**
- * Fetches quotes for every holding page that isn't fresh, under the sweep's
+ * Fetches quotes for every holding page's stocks that aren't fresh, under the sweep's
  * own controller (see `sweepController`); a newer sweep supersedes an older one.
  *
  * From page 1, not from the remembered `runtime.stocksPage`, and with no gate
- * on that page's freshness: the value outlives this view, while `records.init`
+ * on that page: the value outlives this view, while `records.init`
  * (account switch, import, reset) re-seeds every quote with 0. Starting at a
  * remembered page 2 left page 1 — the largest holdings, `portfolio.active`
  * sorts by holding size — unquoted, and the depot chip without them.
@@ -336,9 +343,8 @@ const onCurrentItems = async (items: unknown[]): Promise<void> => {
   hasLoadedOnce.value = true;
   if (isFirstEmit || next.length === 0) return;
 
-  // The freshness marker is keyed by page number, but after a sort the same page
-  // number holds a different set of stocks — so it cannot be trusted here.
-  // refreshOnlineData invalidates it before loading.
+  // The rows changed, so they are fetched regardless of freshness: a quote's
+  // freshness only lets the holding sweep skip it, never this path.
   //
   // Both flag pairs, matching `onBeforeMount` below. This path used to raise
   // only `isStockLoading`, so the two routes into the same fetch reported
@@ -408,8 +414,8 @@ watch(() => [runtime.curUsd, runtime.curEur], async () => {
   // divisors — or none at all after a provider change away from "none" — and
   // the depot chip sums them all. Re-fetching only the rows on screen left
   // that total wrong until each page was visited. Run after the visible
-  // refresh, so the page it just marked fresh is skipped rather than fetched
-  // twice under the same page-number generation.
+  // refresh, so the stocks it just marked fresh are skipped rather than
+  // fetched twice.
   if (!signal.aborted) await sweepHoldingPages();
 });
 

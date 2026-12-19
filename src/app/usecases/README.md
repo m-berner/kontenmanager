@@ -735,11 +735,13 @@ selected record except `cFadeOut`.
 
 ```
 CompanyContent.vue onMounted / page change
-    └─ useOnlineStockData.loadOnlineData(currentPage)
-        ├─ Check runtimeStore.loadedStocksPages[page]
-        │   └─ if page is fresh (< 1 min old) → skip fetch, return cached
+    └─ useOnlineStockData.loadOnlineData(page, {stockIds})
+        │   (mount/divisor sweep: every default-order page with holdings, passing
+        │    only stocks not loaded within 1 min — runtimeStore.isStockFresh(id);
+        │    row change: the rows on screen, regardless of freshness)
+        ├─ runtimeStore.claimStocks(ids) — supersedes older calls per stock
         │
-        ├─ Compute ISINs for stocks on current page
+        ├─ Compute ISINs for those stocks
         ├─ Identify stocks needing meeting/quarter date refresh
         │
         ├─ Promise.all([
@@ -763,8 +765,8 @@ CompanyContent.vue onMounted / page change
         │      is the "don't re-fetch for 7 days" throttle, so store-only writes would
         │      reset it on every reload (failures are logged, not surfaced — prices
         │      already refreshed fine)
-        └─ runtimeStore.markStocksPageLoaded(page)
-           (skipped if the page generation moved on meanwhile, e.g. an account switch)
+        └─ runtimeStore.markStocksLoaded(ids this call still owns)
+           (none if their claims moved on meanwhile, e.g. an account switch)
 ```
 
 A third trigger besides mount/page-change: `CompanyContent.vue` also watches `runtime.curUsd`/

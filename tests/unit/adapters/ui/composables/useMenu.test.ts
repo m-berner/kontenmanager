@@ -201,7 +201,7 @@ describe("useMenuAction", () => {
         const bookings = useBookingsStore();
         const runtime = useRuntimeStore();
         bookings.add(makeBookingDb({cID: 1}));
-        runtime.markStocksPageLoaded(1);
+        runtime.markStocksLoaded([1]);
         const {executeAction} = useMenuAction((k) => k);
 
         await executeAction("deleteBooking", 1);
@@ -209,8 +209,8 @@ describe("useMenuAction", () => {
         expect(bookingsDelete).toHaveBeenCalledWith(1);
         expect(records.bookings.items).toHaveLength(0);
         // A removed booking can change the stock's holdings (mPortfolio),
-        // portfolio.active's secondary sort key, so page freshness must reset.
-        expect(runtime.loadedStocksPages.size).toBe(0);
+        // portfolio.active's secondary sort key, so quote freshness must reset.
+        expect(runtime.loadedStocksAt.size).toBe(0);
     });
 
     it("deleteStock is blocked with a notice when the stock still has bookings", async () => {
@@ -232,16 +232,16 @@ describe("useMenuAction", () => {
         const records = useRecordsStore();
         const runtime = useRuntimeStore();
         records.stocks.add(makeStockDb({cID: 1}));
-        runtime.markStocksPageLoaded(1);
+        runtime.markStocksLoaded([1]);
         const {executeAction} = useMenuAction((k) => k);
 
         await executeAction("deleteStock", 1);
 
         expect(stocksDelete).toHaveBeenCalledWith(1);
         expect(records.stocks.items).toHaveLength(0);
-        // Removing a stock shifts every later stock's page position, so page
-        // freshness must reset for the shifted-in stocks to refetch.
-        expect(runtime.loadedStocksPages.size).toBe(0);
+        // Removing a stock changes the holdings list, so quote freshness
+        // resets with it, like every other stock/booking write.
+        expect(runtime.loadedStocksAt.size).toBe(0);
     });
 
     it("deleteBooking asks for confirmation and does nothing when the user declines", async () => {

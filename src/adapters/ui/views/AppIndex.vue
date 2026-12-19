@@ -39,8 +39,9 @@ const {alertAdapter, appAdapter, databaseAdapter, fetchAdapter} = useAdapters();
 // `stocksPerPage` one exactly — same value, same idempotent call — which cost
 // nothing but left two places to keep in step.
 //
-// `stocksPerPage`: changing the page size moves every page boundary, so the
-// per-page freshness markers no longer describe anything real. Invalidation only
+// `stocksPerPage`: changing the page size moves every page boundary. The
+// freshness markers are per stock, so this clear is conservative rather than
+// required: the next sweep simply re-quotes everything. Invalidation only
 // — the refetch is deliberately left to `CompanyContent.onCurrentItems`, which
 // fires because the rendered row set changed and knows exactly which rows those
 // are. See the note at that end for the race that made this the rule.
@@ -126,8 +127,8 @@ let ratesController: AbortController | null = null;
  *
  * This no longer calls `clearStocksPages()` after the await. By the time the
  * await resumed, Vue's pre-flush had already run `CompanyContent`'s
- * `[curUsd, curEur]` watcher, whose re-fetch had bumped the page generation —
- * so a clear here wiped that generation, the re-fetch's write-back was
+ * `[curUsd, curEur]` watcher, whose re-fetch had claimed its stocks —
+ * so a clear here wiped those claims, the re-fetch's write-back was
  * discarded, and nothing re-fetched again. The clear now happens inside
  * `refreshExchangeRates`, in the same synchronous step as each divisor write.
  */

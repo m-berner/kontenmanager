@@ -79,7 +79,7 @@ describe("useOnlineStockData", () => {
         expect(updated.mMin).toBe(50);
         expect(updated.mMax).toBe(250);
         expect(updated.cMeetingDay).not.toBe(DATE.ISO);
-        expect(runtime.loadedStocksPages.has(1)).toBe(true);
+        expect(runtime.loadedStocksAt.has(1)).toBe(true);
 
         // cMeetingDay/cQuarterDay/cAskDates are persisted columns — without this
         // write-back, cAskDates 7-day re-fetch throttle would reset on reload.
@@ -170,7 +170,7 @@ describe("useOnlineStockData", () => {
         expect(stocksUpdateDates).not.toHaveBeenCalled();
     });
 
-    it("does not mark the page fresh when the account was switched during the date write", async () => {
+    it("does not mark the stock fresh when the account was switched during the date write", async () => {
         const stocks = useStocksStore();
         const runtime = useRuntimeStore();
         const settings = useSettingsStore();
@@ -195,10 +195,10 @@ describe("useOnlineStockData", () => {
         const {loadOnlineData} = useOnlineStockData(t);
         await loadOnlineData(1);
 
-        expect(runtime.loadedStocksPages.has(1)).toBe(false);
+        expect(runtime.loadedStocksAt.has(1)).toBe(false);
     });
 
-    it("still marks the page loaded when persisting fetched dates fails", async () => {
+    it("still marks the stock loaded when persisting fetched dates fails", async () => {
         const stocks = useStocksStore();
         const runtime = useRuntimeStore();
         const settings = useSettingsStore();
@@ -222,7 +222,7 @@ describe("useOnlineStockData", () => {
         // The dates are already correct in memory for this session; a failed
         // persist must not break the price refresh or the freshness marker.
         expect(stocks.items[0].mValue).toBe(150);
-        expect(runtime.loadedStocksPages.has(1)).toBe(true);
+        expect(runtime.loadedStocksAt.has(1)).toBe(true);
     });
 
     it("loadOnlineData converts USD values using runtime.curUsd", async () => {
@@ -249,7 +249,7 @@ describe("useOnlineStockData", () => {
         expect(stocks.items[0].mValue).toBeCloseTo(100, 5);
     });
 
-    it("discards a stale response when a newer overlapping call for the same page already wrote fresher data", async () => {
+    it("discards a stale response when a newer overlapping call for the same stock already wrote fresher data", async () => {
         // Simulates two independent callers (e.g. per-row quote update and
         // header-bar refresh-all) racing on the same page: the older, slower
         // request must not clobber the newer, already-applied result.
@@ -289,7 +289,7 @@ describe("useOnlineStockData", () => {
         await olderCall;
 
         expect(stocks.items[0].mValue).toBe(200);
-        expect(runtime.loadedStocksPages.has(1)).toBe(true);
+        expect(runtime.loadedStocksAt.has(1)).toBe(true);
     });
 
     it("discards a stale response when a newer call lands while the failed-ISIN alert is still awaiting", async () => {
@@ -339,7 +339,7 @@ describe("useOnlineStockData", () => {
         await olderCall;
 
         expect(stocks.items[0].mValue).toBe(200);
-        expect(runtime.loadedStocksPages.has(1)).toBe(true);
+        expect(runtime.loadedStocksAt.has(1)).toBe(true);
     });
 
     it("still writes date data for a stock whose price fetch failed", async () => {
@@ -369,7 +369,7 @@ describe("useOnlineStockData", () => {
         expect(updated.cQuarterDay).not.toBe(DATE.ISO);
     });
 
-    it("refreshOnlineData invalidates page cache then reloads", async () => {
+    it("refreshOnlineData reloads even a stock still marked fresh", async () => {
         const stocks = useStocksStore();
         const runtime = useRuntimeStore();
         const settings = useSettingsStore();
@@ -377,7 +377,7 @@ describe("useOnlineStockData", () => {
         settings.activeAccountId = 1;
         settings.stocksPerPage = 10;
         stocks.items = [createSampleStock({cID: 1, cISIN: "US123", mValue: 0})];
-        runtime.loadedStocksPages.add(1);
+        runtime.markStocksLoaded([1]);
 
         fetchMinRateMaxData.mockResolvedValue({data: [], failedIsins: []});
         fetchDateData.mockResolvedValue([]);
@@ -385,8 +385,62 @@ describe("useOnlineStockData", () => {
         const {refreshOnlineData} = useOnlineStockData(t);
         await refreshOnlineData(1);
 
-        expect(runtime.loadedStocksPages.has(1)).toBe(true);
+        expect(runtime.loadedStocksAt.has(1)).toBe(true);
         expect(fetchMinRateMaxData).toHaveBeenCalled();
+    });
+
+    it("a newer call supersedes an older one only for the stocks both cover", async () => {
+        // F10: the holding sweep fetches the DEFAULT-order page while the
+        // visible-row refresh fetches the table's SORTED page under the same
+        // page number. With a page-keyed claim the visible refresh discarded
+        // the sweep's whole result, so stocks only the sweep covered (2 here)
+        // got no quote at all.
+        const stocks = useStocksStore();
+        const runtime = useRuntimeStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        stocks.items = [
+            createSampleStock({cID: 1, cISIN: "DE001", mValue: 0}),
+            createSampleStock({cID: 2, cISIN: "DE002", mValue: 0}),
+            createSampleStock({cID: 3, cISIN: "DE003", mValue: 0})
+        ];
+
+        let resolveSweepFetch: (value: unknown) => void = () => undefined;
+        const sweepFetch = new Promise((resolve) => {
+            resolveSweepFetch = resolve;
+        });
+        fetchMinRateMaxData
+            .mockImplementationOnce(() => sweepFetch)
+            .mockResolvedValueOnce({
+                data: [
+                    {id: 1, isin: "DE001", min: "1", rate: "11", max: "1", cur: "EUR"},
+                    {id: 3, isin: "DE003", min: "3", rate: "33", max: "3", cur: "EUR"}
+                ],
+                failedIsins: []
+            });
+        fetchDateData.mockResolvedValue([]);
+
+        const {loadOnlineData} = useOnlineStockData(t);
+
+        const sweep = loadOnlineData(1, {stockIds: [1, 2]});
+        await loadOnlineData(1, {stockIds: [1, 3]});
+
+        resolveSweepFetch({
+            data: [
+                {id: 1, isin: "DE001", min: "0", rate: "10", max: "0", cur: "EUR"},
+                {id: 2, isin: "DE002", min: "2", rate: "22", max: "2", cur: "EUR"}
+            ],
+            failedIsins: []
+        });
+        await sweep;
+
+        const value = (id: number) => stocks.items.find((s) => s.cID === id)?.mValue;
+        expect(value(1)).toBe(11); // the newer call's quote is kept
+        expect(value(2)).toBe(22); // the sweep still delivers what only it covered
+        expect(value(3)).toBe(33);
+        expect([...runtime.loadedStocksAt.keys()].sort()).toEqual([1, 2, 3]);
     });
 
     it("fetches the explicitly supplied stockIds instead of a positional page slice", async () => {
@@ -417,7 +471,7 @@ describe("useOnlineStockData", () => {
         expect(requested.map((entry) => entry.id)).toEqual([3, 1]);
     });
 
-    it("does not mark a page loaded when the supplied stockIds resolve to no stocks", async () => {
+    it("does not mark anything loaded when the supplied stockIds resolve to no stocks", async () => {
         // The failure mode this guards: CompanyContent read `cID` off Vuetify's
         // DataTableItem wrappers, so every id arrived as `undefined`. Nothing
         // resolved, nothing was fetched, nothing was written — and the page was
@@ -438,7 +492,7 @@ describe("useOnlineStockData", () => {
         await loadOnlineData(1, {stockIds: [undefined as unknown as number, 999]});
 
         expect(fetchMinRateMaxData).not.toHaveBeenCalled();
-        expect(runtime.loadedStocksPages.has(1)).toBe(false);
+        expect(runtime.loadedStocksAt.has(1)).toBe(false);
     });
 
     it("falls back to the positional page slice when no stockIds are supplied", async () => {
@@ -581,7 +635,7 @@ describe("useOnlineStockData", () => {
             expect(stocks.items.find((s) => s.cID === 1)?.mValue).toBe(0);
         });
 
-        it("mark the page loaded and fetch nothing when no stock on it has an ISIN", async () => {
+        it("mark the stocks loaded and fetch nothing when no stock on it has an ISIN", async () => {
             const stocks = useStocksStore();
             const runtime = useRuntimeStore();
             const settings = useSettingsStore();
@@ -597,7 +651,7 @@ describe("useOnlineStockData", () => {
             expect(fetchDateData).not.toHaveBeenCalled();
             // Marked, unlike the "requested ids resolved to nothing" bail-out:
             // retrying in a minute would find the same nothing.
-            expect(runtime.loadedStocksPages.has(1)).toBe(true);
+            expect(runtime.loadedStocksAt.has(1)).toBe(true);
         });
     });
 });
