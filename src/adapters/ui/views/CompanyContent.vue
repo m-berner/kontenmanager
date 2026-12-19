@@ -377,6 +377,20 @@ watch(() => [runtime.curUsd, runtime.curEur], async () => {
 onBeforeMount(async () => {
   log("VIEWS CompanyContent: onBeforeMount");
 
+  // `runtime.stocksPage` outlives this view, and an account switch, an import
+  // or an account delete (all done while it is unmounted) can leave it past
+  // the last page of the current stocks. Vuetify's own page clamp is a
+  // deliberately non-immediate watch on [page, pageCount]
+  // (VDataTable/composables/paginate.js), and with the items already loaded
+  // neither changes after mount, so it never fired: the table showed "no
+  // data" and a "21–6 of 6" footer for an account that has stocks, and
+  // loadRequiredPages below fetched nothing. Clamped here, before the table's
+  // setup reads the binding.
+  const lastPage = Math.max(1, Math.ceil(activeStockItems.value.length / stocksPerPage.value));
+  if (runtime.stocksPage > lastPage) {
+    runtime.stocksPage = lastPage;
+  }
+
   if (!runtime.isStocksPageFresh(runtime.stocksPage, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)) {
     runtime.beginDownload();
     runtime.beginStockLoading();
