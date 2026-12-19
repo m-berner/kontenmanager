@@ -94,6 +94,25 @@ describe("Import/Export Validator", () => {
             expect(errors).toContain("1 accounts have undefined IDs");
         });
 
+        // Only undefined/null used to be rejected: a cID-0 stock collided with
+        // the placeholder stock, a cID-0 booking was duplicated on every edit,
+        // and a string id failed in IndexedDB after the wipe confirmation.
+        it("rejects ids that are not positive integers", () => {
+            const errors = validateDataIntegrity({
+                ...validBackup,
+                accounts: [{cID: 0}, {cID: -3}, {cID: 1.5}, {cID: "7"}]
+            });
+            expect(errors).toContain("4 accounts have IDs that are not positive integers");
+        });
+
+        it("rejects a zero booking id", () => {
+            const errors = validateDataIntegrity({
+                ...validBackup,
+                bookings: [...validBackup.bookings, {...validBackup.bookings[0], cID: 0}]
+            });
+            expect(errors).toContain("1 bookings have IDs that are not positive integers");
+        });
+
         it("should detect undefined IDs in booking types", () => {
             const backupWithUndefined = {
                 ...validBackup,

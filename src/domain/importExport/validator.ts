@@ -270,6 +270,18 @@ function checkUndefinedIds(backup: ModernBackupData): string[] {
         countUndefinedIds(backup.bookings),
         "bookings"
     );
+    const sections: Array<[string, Array<{ cID?: unknown }>]> = [
+        ["accounts", backup.accounts],
+        ["stocks", backup.stocks],
+        ["bookingTypes", backup.bookingTypes],
+        ["bookings", backup.bookings]
+    ];
+    for (const [entityName, items] of sections) {
+        const count = countInvalidIds(items);
+        if (count > 0) {
+            errors.push(`${count} ${entityName} have IDs that are not positive integers`);
+        }
+    }
     return errors;
 }
 
@@ -300,6 +312,35 @@ function collectDefinedIds<T extends { cID?: number }>(
  */
 function countUndefinedIds<T extends { cID?: number | null }>(items: T[]): number {
     return items.filter((item) => item.cID === undefined || item.cID === null).length;
+}
+
+/**
+ * Counts the records whose `cID` is present but not a positive integer.
+ *
+ * Only `undefined`/`null` used to be rejected, so a hand-edited or third-party
+ * backup could carry `0`, `-3`, `1.5` or `"7"` past every check:
+ *
+ * - a stock with `cID: 0` collided with the in-memory placeholder stock (id 0)
+ *   and was filtered out of `portfolio.active` (`cID > 0`), hiding its bookings;
+ * - a booking with `cID: 0` was imported, but every later edit went through
+ *   the repositories' `cID > 0` save branch as an ADD, duplicating the record;
+ * - a non-numeric id reached IndexedDB as an unusable key and failed with an
+ *   opaque `DataError` only after the user had confirmed the destructive wipe;
+ * - `"1"` and `1` were not reported as duplicates (`findDuplicates` compares
+ *   raw values).
+ *
+ * Rejecting here stops the import before the confirmation, with a message
+ * naming the section — never import the row and report it afterwards.
+ *
+ * @param items - Records to check; missing ids are left to `countUndefinedIds`.
+ * @returns The count of records with a present but invalid `cID`.
+ */
+function countInvalidIds<T extends { cID?: unknown }>(items: T[]): number {
+    return items.filter((item) =>
+        item.cID !== undefined &&
+        item.cID !== null &&
+        !(Number.isInteger(item.cID) && (item.cID as number) > 0)
+    ).length;
 }
 
 /**
