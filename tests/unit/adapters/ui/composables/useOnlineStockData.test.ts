@@ -15,12 +15,13 @@ import type {StockItem} from "@/domain/types";
 
 const fetchMinRateMaxData = vi.fn();
 const fetchDateData = vi.fn();
+const fetchExchangesData = vi.fn().mockResolvedValue([]);
 const getStorage = vi.fn().mockResolvedValue({});
 const stocksUpdateDates = vi.fn().mockResolvedValue(true);
 
 vi.mock("@/adapters/context", () => ({
     useAdapters: () => ({
-        fetchAdapter: {fetchMinRateMaxData, fetchDateData, clearCache: vi.fn()},
+        fetchAdapter: {fetchMinRateMaxData, fetchDateData, fetchExchangesData, clearCache: vi.fn()},
         storageAdapter: () => ({getStorage}),
         browserAdapter: {getUserLocale: () => "de-DE"},
         alertAdapter: {feedbackInfo: vi.fn(), feedbackError: vi.fn()},
@@ -273,6 +274,60 @@ describe("useOnlineStockData", () => {
 
         // de-DE → EUR. USD is treated as "not EUR" so divisor uses runtime.curUsd.
         expect(stocks.items[0].mValue).toBeCloseTo(100, 5);
+    });
+
+    // Only USD and EUR had a divisor: a CAD or GBP quote was shown as if it
+    // were already in the account's currency.
+    it("loadOnlineData converts other quote currencies with a fetched account-currency rate", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        stocks.items = [
+            createSampleStock({cID: 1, cISIN: "CA123", mValue: 0}),
+            createSampleStock({cID: 2, cISIN: "GB123", mValue: 0}),
+            createSampleStock({cID: 3, cISIN: "XX123", mValue: 0})
+        ];
+
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [
+                {id: 1, isin: "CA123", min: "150", rate: "150", max: "150", cur: "CAD"},
+                {id: 2, isin: "GB123", min: "80", rate: "80", max: "80", cur: "GBP"},
+                {id: 3, isin: "XX123", min: "70", rate: "70", max: "70", cur: "NOK"}
+            ],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([]);
+        // NOK is not quoted: it stays unconverted rather than failing the load.
+        fetchExchangesData.mockResolvedValueOnce([{key: "EURCAD", value: 1.5}, {key: "EURGBP", value: 0.8}]);
+
+        const {loadOnlineData} = useOnlineStockData(t);
+        await loadOnlineData(1);
+
+        expect(fetchExchangesData).toHaveBeenCalledWith(["EURCAD", "EURGBP", "EURNOK"], expect.anything());
+        const byId = (id: number) => stocks.items.find((s) => s.cID === id);
+        expect(byId(1)?.mValue).toBeCloseTo(100, 5);
+        expect(byId(2)?.mValue).toBeCloseTo(100, 5);
+        expect(byId(3)?.mValue).toBe(70);
+    });
+
+    it("loadOnlineData fetches no extra rate when every quote is in USD, EUR or the account currency", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        stocks.items = [createSampleStock({cID: 1, cISIN: "US123", mValue: 0})];
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [{id: 1, isin: "US123", min: "1", rate: "1", max: "1", cur: "USD"}],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([]);
+
+        await useOnlineStockData(t).loadOnlineData(1);
+
+        expect(fetchExchangesData).not.toHaveBeenCalled();
     });
 
     it("discards a stale response when a newer overlapping call for the same stock already wrote fresher data", async () => {

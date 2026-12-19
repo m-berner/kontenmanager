@@ -105,6 +105,57 @@ export function useOnlineStockData(t: TFunction) {
         return portfolio.active.slice(startIndex, startIndex + settings.stocksPerPage);
     }
 
+    /**
+     * Divisors for quote currencies other than the two base ones (USD/EUR),
+     * keyed by quote currency: the `${targetCur}${quoteCur}` rate, the same
+     * shape as `curUsd`/`curEur` (units of the quote currency per unit of the
+     * account currency).
+     *
+     * Only USD and EUR used to have a divisor; every other quote currency
+     * (GBP, CHF, CAD, …) fell back to 1, so a 45 CAD quote was shown as 45 in
+     * the account's currency. Fetched per load rather than kept in the
+     * runtime store: `fetchExchangesData` goes through the HTTP cache, which
+     * already owns freshness, and keying by the full pair means an account
+     * switch can never reuse a rate computed for the previous account's
+     * currency. A pair that fails stays absent, so its quotes keep the old
+     * unconverted fallback instead of failing the whole load.
+     */
+    async function fetchOtherDivisors(
+        targetCur: string,
+        quoteCurrencies: string[],
+        signal?: AbortSignal
+    ): Promise<Map<string, number>> {
+        const divisors = new Map<string, number>();
+        const needed = [...new Set(quoteCurrencies)].filter((cur) =>
+            /^[A-Z]{3}$/.test(cur) &&
+            cur !== targetCur &&
+            cur !== CURRENCIES.USD &&
+            cur !== CURRENCIES.EUR
+        );
+        if (needed.length === 0 || !/^[A-Z]{3}$/.test(targetCur)) return divisors;
+
+        try {
+            const rates = await fetchAdapter.fetchExchangesData(
+                needed.map((cur) => `${targetCur}${cur}`),
+                {signal}
+            );
+            for (const {key, value} of rates) {
+                if (Number.isFinite(value) && value > 0) divisors.set(key.substring(3, 6), value);
+            }
+        } catch (err) {
+            log("COMPOSABLES useOnlineStockData: other-currency rates failed", err, "warn");
+        }
+        const missing = needed.filter((cur) => !divisors.has(cur));
+        if (missing.length > 0) {
+            log(
+                "COMPOSABLES useOnlineStockData: no rate for these quote currencies, shown unconverted",
+                {targetCur, missing},
+                "warn"
+            );
+        }
+        return divisors;
+    }
+
     async function loadOnlineData(
         page: number,
         options?: { signal?: AbortSignal; stockIds?: number[] }
@@ -240,6 +291,31 @@ export function useOnlineStockData(t: TFunction) {
 
         const datesToPersist: StockItem[] = [];
 
+        // The ACTIVE ACCOUNT's currency, not one derived from the browser
+        // locale. A user's UI language does not tell you what currency
+        // their holdings are denominated in — deriving it that way put
+        // every eurozone user whose browser was not German onto USD. And
+        // then divided their EUR quotes by the USD/EUR rate to get there.
+        // `resolveDisplayCurrency` is shared with `currencySync` (which
+        // formats) and `appAdapter` (which fetches the rate), so the
+        // conversion target and the printed symbol cannot drift apart.
+        const targetCur = resolveDisplayCurrency(
+            accounts.items,
+            settings.activeAccountId,
+            settings.currency
+        );
+
+        // When the provider couldn't detect a currency, fall back to inferring
+        // USD for US-domiciled securities (ISIN prefix "US").
+        const quoteCurrencyOf = (stock: StockItem, cur: string | undefined): string =>
+            cur || (stock.cISIN?.startsWith("US") ? CURRENCIES.USD : "");
+
+        const otherDivisors = await fetchOtherDivisors(
+            targetCur,
+            quotableStocks.map((stock, i) => quoteCurrencyOf(stock, minRateMaxResponse.data[i]?.cur)),
+            options?.signal
+        );
+
         // `quotableStocks`, not `pageStocks` — see the note at the filter: `i`
         // indexes `minRateMaxResponse.data`, which was built from this array.
         quotableStocks.forEach((stock, i) => {
@@ -252,23 +328,7 @@ export function useOnlineStockData(t: TFunction) {
             // fetch for this stock must not also discard its already-fetched date data.
             const data = minRateMaxResponse.data[i];
             if (data) {
-                // The ACTIVE ACCOUNT's currency, not one derived from the browser
-                // locale. A user's UI language does not tell you what currency
-                // their holdings are denominated in — deriving it that way put
-                // every eurozone user whose browser was not German onto USD. And
-                // then divided their EUR quotes by the USD/EUR rate to get there.
-                // `resolveDisplayCurrency` is shared with `currencySync` (which
-                // formats) and `appAdapter` (which fetches the rate), so the
-                // conversion target and the printed symbol cannot drift apart.
-                const targetCur = resolveDisplayCurrency(
-                    accounts.items,
-                    settings.activeAccountId,
-                    settings.currency
-                );
-
-                // When the provider couldn't detect a currency, fall back to inferring
-                // USD for US-domiciled securities (ISIN prefix "US").
-                const stockCur = data.cur || (stock.cISIN?.startsWith("US") ? CURRENCIES.USD : "");
+                const stockCur = quoteCurrencyOf(stock, data.cur);
 
                 const rawDivisor =
                     !stockCur || stockCur === targetCur
@@ -277,7 +337,7 @@ export function useOnlineStockData(t: TFunction) {
                             ? runtime.curUsd
                             : stockCur === CURRENCIES.EUR
                                 ? runtime.curEur
-                                : 1;
+                                : otherDivisors.get(stockCur) ?? 1;
                 const divisor = rawDivisor > 0 ? rawDivisor : 1;
 
                 // Pinned to "en": every provider already normalizes to a dot
