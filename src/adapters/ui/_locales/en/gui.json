@@ -185,7 +185,8 @@
           "noId": "Record has no ID",
           "noSelection": "No booking type was selected",
           "duplicate": "Booking type already exists",
-          "roleConflict": "Another booking type already has this role"
+          "roleConflict": "Another booking type already has this role",
+          "roleProtected": "A booking type's role (buy, sell, dividend or other) cannot be changed"
         }
       },
       "updateStock": {

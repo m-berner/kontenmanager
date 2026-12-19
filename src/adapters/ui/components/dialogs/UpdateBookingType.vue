@@ -108,6 +108,14 @@ const onClickOk = async (): Promise<void> => {
         return;
       }
 
+      if (res.status === "roleProtected") {
+        await alertAdapter.feedbackInfo(
+            t("components.dialogs.updateBookingType.title"),
+            t("components.dialogs.updateBookingType.messages.roleProtected")
+        );
+        return;
+      }
+
       await alertAdapter.feedbackSuccess(
           t("components.dialogs.updateBookingType.title"),
           t("components.dialogs.updateBookingType.messages.success")

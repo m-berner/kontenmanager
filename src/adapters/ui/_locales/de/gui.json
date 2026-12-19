@@ -185,7 +185,8 @@
           "noId": "Datensatz ohne ID",
           "noSelection": "Kein Buchungstyp ausgewählt",
           "duplicate": "Buchungstyp existiert bereits",
-          "roleConflict": "Ein anderer Buchungstyp hat diese Rolle bereits"
+          "roleConflict": "Ein anderer Buchungstyp hat diese Rolle bereits",
+          "roleProtected": "Die Rolle eines Buchungstyps (Kauf, Verkauf, Dividende oder Sonstige) kann nicht geändert werden"
         }
       },
       "updateStock": {

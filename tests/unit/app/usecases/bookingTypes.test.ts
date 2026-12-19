@@ -159,6 +159,41 @@ describe("usecases/bookingTypes", () => {
         expect(onDuplicate.clearStocksPages).not.toHaveBeenCalled();
     });
 
+    // The update counterpart of the delete usecase's roleProtected guard.
+    // Re-roling the Buy type to "other" dropped every buy from the holdings,
+    // made later sells oversold, and export then refused the account.
+    it.each([
+        ["buy", "other"],
+        ["other", "dividend"]
+    ])("updateBookingTypeUsecase refuses to change a stored type's role (%s -> %s)", async (from, to) => {
+        const save = vi.fn();
+        const records = createRecordsPortMock();
+        const runtime = createRuntimePortMock();
+
+        const res = await updateBookingTypeUsecase(
+            {
+                repositories: createRepositoriesPortMock({
+                    bookingTypes: {
+                        save,
+                        findByAccount: vi.fn().mockResolvedValue([
+                            {cID: 1, cAccountNumberID: 1, cRole: from, cName: "Kauf"}
+                        ])
+                    }
+                }),
+                records,
+                runtime
+            },
+            {
+                bookingType: {...makeBookingTypeDb({cID: 1, cName: "Kauf"}), cAccountNumberID: 1, cRole: to as never},
+                isDuplicateName: () => false
+            }
+        );
+
+        expect(res).toEqual({status: "roleProtected"});
+        expect(save).not.toHaveBeenCalled();
+        expect(runtime.clearStocksPages).not.toHaveBeenCalled();
+    });
+
     it("updateBookingTypeUsecase allows multiple 'other'-role booking types in the same account", async () => {
         const save = vi.fn().mockResolvedValue(undefined);
         const records = createRecordsPortMock();

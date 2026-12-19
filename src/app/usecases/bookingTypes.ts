@@ -117,7 +117,7 @@ export async function updateBookingTypeUsecase(
         bookingType: BookingTypeDb;
         isDuplicateName: (name: string, id: number) => boolean;
     }
-): Promise<{ status: "duplicate" } | { status: "roleConflict" } | { status: "updated" }> {
+): Promise<{ status: "duplicate" } | { status: "roleConflict" } | { status: "roleProtected" } | { status: "updated" }> {
     if (input.isDuplicateName(input.bookingType.cName, input.bookingType.cID)) {
         return {status: "duplicate"};
     }
@@ -134,10 +134,10 @@ export async function updateBookingTypeUsecase(
     // the account happens to be the active one. That was true for today's sole
     // caller and asserted nowhere. `findByAccount` is account-scoped by
     // construction.
+    const sameAccountTypes = await deps.repositories.bookingTypes.findByAccount(
+        input.bookingType.cAccountNumberID
+    );
     if (input.bookingType.cRole !== BOOKING_TYPE_ROLE.OTHER) {
-        const sameAccountTypes = await deps.repositories.bookingTypes.findByAccount(
-            input.bookingType.cAccountNumberID
-        );
         const hasRoleConflict = sameAccountTypes.some(
             (bt) => bt.cID !== input.bookingType.cID && bt.cRole === input.bookingType.cRole
         );
@@ -146,14 +146,30 @@ export async function updateBookingTypeUsecase(
         }
     }
 
+    // A type's role is fixed once stored — the update counterpart of
+    // deleteBookingTypeUsecase's `roleProtected` guard. Re-roling the account's
+    // Buy type to "other" dropped every buy from the holdings, so all later
+    // sells read as oversold and export then refused the account (no
+    // findOversoldStocks check runs here, unlike save/delete/import/export);
+    // it also left the account with no resolvable Buy type, the very state the
+    // delete guard prevents. The other direction ("other" -> a role) silently
+    // pulled that type's bookings into portfolio figures. The dialog has no
+    // role control and copies cRole from the stored record, so the UI never
+    // asks for this; the usecase now refuses it rather than trusting that.
+    const stored = sameAccountTypes.find((bt) => bt.cID === input.bookingType.cID);
+    if (stored && stored.cRole !== input.bookingType.cRole) {
+        return {status: "roleProtected"};
+    }
+
     await deps.repositories.bookingTypes.save(input.bookingType);
     deps.records.bookingTypes.update(input.bookingType);
     deps.runtime.resetTeleport();
-    // Changing a type's role changes which bookings count toward a stock's
-    // holdings (domain/logic.ts resolves Buy/Sell/Dividend by the type's current
-    // cRole, not a fixed id). This can reposition a stock across pages. Only
-    // reached on the success path — the duplicate/roleConflict returns above
-    // write nothing, so there is nothing to invalidate.
+    // Holdings depend on booking types (domain/logic.ts resolves Buy/Sell/
+    // Dividend by cRole), so a write here can reposition a stock across pages.
+    // A stored type's role can no longer change (see roleProtected above), but
+    // a record not yet in the repository's view still writes its role, so the
+    // cache is still cleared. Only reached on the success path — the
+    // duplicate/roleConflict/roleProtected returns write nothing.
     deps.runtime.clearStocksPages();
     return {status: "updated"};
 }
