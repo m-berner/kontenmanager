@@ -179,7 +179,7 @@ export function calculateInvestByStockId(
                 entry.cStockID === stockId &&
                 entry.cBookingTypeID === buyTypeId
         )
-        // compareIsoDateDesc, not `utcMs(b) - utcMs(a)`: a single booking with a
+        // compareIsoDateDesc, not a `new Date(...)` subtraction: a single booking with a
         // blank cBookDate made that subtraction return NaN, which left the sort
         // order arbitrary for EVERY lot — silently attributing the cost basis to
         // the wrong ones. See the comparator's own doc comment.

@@ -180,7 +180,7 @@ describe("DomainUtils: compareIsoDateDesc", () => {
     });
 
     it("never returns NaN, for any combination of unparseable inputs", () => {
-        // The whole point: `utcMs(b) - utcMs(a)` returned NaN for these, and a
+        // The whole point: `new Date(...)` subtraction returned NaN for these, and a
         // NaN comparator leaves the sort result arbitrary for the ENTIRE array.
         // `-Infinity - -Infinity` is also NaN, so two blank dates have to be
         // handled without subtraction too.

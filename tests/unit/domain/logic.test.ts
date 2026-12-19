@@ -187,8 +187,8 @@ describe("DomainLogic", () => {
 
         it("keeps the FIFO cost basis stable when a booking has no cBookDate", () => {
             // validateBooking's normalizeDate() yields "" for a missing/malformed
-            // date, which a backup import can carry in. utcMs("") is NaN, and the
-            // old `utcMs(b) - utcMs(a)` comparator therefore returned NaN. This
+            // date, which a backup import can carry in. new Date("") is an invalid date, and the
+            // old `new Date(...)` subtraction comparator therefore returned NaN. This
             // does not merely misplace that row, it leaves the sort order
             // ARBITRARY for the whole array, so the FIFO walk charged the cost
             // basis to whichever BUY lots happened to land first.

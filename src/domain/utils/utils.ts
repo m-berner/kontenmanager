@@ -367,16 +367,6 @@ function utcFromParts(year: number, month: number, day: number): Date {
 }
 
 /**
- * Converts an ISO 8601 formatted date string to the number of milliseconds since the Unix epoch (January 1, 1970).
- *
- * @param isoDate - An ISO 8601 formatted date string.
- * @returns The number of milliseconds since the Unix epoch corresponding to the given date.
- */
-export function utcMs(isoDate: string): number {
-    return new Date(isoDate).getTime();
-}
-
-/**
  * Sort key for an ISO date string, mapping anything that is not a strict
  * `YYYY-MM-DD` date to `-Infinity` so it orders as "oldest" instead of
  * poisoning comparisons.
@@ -403,8 +393,9 @@ function isoSortKey(isoDate: string): number {
 /**
  * Compares two ISO date strings, newest first, tolerating unparseable values.
  *
- * Must be used instead of the obvious `utcMs(b) - utcMs(a)`. `utcMs("")` is
- * `NaN` (validateBooking's normalizeDate deliberately yields "" for a missing or
+ * Must be used instead of the obvious
+ * `new Date(b).getTime() - new Date(a).getTime()`, which is `NaN` for a blank
+ * date (validateBooking's normalizeDate deliberately yields "" for a missing or
  * malformed date, which a backup import can carry in), and a comparator that
  * returns `NaN` does not merely misplace that one element. It makes the sort
  * result **arbitrary for the entire array**, because the engine's merge

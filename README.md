@@ -283,7 +283,7 @@ sort((a, b) => compareIsoDateDesc(a.cBookDate, b.cBookDate))
 
 The explicit `.sort()` makes the function correct regardless of input order. It calls the dedicated
 `compareIsoDateDesc` comparator (`domain/utils/utils.ts`) rather than the more obvious
-`utcMs(b.cBookDate) - utcMs(a.cBookDate)`: `utcMs("")` is `NaN` (a blank `cBookDate` reaches here via
+`new Date(b.cBookDate).getTime() - new Date(a.cBookDate).getTime()`: that is `NaN` for a blank date (a blank `cBookDate` reaches here via
 backup import — `normalizeDate` deliberately yields `""` for a missing/malformed date rather than
 inventing one), and a comparator that can return `NaN` doesn't just misplace that one row — it makes
 the sort order of the *entire array* engine-dependent and arbitrary, silently attributing the FIFO
