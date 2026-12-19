@@ -14,7 +14,7 @@
 
 import {computed, onBeforeMount, onUnmounted, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
-import {RouterView} from "vue-router";
+import {RouterView, useRouter} from "vue-router";
 
 import {resolveDisplayCurrency} from "@/domain/logic";
 import {log} from "@/domain/utils/utils";
@@ -54,6 +54,23 @@ watch(() => settings.activeAccountId, () => runtime.clearStocksPages());
 watch(() => settings.stocksPerPage, () => runtime.clearStocksPages());
 
 const isInitialized = ref(false);
+
+// The company view is for depot accounts: HeaderBar hides its link when
+// `records.isDepot` is false. But nothing used to navigate AWAY from it, so
+// switching the title-bar account to one without a depot — or reloading on
+// `#/company` with such an account active — left the company page open,
+// still offering add-stock / fade-in / update-quotes for an account that can
+// never hold a position. Gated on `isInitialized`: before the records load,
+// `isDepot` is false for every account and would bounce a depot user too.
+const router = useRouter();
+watch(
+    [isInitialized, () => records.isDepot, () => runtime.getCurrentView],
+    ([ready, depot, view]) => {
+      if (ready && !depot && view === "company") {
+        void router.replace("/");
+      }
+    }
+);
 // Both critical startup phases (storage, database) throw by design, so a
 // transient IndexedDB or storage failure used to leave isInitialized false
 // forever: one error toast over an indeterminate spinner, with no retry and no
