@@ -6,7 +6,7 @@
 
 import type {PersistDeps, RecordsPort, RepositoriesPort, RuntimePort} from "@/app/usecases/ports";
 
-import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
+import {DATE, ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import type {StockDb} from "@/domain/types";
 
@@ -107,12 +107,38 @@ export async function removeStockUsecase(
     return {status: "deleted"};
 }
 
+/**
+ * Drops the previous security's fetched dates when an edit changes the ISIN.
+ *
+ * The dates belong to the security the ISIN names, like the quote fields
+ * `stocks.update` already drops. Kept, they stayed on screen for the new
+ * security until they passed — possibly months — because `loadOnlineData`
+ * asks for dates only once one is past AND the 7-day `cAskDates` throttle has
+ * run out. `cAskDates` is always reset, so the next load fetches the new
+ * security's dates. A meeting or quarter date is reset only when the edit left
+ * it as it was: one the user typed in during the same edit is kept.
+ */
+function resetDatesOnIsinChange(
+    items: RecordsPort["stocks"]["items"],
+    stock: StockDb
+): StockDb {
+    const previous = items.find((item) => item.cID === stock.cID);
+    if (!previous || (previous.cISIN ?? "") === (stock.cISIN ?? "")) return stock;
+    return {
+        ...stock,
+        cMeetingDay: stock.cMeetingDay === previous.cMeetingDay ? DATE.ISO : stock.cMeetingDay,
+        cQuarterDay: stock.cQuarterDay === previous.cQuarterDay ? DATE.ISO : stock.cQuarterDay,
+        cAskDates: DATE.ISO
+    };
+}
+
 export async function updateStockUsecase(
     deps: UpdateStockUsecaseDeps,
     input: { stock: StockDb }
 ): Promise<void> {
-    await deps.repositories.stocks.save(input.stock);
-    deps.records.stocks.update(input.stock);
+    const stock = resetDatesOnIsinChange(deps.records.stocks.items, input.stock);
+    await deps.repositories.stocks.save(stock);
+    deps.records.stocks.update(stock);
     deps.runtime.resetTeleport();
     // Editing cFirstPage or cFadeOut can move this stock to a different page.
     deps.runtime.clearStocksPages();

@@ -5,7 +5,7 @@
  */
 
 import {describe, expect, it, vi} from "vitest";
-import {INDEXED_DB} from "@/domain/constants";
+import {DATE, INDEXED_DB} from "@/domain/constants";
 import {addStockUsecase, removeStockUsecase, updateStockUsecase} from "@/app/usecases/stocks";
 import {createRecordsPortMock, createRepositoriesPortMock, createRuntimePortMock, makeStockDb} from "@test/usecases";
 
@@ -70,6 +70,66 @@ describe("usecases/stocks", () => {
         expect(save).toHaveBeenCalled();
         expect(runtime.resetTeleport).toHaveBeenCalled();
         expect(runtime.clearStocksPages).toHaveBeenCalledTimes(1);
+    });
+
+    // L2: the dates belong to the security the ISIN names. Kept after an ISIN
+    // correction, they stayed until they passed, and the 7-day cAskDates
+    // throttle blocked fetching the new security's dates.
+    describe("updateStockUsecase on an ISIN change", () => {
+        const previous = {
+            cID: 1,
+            cISIN: "DE0007164600",
+            cMeetingDay: "2027-05-05",
+            cQuarterDay: "2027-04-20"
+        };
+
+        async function update(stock: ReturnType<typeof makeStockDb>) {
+            const save = vi.fn().mockResolvedValue(1);
+            const records = createRecordsPortMock();
+            records.stocks.items = [previous];
+            await updateStockUsecase(
+                {repositories: createRepositoriesPortMock({stocks: {save}}), records, runtime: createRuntimePortMock()},
+                {stock}
+            );
+            expect(records.stocks.update).toHaveBeenCalledWith(save.mock.calls[0][0]);
+            return save.mock.calls[0][0];
+        }
+
+        it("resets the previous security's dates and the date throttle", async () => {
+            const saved = await update(makeStockDb({
+                ...previous,
+                cISIN: "US0378331005",
+                cAskDates: "2026-12-26"
+            }));
+
+            expect(saved).toMatchObject({
+                cISIN: "US0378331005",
+                cMeetingDay: DATE.ISO,
+                cQuarterDay: DATE.ISO,
+                cAskDates: DATE.ISO
+            });
+        });
+
+        it("keeps a date the user entered in the same edit", async () => {
+            const saved = await update(makeStockDb({
+                ...previous,
+                cISIN: "US0378331005",
+                cMeetingDay: "2027-02-25",
+                cAskDates: "2026-12-26"
+            }));
+
+            expect(saved).toMatchObject({cMeetingDay: "2027-02-25", cQuarterDay: DATE.ISO, cAskDates: DATE.ISO});
+        });
+
+        it("leaves the dates alone when the ISIN is unchanged", async () => {
+            const saved = await update(makeStockDb({...previous, cAskDates: "2026-12-26"}));
+
+            expect(saved).toMatchObject({
+                cMeetingDay: "2027-05-05",
+                cQuarterDay: "2027-04-20",
+                cAskDates: "2026-12-26"
+            });
+        });
     });
 
     it.each([0, -1])(

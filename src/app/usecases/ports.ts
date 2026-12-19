@@ -172,7 +172,8 @@ export interface RecordsPort {
 }
 
 export interface RecordsStocksPort {
-    items: Array<Pick<StockDb, "cID">>;
+    /** The ISIN and date fields let `updateStockUsecase` detect an ISIN correction. */
+    items: Array<Pick<StockDb, "cID"> & Partial<Pick<StockDb, "cISIN" | "cMeetingDay" | "cQuarterDay">>>;
     add: (_stock: StockDb, _prepend?: boolean) => void;
     update: (_stock: StockDb) => void;
     remove: (_id: number) => void;
