@@ -427,6 +427,23 @@ export function compareIsoDateDesc(a: string, b: string): number {
 }
 
 /**
+ * Newest-first order for bookings: by booking date, then by `cID` (the higher
+ * id is the later entry) so same-day bookings have one fixed order.
+ *
+ * The single definition of the bookings list order. `initializeRecords` used
+ * to sort by date alone while `calculateInvestByStockId` added the `cID`
+ * tie-break, so same-day rows came out in IndexedDB key order on load
+ * (oldest id first) but newest-first for rows added in the session, and
+ * swapped places on every reload.
+ */
+export function compareBookingsNewestFirst(
+    a: { cBookDate: string; cID: number },
+    b: { cBookDate: string; cID: number }
+): number {
+    return compareIsoDateDesc(a.cBookDate, b.cBookDate) || b.cID - a.cID;
+}
+
+/**
  * Computed function that returns CSS classes for profit/loss display.
  * Applies red color for negative values; positive/zero values are left to
  * inherit the active theme's foreground color.

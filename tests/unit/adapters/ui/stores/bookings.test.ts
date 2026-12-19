@@ -147,4 +147,47 @@ describe("Bookings Store", () => {
             expect(bookingsStore.realizedWinLoss(bookingTypes, 2025)).toBe(-100);
         });
     });
+
+    describe("keeps the newest-first date order the table renders", () => {
+        const at = (cID: number, cBookDate: string): BookingDb => ({...sampleBooking, cID, cBookDate});
+
+        // A session add used to be a plain prepend: a back-dated booking showed
+        // at the top, above newer ones, until a reload re-sorted it.
+        it("inserts a back-dated session add at its date position", () => {
+            const bookingsStore = useBookingsStore();
+            bookingsStore.add(at(2, "2025-03-01"), true);
+            bookingsStore.add(at(1, "2025-01-01"), true);
+            bookingsStore.add(at(3, "2024-06-01"), true);
+
+            expect(bookingsStore.items.map((b) => b.cID)).toEqual([2, 1, 3]);
+        });
+
+        it("still puts the newest booking on top", () => {
+            const bookingsStore = useBookingsStore();
+            bookingsStore.add(at(1, "2025-01-01"), true);
+            bookingsStore.add(at(2, "2025-01-01"), true);
+
+            expect(bookingsStore.items.map((b) => b.cID)).toEqual([2, 1]);
+        });
+
+        it("moves a booking whose date an update changed", () => {
+            const bookingsStore = useBookingsStore();
+            bookingsStore.add(at(3, "2025-03-01"), true);
+            bookingsStore.add(at(2, "2025-02-01"), true);
+            bookingsStore.add(at(1, "2025-01-01"), true);
+
+            bookingsStore.update(at(1, "2025-04-01"));
+
+            expect(bookingsStore.items.map((b) => b.cID)).toEqual([1, 3, 2]);
+            expect(bookingsStore.items[0].cBookDate).toBe("2025-04-01");
+        });
+
+        it("leaves an appended bulk load in its given order", () => {
+            const bookingsStore = useBookingsStore();
+            bookingsStore.add(at(1, "2024-01-01"));
+            bookingsStore.add(at(2, "2025-01-01"));
+
+            expect(bookingsStore.items.map((b) => b.cID)).toEqual([1, 2]);
+        });
+    });
 });

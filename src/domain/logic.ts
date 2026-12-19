@@ -20,7 +20,7 @@ import type {
     StockRecord,
     StockStoreContract
 } from "@/domain/types";
-import {compareIsoDateDesc, isValidISODate, log, round2, utcDate} from "@/domain/utils/utils";
+import {compareBookingsNewestFirst, compareIsoDateDesc, isValidISODate, log, round2, utcDate} from "@/domain/utils/utils";
 
 /**
  * Resolves the `cID` of the current account's booking type for a given role
@@ -190,7 +190,7 @@ export function calculateInvestByStockId(
         // ones added this session are prepended — so the invested amount (and
         // mChange with it) changed on reload. It also matches
         // getRealizedWinLossByStockId, which sells the lower id first.
-        .sort((a, b) => compareIsoDateDesc(a.cBookDate, b.cBookDate) || b.cID - a.cID)
+        .sort(compareBookingsNewestFirst)
         .reduce((acc, entry) => {
             const prev = runningCount;
             runningCount += entry.cCount;
@@ -713,10 +713,10 @@ export async function initializeRecords(
     // Same NaN-comparator hazard as calculateInvestByStockId's FIFO sort: one
     // dateless booking used to scramble the whole table's order, not just its own
     // position.
-    stores.bookings.items.sort(
-        (a: BookingDb, b: BookingDb) =>
-            compareIsoDateDesc(a.cBookDate, b.cBookDate)
-    );
+    // `cID` breaks same-day ties (see compareBookingsNewestFirst): sorting by
+    // date alone left same-day rows in IndexedDB key order, which is the
+    // reverse of the order a session's own additions get.
+    stores.bookings.items.sort(compareBookingsNewestFirst);
 
     // Add default stock entry
     stores.stocks.add(createPlaceholderStock(stores.settings.activeAccountId), true);

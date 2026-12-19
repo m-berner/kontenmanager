@@ -6,6 +6,7 @@
 
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {
+    compareBookingsNewestFirst,
     compareIsoDateDesc,
     detectNumberFormat,
     isoDate,
@@ -389,5 +390,26 @@ describe("DomainUtils: log", () => {
 
         group.mockRestore();
         spy.mockRestore();
+    });
+});
+
+describe("DomainUtils: compareBookingsNewestFirst", () => {
+    it("orders by date, newest first", () => {
+        const rows = [
+            {cID: 1, cBookDate: "2024-01-01"},
+            {cID: 2, cBookDate: "2025-06-01"}
+        ];
+        expect(rows.sort(compareBookingsNewestFirst).map((r) => r.cID)).toEqual([2, 1]);
+    });
+
+    // initializeRecords used to sort by date alone, so same-day rows came out
+    // in IndexedDB key order (oldest id first) and swapped places on reload.
+    it("breaks same-day ties by cID, higher (newer) id first", () => {
+        const rows = [
+            {cID: 3, cBookDate: "2024-01-01"},
+            {cID: 7, cBookDate: "2024-01-01"},
+            {cID: 5, cBookDate: "2024-01-01"}
+        ];
+        expect(rows.sort(compareBookingsNewestFirst).map((r) => r.cID)).toEqual([7, 5, 3]);
     });
 });

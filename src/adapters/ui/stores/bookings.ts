@@ -21,7 +21,7 @@ import {
     getRealizedWinLossByStockId
 } from "@/domain/logic";
 import type {BookingDb, BookingTypeDb} from "@/domain/types";
-import {isValidISODate, log, utcDate} from "@/domain/utils/utils";
+import {compareBookingsNewestFirst, isValidISODate, log, utcDate} from "@/domain/utils/utils";
 
 /**
  * Pinia store managing financial booking records.
@@ -247,11 +247,35 @@ export const useBookingsStore = defineStore("bookings", function () {
      * Adds a booking to the store.
      *
      * @param booking - Booking record to add.
-     * @param prepend - Whether to insert at the beginning.
+     * @param prepend - Insert at the booking's newest-first position (a session
+     *   add) rather than appending (a bulk load, sorted once afterwards by
+     *   `initializeRecords`). The name is kept for the port's uniform
+     *   `add(item, prepend)` signature.
      */
     function add(booking: BookingDb, prepend: boolean = false): void {
         log("STORES bookings: add");
-        insertItem(booking, prepend);
+        if (prepend) {
+            insertSorted(booking);
+            return;
+        }
+        insertItem(booking, false);
+    }
+
+    /**
+     * Inserts a booking at its newest-first position (compareBookingsNewestFirst).
+     *
+     * The bookings table has no sortable headers and renders this array as is,
+     * so the array order IS the displayed order. A session add used to be a
+     * plain prepend whatever its date: a back-dated booking showed at the top,
+     * above newer ones, until a reload re-sorted it. Places the booking before
+     * the first row that sorts after it; with the newest date and highest id
+     * that is index 0, so the common case is unchanged.
+     */
+    function insertSorted(booking: BookingDb): void {
+        const index = items.value.findIndex((entry) => compareBookingsNewestFirst(booking, entry) < 0);
+        const next = [...items.value];
+        next.splice(index === -1 ? next.length : index, 0, booking);
+        items.value = next;
     }
 
     /**
@@ -261,6 +285,14 @@ export const useBookingsStore = defineStore("bookings", function () {
      */
     function update(booking: BookingDb): void {
         log("STORES bookings: update");
+        const current = items.value.find((entry) => entry.cID === booking.cID);
+        if (current && current.cBookDate !== booking.cBookDate) {
+            // A changed date moves the row: it used to stay where it was, out of
+            // date order until the next reload.
+            items.value = items.value.filter((entry) => entry.cID !== booking.cID);
+            insertSorted({...booking});
+            return;
+        }
         replaceItemById(booking.cID, {...booking});
     }
 
