@@ -21,6 +21,7 @@ import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
+import {watchCompanyViewGuard} from "@/adapters/ui/composables/companyViewGuard";
 import {fetchMissingMarketData} from "@/adapters/ui/composables/marketDataTopUp";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
@@ -77,27 +78,14 @@ watch(
     }
 );
 
-// The company view is for depot accounts: HeaderBar hides its link when
-// `records.isDepot` is false. But nothing used to navigate AWAY from it, so
-// switching the title-bar account to one without a depot — or reloading on
-// `#/company` with such an account active — left the company page open, with
-// its add-stock / fade-in / update-quotes actions. For an account created
-// without a depot the list is empty, and a stock added there could never be
-// bought (it has no Buy/Sell booking types). An account whose depot was
-// switched off later still keeps its stocks and types — turning `cWithDepot`
-// off deletes nothing — and this redirect deliberately hides those too:
-// "no depot" means "no company view", as the hidden header link already
-// implies. Gated on `isInitialized`: before the records load, `isDepot` is
-// false for every account and would bounce a depot user too.
+// Leaves the company view for an account without a depot; see companyViewGuard.ts.
 const router = useRouter();
-watch(
-    [isInitialized, () => records.isDepot, () => runtime.getCurrentView],
-    ([ready, depot, view]) => {
-      if (ready && !depot && view === "company") {
-        void router.replace("/");
-      }
-    }
-);
+watchCompanyViewGuard({
+  isInitialized: () => isInitialized.value,
+  isDepot: () => records.isDepot,
+  currentView: () => runtime.getCurrentView,
+  leave: () => void router.replace("/")
+});
 // Both critical startup phases (storage, database) throw by design, so a
 // transient IndexedDB or storage failure used to leave isInitialized false
 // forever: one error toast over an indeterminate spinner, with no retry and no
