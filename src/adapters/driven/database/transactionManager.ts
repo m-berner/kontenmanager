@@ -16,7 +16,11 @@ function waitForCompletion(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
+        // The error event's target is the failed request, which carries the
+        // cause. `tx.error` is still null while that event bubbles (it is set
+        // only once the transaction aborts), so rejecting with it dropped the
+        // cause from the TRANSACTION_FAILED error this becomes.
+        tx.onerror = (event: Event) => reject((event?.target as IDBRequest | null)?.error ?? tx.error);
         tx.onabort = () => reject(
             appError(
                 ERROR_DEFINITIONS.SERVICES.DATABASE.TRANSACTION_FAILED.CODE,

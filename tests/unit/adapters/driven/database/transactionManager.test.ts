@@ -12,7 +12,7 @@ import type {DatabaseConnection} from "@/domain/types";
 
 type FakeTx = {
     oncomplete: (() => void) | null;
-    onerror: (() => void) | null;
+    onerror: ((_event?: unknown) => void) | null;
     onabort: (() => void) | null;
     error: unknown;
     abort: ReturnType<typeof vi.fn>;
@@ -121,6 +121,22 @@ describe("TransactionManager", () => {
         const caught = await promise.catch((e) => e);
         expect(isAppError(caught)).toBe(true);
         expect(tx.abort).toHaveBeenCalled();
+    });
+
+    // tx.error is still null while a request's error event bubbles; the
+    // cause is on the event's target, the failed request.
+    it("keeps the failed request's error as the cause when tx.error is still null", async () => {
+        const manager = createTransactionManager(connection);
+        const operation = vi.fn().mockResolvedValue("result");
+        const requestError = new Error("ConstraintError");
+
+        const promise = manager.execute("accounts", "readwrite", operation);
+        await flushMicrotasks();
+        tx.onerror?.({target: {error: requestError}});
+
+        const caught = await promise.catch((e) => e);
+        expect(isAppError(caught)).toBe(true);
+        expect(isAppError(caught) && caught.context?.originalError).toBe(requestError);
     });
 
     it("rejects with a TRANSACTION_FAILED AppError when the transaction aborts spontaneously", async () => {
