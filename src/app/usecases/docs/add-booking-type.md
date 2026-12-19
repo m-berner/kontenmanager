@@ -93,8 +93,12 @@ consecutive outcomes (e.g. "success" then a would-be "duplicate" on a same-named
 2. **Duplicate check.** Calls the supplied `isDuplicateName(cName)` and returns
    `{status: "duplicate"}` **without writing anything** if it matches — checked *before*
    the repository write, unlike the account-guard-driven errors elsewhere, which throw.
-3. **Persist**: `repositories.bookingTypes.save(bookingTypeData)`.
-4. **Update the store**: `records.bookingTypes.add({...bookingTypeData, cID: id})`.
+3. **Role check** (non-`other` roles only — the form always seeds `other`, so this is
+   defense in depth): if `repositories.bookingTypes.findByAccount` already has a type
+   with the same Buy/Sell/Dividend role, returns `{status: "roleConflict"}` without
+   writing — the same one-type-per-role rule as [Edit Booking Type](edit-booking-type.md).
+4. **Persist**: `repositories.bookingTypes.save(bookingTypeData)`.
+5. **Update the store**: `records.bookingTypes.add({...bookingTypeData, cID: id})`.
 
 No `runtime.resetTeleport()` and no `runtime.clearStocksPages()` here — a brand-new
 `other`-role type changes nothing about existing bookings' role resolution, and the
@@ -138,9 +142,10 @@ sequenceDiagram
     AB->>UC: addBookingTypeUsecase({bookingTypeData, isDuplicateName})
     UC->>UC: guard: active account
     UC->>UC: isDuplicateName(cName)?
-    alt duplicate
-        UC-->>AB: {status: "duplicate"}
-        AB->>U: duplicate toast (rateLimitMs: 0)
+    UC->>Repo: bookingTypes.findByAccount (only for a non-"other" role)
+    alt duplicate or roleConflict
+        UC-->>AB: {status}
+        AB->>U: matching info toast (rateLimitMs: 0)
     else new name
         UC->>Repo: bookingTypes.save(data)
         Repo->>Repo: validateBookingType(data)

@@ -67,7 +67,8 @@
         "placeholder": "Name eingeben",
         "messages": {
           "success": "Buchungstyp wurde hinzugefügt",
-          "duplicate": "Buchungstyp existiert bereits"
+          "duplicate": "Buchungstyp existiert bereits",
+          "roleConflict": "Ein anderer Buchungstyp hat diese Rolle bereits"
         }
       },
       "addStock": {

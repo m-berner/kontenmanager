@@ -25,7 +25,7 @@ export async function addBookingTypeUsecase(
         bookingTypeData: Omit<BookingTypeDb, "cID">;
         isDuplicateName: (name: string) => boolean;
     }
-): Promise<{ status: "duplicate" } | { status: "added"; id: number }> {
+): Promise<{ status: "duplicate" } | { status: "roleConflict" } | { status: "added"; id: number }> {
     // Same guard, same reason as addBookingUsecase/addStockUsecase: an orphaned
     // booking type (one whose account doesn't exist) is counted by
     // findExportConsistencyIssues and permanently blocks every database export.
@@ -40,6 +40,20 @@ export async function addBookingTypeUsecase(
 
     if (input.isDuplicateName(input.bookingTypeData.cName)) {
         return {status: "duplicate"};
+    }
+
+    // Same guard as updateBookingTypeUsecase: an account has at most one type
+    // per Buy/Sell/Dividend role, because `resolveTypeIdByRole` takes the first
+    // match and bookings under a second one vanish from every portfolio,
+    // invest and dividend figure. The add form always seeds role "other", so
+    // this is defense in depth, not a path the UI can reach today.
+    if (input.bookingTypeData.cRole !== BOOKING_TYPE_ROLE.OTHER) {
+        const sameAccountTypes = await deps.repositories.bookingTypes.findByAccount(
+            input.bookingTypeData.cAccountNumberID
+        );
+        if (sameAccountTypes.some((bt) => bt.cRole === input.bookingTypeData.cRole)) {
+            return {status: "roleConflict"};
+        }
     }
 
     const id = await deps.repositories.bookingTypes.save(input.bookingTypeData);

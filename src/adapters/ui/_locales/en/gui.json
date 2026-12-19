@@ -67,7 +67,8 @@
         "placeholder": "Enter name",
         "messages": {
           "success": "Booking type added",
-          "duplicate": "Booking type already exists"
+          "duplicate": "Booking type already exists",
+          "roleConflict": "Another booking type already has this role"
         }
       },
       "addStock": {

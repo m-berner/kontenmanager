@@ -66,6 +66,15 @@ const onClickOk = async (): Promise<void> => {
         return;
       }
 
+      if (res.status === "roleConflict") {
+        await alertAdapter.feedbackInfo(
+            t("components.dialogs.addBookingType.title"),
+            t("components.dialogs.addBookingType.messages.roleConflict"),
+            {rateLimitMs: 0}
+        );
+        return;
+      }
+
       await alertAdapter.feedbackSuccess(
           t("components.dialogs.addBookingType.title"),
           t("components.dialogs.addBookingType.messages.success"),

@@ -33,6 +33,41 @@ describe("usecases/bookingTypes", () => {
         expect(res).toEqual({status: "duplicate"});
     });
 
+    // Same one-type-per-role rule as update: bookings under a second Buy type
+    // would vanish from every portfolio figure (resolveTypeIdByRole: first match).
+    it("addBookingTypeUsecase refuses a second type with an already-used role", async () => {
+        const save = vi.fn();
+        const findByAccount = vi.fn().mockResolvedValue([makeBookingTypeDb({cID: 7, cRole: "buy"})]);
+        const {cID: _cID, ...bookingTypeData} = makeBookingTypeDb({cName: "Kauf 2", cRole: "buy"});
+
+        const res = await addBookingTypeUsecase(
+            {
+                repositories: createRepositoriesPortMock({bookingTypes: {save, findByAccount}}),
+                records: createRecordsPortMock()
+            },
+            {bookingTypeData, isDuplicateName: () => false}
+        );
+
+        expect(res).toEqual({status: "roleConflict"});
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    it("addBookingTypeUsecase does not look up roles for an 'other' type", async () => {
+        const findByAccount = vi.fn();
+        const {cID: _cID, ...bookingTypeData} = makeBookingTypeDb({cName: "Miete", cRole: "other"});
+
+        const res = await addBookingTypeUsecase(
+            {
+                repositories: createRepositoriesPortMock({bookingTypes: {save: vi.fn().mockResolvedValue(9), findByAccount}}),
+                records: createRecordsPortMock()
+            },
+            {bookingTypeData, isDuplicateName: () => false}
+        );
+
+        expect(res).toEqual({status: "added", id: 9});
+        expect(findByAccount).not.toHaveBeenCalled();
+    });
+
     it("updateBookingTypeUsecase short-circuits on duplicate", async () => {
         const save = vi.fn();
 
