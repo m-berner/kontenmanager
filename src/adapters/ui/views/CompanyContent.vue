@@ -471,9 +471,15 @@ log("VIEWS CompanyContent: setup");
             {{ n(item.mPortfolio as number) }}
           </template>
         </td>
+        <!--
+          hasQuote too, like the price/min/max cells: mChange is derived from
+          mValue, which is 0 until a quote lands, so without it every held stock
+          with no quote (provider "none", a failed ISIN, or simply still loading)
+          showed its whole investment as a red loss with a -100 % tooltip.
+        -->
         <td>
           <v-tooltip
-              v-if="hasPortfolio(item.mPortfolio)"
+              v-if="hasPortfolio(item.mPortfolio) && hasQuote(item.mValue)"
               :text="n(calculatePercentChange(item.mChange, item.mInvest), 'percent')"
               location="left">
             <template #activator="{ props }">
