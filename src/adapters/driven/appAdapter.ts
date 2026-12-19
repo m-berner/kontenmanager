@@ -388,6 +388,10 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             if (signal?.aborted) return;
             await stores.records.init(databaseStores, translations);
         } catch (err) {
+            // Passed through unwrapped: the UI tells this one apart (no Retry).
+            if (isAppError(err) && err.code === ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE) {
+                throw err;
+            }
             throw appError(
                 ERROR_DEFINITIONS.SERVICES.APP.DB.CODE,
                 ERROR_CATEGORY.DATABASE,

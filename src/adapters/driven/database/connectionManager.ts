@@ -89,9 +89,14 @@ export function createDatabaseConnectionManager(
 
             request.onerror = () => {
                 handleConnectionError();
+                // A VersionError gets its own code: the generic one led to a
+                // Retry button that can never work after a downgrade.
+                const newerVersion = request.error?.name === "VersionError";
                 reject(
                     appError(
-                        ERROR_DEFINITIONS.SERVICES.DATABASE.A.CODE,
+                        newerVersion
+                            ? ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE
+                            : ERROR_DEFINITIONS.SERVICES.DATABASE.A.CODE,
                         ERROR_CATEGORY.DATABASE,
                         false,
                         {dbName, version}

@@ -7,6 +7,8 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {createAppAdapter} from "@/adapters/driven/appAdapter";
 import type {AppStores} from "@/adapters/driven/appAdapter";
+import {ERROR_CATEGORY} from "@/domain/constants";
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 
 function createStores(overrides: {
     settings?: Partial<AppStores["settings"]>;
@@ -242,6 +244,18 @@ describe("appAdapter", () => {
 
         await expect(adapter.initializeApp(stores, {})).rejects.toThrow();
         expect(fetchAdapterDep.fetchExchangesData).not.toHaveBeenCalled();
+    });
+
+    // Not wrapped into the generic APP.DB error: AppIndex needs the code to
+    // replace its Retry button with an explanation.
+    it("passes a newer-database error through unwrapped", async () => {
+        databaseAdapterDep.connect.mockRejectedValueOnce(
+            appError(ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE, ERROR_CATEGORY.DATABASE, false)
+        );
+
+        await expect(adapter.initializeApp(createStores(), {})).rejects.toMatchObject({
+            code: ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE
+        });
     });
 
     // The "no currency could be derived" case is gone along with the derivation.

@@ -264,6 +264,7 @@
     "appIndex": {
       "init": "Initialization failed",
       "initFailedMessage": "The application could not be started. This is often temporary — please try again.",
+      "newerDatabaseMessage": "The stored data was created by a newer version of this extension. Please install the latest version; this older version cannot open it.",
       "retry": "Try again",
       "fetchDegraded": "Market data unavailable",
       "fetchDegradedMessage": "Some online data could not be loaded. Stored records are unaffected; quotes and rates may be missing or out of date."

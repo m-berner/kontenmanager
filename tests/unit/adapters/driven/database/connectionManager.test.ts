@@ -6,6 +6,7 @@
 
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {createDatabaseConnectionManager} from "@/adapters/driven/database/connectionManager";
+import {ERROR_DEFINITIONS} from "@/domain/errors";
 import type {DatabaseMigratorContract} from "@/domain/types";
 
 type FakeOpenRequest = {
@@ -98,6 +99,20 @@ describe("DatabaseConnectionManager", () => {
 
         await expect(promise).rejects.toThrow();
         expect(manager.isConnected()).toBe(false);
+    });
+
+    // After a downgrade IndexedDB refuses the higher-version database. The
+    // generic code led to a Retry button that can never work.
+    it("rejects a VersionError with the dedicated newer-version code", async () => {
+        const manager = createDatabaseConnectionManager("db", 1, migrator);
+
+        const promise = manager.connect();
+        fakeRequest.error = new DOMException("newer", "VersionError");
+        fakeRequest.onerror?.();
+
+        await expect(promise).rejects.toMatchObject({
+            code: ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE
+        });
     });
 
     it("rejects on onblocked but still runs the migrator when onupgradeneeded fires afterward", async () => {

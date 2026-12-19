@@ -316,6 +316,7 @@
     "appIndex": {
       "init": "Initialisierung fehlgeschlagen",
       "initFailedMessage": "Die Anwendung konnte nicht gestartet werden. Das ist oft vorübergehend — bitte erneut versuchen.",
+      "newerDatabaseMessage": "Die gespeicherten Daten stammen von einer neueren Version dieser Erweiterung. Bitte die neueste Version installieren; mit dieser älteren Version können sie nicht geöffnet werden.",
       "retry": "Erneut versuchen",
       "fetchDegraded": "Marktdaten nicht verfügbar",
       "fetchDegradedMessage": "Einige Online-Daten konnten nicht geladen werden. Gespeicherte Datensätze sind nicht betroffen; Kurse und Raten können fehlen oder veraltet sein."

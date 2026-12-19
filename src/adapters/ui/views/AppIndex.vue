@@ -16,6 +16,7 @@ import {computed, onBeforeMount, onUnmounted, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {RouterView, useRouter} from "vue-router";
 
+import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
 import {resolveDisplayCurrency} from "@/domain/logic";
 import {log} from "@/domain/utils/utils";
 
@@ -92,6 +93,9 @@ watchCompanyViewGuard({
 // way forward but a manual reload. Track the failure explicitly and offer a
 // retry instead.
 const hasInitError = ref(false);
+// The stored database belongs to a newer build (the extension was downgraded):
+// a retry cannot help, so the error card explains instead of offering one.
+const hasNewerDatabase = ref(false);
 const isRetrying = ref(false);
 // Which non-critical startup phases are unavailable. `initializeApp` returns a
 // structured per-phase AppStatus — `storage` and `db` each
@@ -247,6 +251,7 @@ watch(() => settings.service, async () => {
 
 const runInitialization = async (): Promise<void> => {
   hasInitError.value = false;
+  hasNewerDatabase.value = false;
   degradedDismissed.value = false;
 
   try {
@@ -291,6 +296,8 @@ const runInitialization = async (): Promise<void> => {
       return;
     }
     hasInitError.value = true;
+    hasNewerDatabase.value =
+        isAppError(err) && err.code === ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE;
     await alertAdapter.feedbackError(t("views.appIndex.init"), err, {});
   }
 };
@@ -393,8 +400,10 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
               max-width="500"
               type="error"
               variant="tonal">
-            <p class="mb-4">{{ t("views.appIndex.initFailedMessage") }}</p>
+            <p v-if="hasNewerDatabase" class="mb-4">{{ t("views.appIndex.newerDatabaseMessage") }}</p>
+            <p v-else class="mb-4">{{ t("views.appIndex.initFailedMessage") }}</p>
             <v-btn
+                v-if="!hasNewerDatabase"
                 :loading="isRetrying"
                 color="error"
                 variant="elevated"

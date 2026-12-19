@@ -135,6 +135,10 @@ export const ERROR_DEFINITIONS = {
             // one with a caller (batchOperations' executeOperation default).
             D: {CODE: "#dcc", MSG: "Unknown operation type"},
             G: {CODE: "#dcf", MSG: "Database connection blocked by another open tab"},
+            // IndexedDB's VersionError: the stored database has a higher version
+            // than this build knows, i.e. an older build was installed over a
+            // newer one. Retrying can never succeed, so the app says so.
+            NEWER_VERSION: {CODE: "#dcv", MSG: "The data was created by a newer version of this extension"},
             TRANSACTION_FAILED: {CODE: "#kkb", MSG: "Transaction failed"},
             NO_INDEX: {CODE: "#qyy", MSG: "Missing index"},
             REQUEST_FAILED: {CODE: "#ppz", MSG: "Request failed"},
