@@ -211,7 +211,9 @@
       "errorTitle": "Fehler in der Liste",
       "emptyState": "Noch keine Einträge. Fügen Sie unten einen hinzu.",
       "fallbackLabel": "Fehler",
-      "duplicate": "Dieser Eintrag ist bereits in der Liste."
+      "duplicate": "Dieser Eintrag ist bereits in der Liste.",
+      "invalidPair": "Bitte ein Währungspaar aus zwei verschiedenen dreistelligen Währungscodes eingeben, z. B. EURCHF.",
+      "noRate": "Für dieses Währungspaar wurde kein Kurs gefunden."
     },
     "alertOverlay": {
       "pendingAlerts": "Weitere ausstehende Meldungen: {count}"

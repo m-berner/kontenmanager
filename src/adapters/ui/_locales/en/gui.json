@@ -211,7 +211,9 @@
       "errorTitle": "List error",
       "emptyState": "No items yet. Add one below.",
       "fallbackLabel": "Error",
-      "duplicate": "That entry is already in the list."
+      "duplicate": "That entry is already in the list.",
+      "invalidPair": "Enter a currency pair made of two different three-letter currency codes, e.g. EURCHF.",
+      "noRate": "No exchange rate was found for this currency pair."
     },
     "alertOverlay": {
       "pendingAlerts": "More pending alerts: {count}"

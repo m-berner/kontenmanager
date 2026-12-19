@@ -21,6 +21,7 @@ import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
+import {fetchMissingMarketData} from "@/adapters/ui/composables/marketDataTopUp";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
@@ -62,6 +63,27 @@ const isInitialized = ref(false);
 // still offering add-stock / fade-in / update-quotes for an account that can
 // never hold a position. Gated on `isInitialized`: before the records load,
 // `isDepot` is false for every account and would bounce a depot user too.
+// The info-bar selection is edited on the options page (a separate context).
+// The boot fetch covers only what was selected at boot, so fetch whatever is
+// selected now but has no value — see marketDataTopUp.ts.
+let marketDataController: AbortController | null = null;
+watch(
+    () => [settings.exchanges.join(","), settings.indexes.join(","), settings.materials.join(",")].join("|"),
+    async () => {
+      if (!isInitialized.value) return;
+      marketDataController?.abort();
+      const controller = new AbortController();
+      marketDataController = controller;
+      try {
+        await fetchMissingMarketData({settings, runtime, fetchAdapter}, controller.signal);
+      } catch (err) {
+        log("VIEWS AppIndex: fetching newly selected market data failed", err, "warn");
+      } finally {
+        if (marketDataController === controller) marketDataController = null;
+      }
+    }
+);
+
 const router = useRouter();
 watch(
     [isInitialized, () => records.isDepot, () => runtime.getCurrentView],
@@ -336,6 +358,7 @@ onUnmounted(() => {
     controller.abort();
   }
   ratesController?.abort();
+  marketDataController?.abort();
 });
 
 log("VIEWS AppIndex: setup", window.location.href, "info");

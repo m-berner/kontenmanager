@@ -14,19 +14,16 @@ import {computed, ref} from "vue";
 import {useI18n} from "vue-i18n";
 
 import {COMPONENTS} from "@/domain/constants";
-import type {DynamicListProps, ExchangeData} from "@/domain/types";
+import type {DynamicListProps} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
-import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 const props = defineProps<DynamicListProps>();
 
 const {t} = useI18n();
 const {fetchAdapter, alertAdapter} = useAdapters();
-const runtime = useRuntimeStore();
-const {infoExchanges} = storeToRefs(runtime);
 const settings = useSettingsStore();
 const {exchanges, markets} = storeToRefs(settings);
 
@@ -89,11 +86,9 @@ const currentList = computed<string[]>(() => {
 /**
  * Persists a whole new list through the store.
  *
- * `{rethrow: true}` because this component reports failures itself and, for
- * exchanges, has to compensate by restoring the rate it removed alongside the
- * entry — neither of which it can do if the store has already swallowed the
- * error. The store reverts its own ref regardless, so there is no list rollback
- * left to do here.
+ * `{rethrow: true}` because this component reports failures itself, which it
+ * cannot do if the store has already swallowed the error. The store reverts
+ * its own ref regardless, so there is no list rollback left to do here.
  */
 const persist = async (next: string[]): Promise<void> => {
   switch (props.type) {
@@ -106,6 +101,10 @@ const persist = async (next: string[]): Promise<void> => {
     default:
   }
 };
+
+/** Two different ISO-4217-shaped codes, e.g. "EURCHF". */
+const isCurrencyPair = (code: string): boolean =>
+    /^[A-Z]{6}$/.test(code) && code.substring(0, 3) !== code.substring(3, 6);
 
 const addItem = async (item: string | null): Promise<void> => {
   log("COMPONENTS DynamicList: addItem");
@@ -131,28 +130,41 @@ const addItem = async (item: string | null): Promise<void> => {
     return;
   }
 
+  // A currency pair is two different three-letter codes. Anything was
+  // accepted before, persisted first and only then fetched, with the result
+  // ignored — so a typo such as "EURCHFF" was stored and requested on every
+  // later boot.
+  if (props.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES && !isCurrencyPair(normalizedItem)) {
+    await alertAdapter.feedbackInfo(
+        t("components.dynamicList.errorTitle"),
+        t("components.dynamicList.invalidPair")
+    );
+    return;
+  }
+
   isAdding.value = true; // Start loading
 
   try {
-    await persist([...currentList.value, normalizedItem]);
-
     if (props.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES) {
-      // fetchExchangesData resolves per-code (Promise.allSettled internally) and
-      // omits any code that failed to quote rather than rejecting the whole
-      // call — the add itself is already persisted above, so a missing rate here
-      // must not be treated as an add failure. It is picked up on a later
-      // refresh or re-add.
-      const exchangesInfoData: ExchangeData[] =
-          await fetchAdapter.fetchExchangesData([normalizedItem]);
-      if (exchangesInfoData[0]) {
-        // Key by the item this call actually added, not by whatever happens to
-        // sit last in `exchanges` now. The fetch above is awaited, and the
-        // cross-context storage listener (stores/settings.ts applyStorageChange)
-        // can replace the whole array meanwhile, so the tail is not reliably
-        // this adds entry — the rate would then attach to the wrong code.
-        infoExchanges.value.set(normalizedItem, exchangesInfoData[0].value);
+      // Verified BEFORE persisting: a pair the rate source cannot quote is
+      // refused instead of stored. fetchExchangesData omits a code that failed
+      // rather than rejecting, so an empty result means "no rate".
+      //
+      // The rate itself is not kept here. This component runs on the options
+      // page, whose runtime store nothing reads; it used to be written there
+      // and thrown away. The app tab fetches it itself when the new pair
+      // reaches it through storage.onChanged (marketDataTopUp.ts).
+      const rates = await fetchAdapter.fetchExchangesData([normalizedItem]);
+      if (rates.length === 0) {
+        await alertAdapter.feedbackInfo(
+            t("components.dynamicList.errorTitle"),
+            t("components.dynamicList.noRate")
+        );
+        return;
       }
     }
+
+    await persist([...currentList.value, normalizedItem]);
 
     newItem.value = "";
   } catch (err) {
@@ -167,30 +179,12 @@ const removeItem = async (n: number): Promise<void> => {
   const removedItem = currentList.value[n];
   if (removedItem === undefined) return;
 
-  // Captured before the delete below so the rollback can put it back — this
-  // removal happens optimistically, before write that may fail.
-  const removedRate = infoExchanges.value.get(removedItem);
-
-  if (props.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES) {
-    // Otherwise this Map grows for the lifetime of the session across
-    // add/remove cycles; the stale entry is inert (only ever looked up for
-    // exchanges still present in settings.exchanges) but never freed.
-    infoExchanges.value.delete(removedItem);
-  }
-
   try {
     await persist(currentList.value.filter((_, index) => index !== n));
   } catch (err) {
-    // The list itself is restored by the store. Only the rate is this
-    // component's to put back: without it a failed write leaves the exchange
-    // listed but rate-less until the next refresh — an incomplete rollback that
-    // silently contradicts the "nothing happened" the error alert implies.
-    if (
-        props.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES &&
-        removedRate !== undefined
-    ) {
-      infoExchanges.value.set(removedItem, removedRate);
-    }
+    // The list itself is restored by the store. (This used to also remove and
+    // restore the pair's rate in `runtime.infoExchanges` — but this component
+    // runs on the options page, whose runtime store nothing reads.)
     await alertAdapter.feedbackError(t("components.dynamicList.errorTitle"), err, {});
   }
 };
