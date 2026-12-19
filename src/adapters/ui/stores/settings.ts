@@ -197,6 +197,30 @@ export const useSettingsStore = defineStore(
          * nested structure to miss. See {@link applyStorageChange} for why the
          * array case is the one that matters.
          */
+        /**
+         * Values `updateSetting` has written, per key, whose
+         * `storage.onChanged` echo has not arrived yet — oldest first, because
+         * echoes arrive in write order. See `applyStorageChange`.
+         */
+        const pendingEchoes = new Map<string, StorageValueType[]>();
+
+        function addPendingEcho(key: string, value: StorageValueType): void {
+            const list = pendingEchoes.get(key) ?? [];
+            list.push(cloneStorageValue(toRaw(value) as StorageValueType));
+            pendingEchoes.set(key, list);
+        }
+
+        /** Removes one pending entry equal to `value`; true when one was found. */
+        function consumePendingEcho(key: string, value: StorageValueType): boolean {
+            const list = pendingEchoes.get(key);
+            if (!list) return false;
+            const index = list.findIndex((entry) => isSameStorageValue(entry, value));
+            if (index === -1) return false;
+            list.splice(index, 1);
+            if (list.length === 0) pendingEchoes.delete(key);
+            return true;
+        }
+
         function isSameStorageValue<T extends StorageValueType>(a: T, b: T): boolean {
             if (Array.isArray(a) && Array.isArray(b)) {
                 return a.length === b.length && a.every((entry, i) => entry === b[i]);
@@ -229,6 +253,20 @@ export const useSettingsStore = defineStore(
          * a genuine cross-context change necessarily differs from what this
          * context holds.
          *
+         * **Also ignores a late echo of this context's own earlier write.**
+         * Value equality alone missed one case: two writes to the same key in
+         * quick succession (A, then B). A's echo arrives when memory already
+         * holds B, differs from it, and was applied — flipping the setting back
+         * to A until B's echo restored it, firing every watcher twice more
+         * (for `activeAccountId`: AppIndex's page-cache clear and FX refresh
+         * for an account that was never selected). `updateSetting` therefore
+         * records each value it writes in `pendingEchoes`, and an echo matching
+         * the oldest pending value of its key is consumed here instead of
+         * applied. This is an addition to the equality check, not a
+         * replacement for it: a writer that bypasses `updateSetting` records
+         * nothing and simply gets the previous behavior, so a missed writer
+         * cannot regress anything.
+         *
          * @param changes - A record of storage changes keyed by storage keys.
          * @param key - The specific key whose value needs to be updated in the target reference.
          * @param target - A reference that will be updated with the new value from storage.
@@ -247,7 +285,8 @@ export const useSettingsStore = defineStore(
 
             const raw = change.newValue as T | undefined;
             const nextValue = cloneStorageValue(raw ?? fallback);
-            if (isSameStorageValue(target.value, nextValue)) return;
+            const ownWrite = consumePendingEcho(key, nextValue);
+            if (ownWrite || isSameStorageValue(target.value, nextValue)) return;
 
             target.value = nextValue;
             onChange?.(nextValue);
@@ -277,9 +316,17 @@ export const useSettingsStore = defineStore(
         ) {
             const prev = refVar.value;
             refVar.value = value;
+            // Not for a no-op write: storage need not fire onChanged when the
+            // stored value does not change, and an entry whose echo never comes
+            // would later swallow a genuine external change to that value.
+            const recorded = !isSameStorageValue(toRaw(prev) as T, toRaw(value) as T);
+            if (recorded) addPendingEcho(key, value);
             try {
                 await setStorage(key, value);
             } catch (err) {
+                // A failed write fires no onChanged event, so no echo will come
+                // to consume the entry just recorded.
+                if (recorded) consumePendingEcho(key, value);
                 // Only roll back if this call's optimistic value is still current: an
                 // overlapping later call may have already applied and persisted a
                 // different value while this one was in flight, and rolling back

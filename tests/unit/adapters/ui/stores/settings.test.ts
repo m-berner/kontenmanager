@@ -202,6 +202,46 @@ describe("Settings Store", () => {
 
             expect(store.exchanges).toEqual(["EURUSD", "EURGBP"]);
         });
+
+        // Two writes in quick succession: A's echo arrives when memory already
+        // holds B. Equality alone saw A != B and applied it, flipping the setting
+        // back to A until B's echo restored it, firing every watcher twice more.
+        it("ignores a late echo of this context's own earlier write", async () => {
+            const {store, fire} = initWithCapturedListener();
+            mockSetStorage.mockResolvedValue(undefined);
+
+            await store.setStocksPerPage(11);
+            await store.setStocksPerPage(13);
+
+            fire({[BROWSER_STORAGE.STOCKS_PER_PAGE.key]: {newValue: 11}});
+            expect(store.stocksPerPage).toBe(13); // was flipped back to 11 here
+
+            fire({[BROWSER_STORAGE.STOCKS_PER_PAGE.key]: {newValue: 13}});
+            expect(store.stocksPerPage).toBe(13);
+        });
+
+        it("still applies an external change after its own echoes were consumed", async () => {
+            const {store, fire} = initWithCapturedListener();
+            mockSetStorage.mockResolvedValue(undefined);
+
+            await store.setStocksPerPage(11);
+            fire({[BROWSER_STORAGE.STOCKS_PER_PAGE.key]: {newValue: 11}});
+            fire({[BROWSER_STORAGE.STOCKS_PER_PAGE.key]: {newValue: 5}});
+
+            expect(store.stocksPerPage).toBe(5);
+        });
+
+        it("does not hold back an echo for a write that failed", async () => {
+            const {store, fire} = initWithCapturedListener();
+            mockSetStorage.mockRejectedValueOnce(new Error("quota"));
+
+            await store.setStocksPerPage(11);
+            // Another context then genuinely writes 11: it must be applied, not
+            // swallowed as the echo of the failed local write.
+            fire({[BROWSER_STORAGE.STOCKS_PER_PAGE.key]: {newValue: 11}});
+
+            expect(store.stocksPerPage).toBe(11);
+        });
     });
 
     // The four list settings were the last with no setter, so `CheckboxGrid` and
