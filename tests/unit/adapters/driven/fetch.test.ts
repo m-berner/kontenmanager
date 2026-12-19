@@ -1186,9 +1186,9 @@ describe("FetchService", () => {
     describe("fetchDateData", () => {
         it("should match row-type cells despite surrounding whitespace in the label cell", async () => {
             const datesHtml = `
-                <div class="table">ignored, only used for tables.length check</div>
                 <div class="table">
                   <table><tbody>
+                    <tr><th>Terminart</th><th>Schätzung EPS</th><th>Info</th><th>Datum</th></tr>
                     <tr><td>\n  Quartalszahlen  \n</td><td>x</td><td>x</td><td>15.05.2025</td></tr>
                     <tr><td>\n  Hauptversammlung  \n</td><td>x</td><td>x</td><td>20.06.2025</td></tr>
                   </tbody></table>
@@ -1250,11 +1250,11 @@ describe("FetchService", () => {
         });
 
         it("still reports a successful lookup that found no dates, so its 7-day throttle applies", async () => {
-            // Two ".table" elements so the tables.length >= 2 guard passes, but
-            // no Quartalszahlen/Hauptversammlung rows to find.
+            // The upcoming-dates table is there, but holds no
+            // Quartalszahlen/Hauptversammlung rows.
             const emptyDatesHtml = `
-                <div class="table">ignored</div>
                 <div class="table"><table><tbody>
+                  <tr><th>Terminart</th><th>Schätzung EPS</th><th>Info</th><th>Datum</th></tr>
                   <tr><td>Sonstiges</td><td>x</td><td>x</td><td>15.05.2025</td></tr>
                 </tbody></table></div>
             `;
@@ -1275,6 +1275,68 @@ describe("FetchService", () => {
             const result = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}]);
 
             expect(result).toEqual([{key: 1, value: {gm: 0, qf: 0}}]);
+        });
+
+        // Markup shapes taken from archived finanzen.net/termine/sap pages.
+        // The upcoming table used to be picked by position (`tables[1]`),
+        // which held only while a news-teaser `.table` came first; without it
+        // (2026-05), `tables[1]` is the PAST table.
+        describe("picks the upcoming-dates table by its header", () => {
+            const upcomingTable = `
+                <table class="table"><thead class="table__thead"><tr class="table__tr">
+                  <th>Terminart</th><th>Sch&#xE4;tzung EPS</th><th>Info</th><th>Datum</th>
+                </tr></thead><tbody>
+                  <tr><td>Quartalszahlen</td><td>1,7623 EUR</td><td>Q2 2026</td><td>23.07.2026</td></tr>
+                  <tr><td>Quartalszahlen</td><td>1,9792 EUR</td><td>Q4 2026</td><td>28.01.2027<span>(e)*</span></td></tr>
+                  <tr><td>Hauptversammlung</td><td>-</td><td>FY 2026</td><td>12.05.2027 (e)*</td></tr>
+                </tbody></table>`;
+            const pastTable = `
+                <table class="table"><thead class="table__thead"><tr class="table__tr">
+                  <th>Terminart</th><th>Tats&#xE4;chliches EPS</th><th>Info</th><th>Datum</th>
+                </tr></thead><tbody>
+                  <tr><td>Hauptversammlung</td><td>6,1400 EUR</td><td>FY 2025</td><td>05.05.2026</td></tr>
+                  <tr><td>Quartalszahlen</td><td>1,6600 EUR</td><td>Q1 2026</td><td>23.04.2026</td></tr>
+                </tbody></table>`;
+            const newsTable = `<table class="table"><tbody><tr><td>Some headline</td></tr></tbody></table>`;
+
+            const mockDatesPage = (html: string) =>
+                vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+                    if (String(url).includes("suchergebnis")) {
+                        return Promise.resolve({
+                            ok: true,
+                            status: 200,
+                            url: "https://www.finanzen.net/aktien/sap-aktie",
+                            text: async () => ""
+                        } as unknown as Response);
+                    }
+                    return Promise.resolve(new Response(html, {status: 200}));
+                });
+
+            it("reads the upcoming table when it comes first (2026 layout, no news table)", async () => {
+                mockDatesPage(upcomingTable + pastTable);
+
+                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}]);
+
+                expect(result?.value.qf).toBe(Date.UTC(2026, 6, 23));
+                expect(result?.value.gm).toBe(Date.UTC(2027, 4, 12));
+            });
+
+            it("reads the upcoming table after a news table (2024/2025 layout)", async () => {
+                mockDatesPage(newsTable + upcomingTable + pastTable);
+
+                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}]);
+
+                expect(result?.value.qf).toBe(Date.UTC(2026, 6, 23));
+                expect(result?.value.gm).toBe(Date.UTC(2027, 4, 12));
+            });
+
+            it("treats a page with only the past table as a failed lookup", async () => {
+                mockDatesPage(newsTable + pastTable);
+
+                const result = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}]);
+
+                expect(result).toEqual([]);
+            });
         });
 
         it("does not retry a failed lookup on every call within the backoff window", async () => {
@@ -1375,8 +1437,8 @@ describe("FetchService", () => {
                 }
                 return Promise.resolve(
                     new Response(
-                        `<div class="table">x</div>
-                         <div class="table"><table><tbody>
+                        `<div class="table"><table><tbody>
+                           <tr><th>Terminart</th><th>Schätzung EPS</th><th>Info</th><th>Datum</th></tr>
                            <tr><td>Quartalszahlen</td><td>x</td><td>x</td><td>15.05.2025</td></tr>
                          </tbody></table></div>`,
                         {status: 200}

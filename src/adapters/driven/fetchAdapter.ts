@@ -234,14 +234,24 @@ export async function fetchDateData(
                     {signal: options?.signal}
                 );
                 const doc = await parseHTML(html);
-                const tables = doc.querySelectorAll(".table");
+                const tables = [...doc.querySelectorAll(".table")];
+                // The UPCOMING dates table is the one headed "Schätzung EPS";
+                // the past one is headed "Tatsächliches EPS". It used to be
+                // picked by position (`tables[1]`), which held only while a
+                // news-teaser `.table` came first (archived pages 2024-08 and
+                // 2025-08). Without that teaser (archive 2026-05), `tables[1]`
+                // is the PAST table, so every stock got its last, already-held
+                // AGM and quarterly report as its "next" dates.
+                const upcoming = tables.find((table) =>
+                    /schätzung/i.test(table.querySelector("tr")?.textContent ?? "")
+                );
 
                 // Not the dates page we know (a redesign, a bot-challenge page,
                 // an unresolved search redirect): that is a failed lookup, not
                 // "this stock has no dates". Returning {gm: 0, qf: 0} here made
                 // the caller overwrite stored future dates with 1970-01-01,
                 // persist that, and throttle re-fetching for 7 days.
-                if (tables.length < 2) {
+                if (!upcoming) {
                     log(
                         "SERVICES fetch: unexpected date page layout",
                         {entry, tables: tables.length},
@@ -251,7 +261,7 @@ export async function fetchDateData(
                     return null;
                 }
 
-                const rows = tables[1].querySelectorAll("tr");
+                const rows = upcoming.querySelectorAll("tr");
                 let stopGm = false;
                 let stopQf = false;
 
