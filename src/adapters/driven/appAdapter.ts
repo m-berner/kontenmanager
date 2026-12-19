@@ -590,9 +590,18 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         if (signal?.aborted) return false;
 
+        const usdBefore = stores.runtime.curUsd;
+        const eurBefore = stores.runtime.curEur;
         const ok = applyBaseExchangeResult(stores, settled, base.basePairs);
-        // Same tick as the divisor write, before the watcher runs.
-        stores.runtime.clearStocksPages();
+        // Same tick as the divisor write, before the watcher runs — but only
+        // when a divisor actually moved. If the fetch failed (or delivered the
+        // reset value 1 again), the watcher does not fire a second time, and
+        // the fetch it started after the reset above already uses the current
+        // divisors: clearing here wiped that fetch's page generation, so its
+        // write-back was discarded and the visible rows stayed stale or blank.
+        if (stores.runtime.curUsd !== usdBefore || stores.runtime.curEur !== eurBefore) {
+            stores.runtime.clearStocksPages();
+        }
         log("SERVICES app", {phase: "refreshExchangeRates", event: "done", ok});
         return ok;
     }

@@ -351,6 +351,24 @@ describe("appAdapter", () => {
             expect(divisorsAtClear).toEqual([1, 0.9]);
         });
 
+        // A failed fetch leaves both divisors at the reset value 1, so the
+        // watcher does not fire again: a second clear would wipe the page
+        // generation of the re-fetch it started after the reset, and the
+        // visible rows would keep the old quotes with nothing re-triggering.
+        it("does not clear the quote cache a second time when the fetch leaves the divisors unchanged", async () => {
+            const stores = createStores();
+            await adapter.initializeApp(stores, {});
+            stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
+            stores.settings.activeAccountId = 2;
+            stores.runtime.clearStocksPages = vi.fn();
+            fetchAdapterDep.fetchExchangesData.mockRejectedValueOnce(new Error("offline"));
+
+            await adapter.refreshExchangeRates(stores);
+
+            // Only the clear that accompanies the reset to 1.
+            expect(stores.runtime.clearStocksPages).toHaveBeenCalledTimes(1);
+        });
+
         it("clears the quote cache when the provider is disabled, as the caller used to", async () => {
             const stores = createStores({settings: {service: "none"}});
 
