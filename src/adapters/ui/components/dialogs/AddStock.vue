@@ -17,6 +17,7 @@ import {log} from "@/domain/utils/utils";
 import {useAdapters} from "@/adapters/context";
 import BaseDialogForm from "@/adapters/ui/components/dialogs/forms/BaseDialogForm.vue";
 import StockForm from "@/adapters/ui/components/dialogs/forms/StockForm.vue";
+import {refreshStockQuote} from "@/adapters/ui/composables/stockQuoteRefresh";
 import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
 import {createStockFormManager, provideStockFormManager} from "@/adapters/ui/composables/useForms";
 import {useOnlineStockData} from "@/adapters/ui/composables/useOnlineStockData";
@@ -80,28 +81,14 @@ const onClickOk = async (): Promise<void> => {
       // add-stock error, for a stock that was added. `importDatabaseUsecase`
       // draws the same line for the same reason: "a failure in these purely
       // cosmetic follow-up steps must not fall through to the catch below".
-      //
-      // Bracketed with both ref-counted loading flags, matching every other
-      // caller of loadOnlineData/refreshOnlineData (CompanyContent.onCurrentItems,
-      // useHeaderBarActions.updateQuote). Without them the table showed no
-      // loading state and TitleBar's depot chip stayed up while the figures
-      // behind it were being recomputed.
-      //
-      // `stockIds` names the row that was just added rather than letting
-      // `resolvePageStocks` fall back to a positional slice of `portfolio.active`
-      // — the shape that composable's own doc comment identifies as fetching
-      // "quotes for rows nobody was looking at" once the user has sorted the
-      // Company table.
-      runtime.beginDownload();
-      runtime.beginStockLoading();
-      try {
-        await refreshOnlineData(res.page, {stockIds: [res.id]});
-      } catch (refreshErr) {
-        log("COMPONENTS DIALOGS AddStock: post-save quote refresh failed", refreshErr, "warn");
-      } finally {
-        runtime.endStockLoading();
-        runtime.endDownload();
-      }
+      // `refreshStockQuote` never throws, and also brackets the fetch with
+      // both loading flags and names the row by id (see its doc comment).
+      await refreshStockQuote(
+          {runtime, refreshOnlineData},
+          res.page,
+          res.id,
+          "COMPONENTS DIALOGS AddStock"
+      );
     }
   });
 };

@@ -60,6 +60,13 @@ convention the code did not follow.
   every default-order page with a holding, minus stocks whose quotes are still fresh (per stock, not per
   page number, since the table's sorted pages share numbers but not stocks). Extracted for the same reason
   as `currencyParsing.ts`.
+- `companyQuoteLoader.ts`: `createCompanyQuoteLoader`, the quote-loading orchestration behind `CompanyContent` —
+  the holding sweep (built on `planHoldingSweep`), the visible-rows fetch, the FX-divisor refresh, and the two
+  abort controllers that keep a page change from cancelling the sweep. Dependencies are injected; the component
+  keeps only the Vue wiring (divisor `watch`, lifecycle hooks, page clamp). Extracted so it can be tested.
+- `stockQuoteRefresh.ts`: `refreshStockQuote`, the post-save quote refresh shared by `AddStock` and
+  `UpdateStock` (both loading flags, never throws), and `refreshQuoteIfIsinChanged`, `UpdateStock`'s refresh
+  after an ISIN correction. Extracted so it can be tested and so the two dialogs cannot drift apart.
 
 ## Conventions
 
@@ -84,8 +91,10 @@ convention the code did not follow.
 ### Files
 
 - `bookingSearch.ts`: BOOKING_SEARCH_KEYS, createBookingSearchFilter
+- `companyQuoteLoader.ts`: createCompanyQuoteLoader, toStockIds, CompanyQuoteLoaderDeps
 - `currencyParsing.ts`: getSeparators, parseCurrency
 - `holdingSweep.ts`: planHoldingSweep, HoldingSweepRequest
+- `stockQuoteRefresh.ts`: refreshStockQuote, refreshQuoteIfIsinChanged, QuoteRefreshDeps, QuoteRefreshRuntime
 - `useDialogGuards.ts`: useDialogGuards
 - `useExportDialog.ts`: useExportDatabaseDialogController
 - `useFavicon.ts`: useFavicon

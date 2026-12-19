@@ -94,6 +94,8 @@ and win/loss and the depot total were computed from it), and the dialog then fet
 new security's quote for that one row, by id — the same isolated post-save refresh as
 [Add Stock](add-stock.md), so a provider failure can't turn a committed save into an error.
 The row id is unchanged, so `CompanyContent.onCurrentItems` would not re-fetch it on its own.
+Both refreshes are `/src/adapters/ui/composables/stockQuoteRefresh.ts` (`refreshQuoteIfIsinChanged`
+here, `refreshStockQuote` in Add Stock).
 
 ### 5. The usecase — `updateStockUsecase`
 

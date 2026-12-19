@@ -1,0 +1,296 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ * one could get a copy at https://mozilla.org/MPL/2.0/.
+ */
+
+import {describe, expect, it, vi} from "vitest";
+import {createCompanyQuoteLoader, toStockIds} from "@/adapters/ui/composables/companyQuoteLoader";
+import {DATE} from "@/domain/constants";
+import type {StockItem} from "@/domain/types";
+
+function stock(cID: number, mPortfolio: number): StockItem {
+    return {
+        cID,
+        cCompany: `Company ${cID}`,
+        cISIN: `DE${String(cID).padStart(10, "0")}`,
+        cSymbol: "",
+        cFadeOut: 0,
+        cFirstPage: 0,
+        cURL: "",
+        cMeetingDay: DATE.ISO,
+        cQuarterDay: DATE.ISO,
+        cAccountNumberID: 1,
+        cAskDates: DATE.ISO,
+        mPortfolio
+    };
+}
+
+type Call = {
+    page: number;
+    signal?: AbortSignal;
+    stockIds?: number[];
+    resolve: () => void;
+    reject: (_err: unknown) => void;
+};
+
+/**
+ * A loader over four holdings, two per page, whose fetches stay pending until
+ * the test settles them — so it can act while a sweep or a visible fetch is
+ * still in flight.
+ */
+function createHarness() {
+    const loads: Call[] = [];
+    const refreshes: Call[] = [];
+    const events: string[] = [];
+    const pending = (into: Call[], name: string) =>
+        vi.fn((page: number, options: { signal?: AbortSignal; stockIds?: number[] }) =>
+            new Promise<void>((resolve, reject) => {
+                events.push(`${name}:${options.stockIds?.join(",")}`);
+                into.push({page, ...options, resolve, reject});
+            })
+        );
+    const runtime = {
+        stocksPage: 1,
+        isStockFresh: vi.fn(() => false),
+        beginDownload: vi.fn(),
+        endDownload: vi.fn(),
+        beginStockLoading: vi.fn(),
+        endStockLoading: vi.fn()
+    };
+    const loadOnlineData = pending(loads, "load");
+    const refreshOnlineData = pending(refreshes, "refresh");
+    const reportError = vi.fn(async () => undefined);
+    const loader = createCompanyQuoteLoader({
+        runtime,
+        getActiveItems: () => [stock(1, 10), stock(2, 5), stock(3, 3), stock(4, 1)],
+        getStocksPerPage: () => 2,
+        loadOnlineData,
+        refreshOnlineData,
+        reportError
+    });
+    return {loader, loads, refreshes, events, runtime, loadOnlineData, refreshOnlineData, reportError};
+}
+
+/** Lets the loader's awaits run; every fetch it starts stays pending. */
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+const rows = (...ids: number[]) => ids.map((cID) => ({raw: {cID}}));
+
+const abortError = () => Object.assign(new Error("Aborted"), {name: "AbortError"});
+
+describe("createCompanyQuoteLoader", () => {
+    describe("holding sweep", () => {
+        it("loads every holding page under one shared sweep signal", async () => {
+            const h = createHarness();
+
+            const sweep = h.loader.sweepHoldingPages();
+            await flush();
+
+            expect(h.loads.map(({page, stockIds}) => ({page, stockIds}))).toEqual([
+                {page: 1, stockIds: [1, 2]},
+                {page: 2, stockIds: [3, 4]}
+            ]);
+            expect(h.loads[0].signal).toBe(h.loads[1].signal);
+
+            h.loads.forEach((call) => call.resolve());
+            await sweep;
+            expect(h.runtime.endDownload).toHaveBeenCalledTimes(1);
+            expect(h.runtime.endStockLoading).toHaveBeenCalledTimes(1);
+        });
+
+        // M1: the sweep used to share the visible-rows controller, so a page
+        // click or a sort mid-sweep aborted every other holding page's load
+        // and the depot chip summed only the pages that had finished.
+        it("is not aborted by a page change or re-sort while it runs", async () => {
+            const h = createHarness();
+            const sweep = h.loader.sweepHoldingPages();
+            await flush();
+            const sweepSignal = h.loads[0].signal as AbortSignal;
+
+            await h.loader.onCurrentItems(rows(1, 2)); // first emit: covered by the sweep
+            const pageChange = h.loader.onCurrentItems(rows(3, 4));
+            await flush();
+            const resort = h.loader.onCurrentItems(rows(4, 3));
+            await flush();
+
+            expect(h.refreshes).toHaveLength(2);
+            expect(h.refreshes[0].signal?.aborted).toBe(true); // superseded by the re-sort
+            expect(sweepSignal.aborted).toBe(false);
+
+            h.refreshes.forEach((call) => call.reject(abortError()));
+            h.loads.forEach((call) => call.resolve());
+            await Promise.all([sweep, pageChange, resort]);
+            expect(h.reportError).not.toHaveBeenCalled();
+        });
+
+        it("is superseded by a newer sweep", async () => {
+            const h = createHarness();
+            void h.loader.sweepHoldingPages();
+            await flush();
+            const first = h.loads[0].signal as AbortSignal;
+
+            void h.loader.sweepHoldingPages();
+            await flush();
+
+            expect(first.aborted).toBe(true);
+            expect(h.loads[2].signal?.aborted).toBe(false);
+        });
+
+        it("reports a real failure but not an abort", async () => {
+            const h = createHarness();
+            const sweep = h.loader.sweepHoldingPages();
+            await flush();
+            h.loads[0].reject(new Error("provider down"));
+            h.loads[1].resolve();
+            await sweep;
+            expect(h.reportError).toHaveBeenCalledWith(expect.any(Error), "loadRequiredPages");
+
+            const h2 = createHarness();
+            const sweep2 = h2.loader.sweepHoldingPages();
+            await flush();
+            h2.loads[0].reject(abortError());
+            await sweep2;
+            expect(h2.reportError).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("onCurrentItems", () => {
+        it("skips the first emit, which the mount sweep already covers", async () => {
+            const h = createHarness();
+
+            await h.loader.onCurrentItems(rows(1, 2));
+
+            expect(h.refreshOnlineData).not.toHaveBeenCalled();
+        });
+
+        it("fetches changed rows by id and ignores a re-emit of the same rows", async () => {
+            const h = createHarness();
+            await h.loader.onCurrentItems(rows(1, 2));
+
+            const change = h.loader.onCurrentItems(rows(3, 4));
+            await flush();
+            expect(h.refreshOnlineData).toHaveBeenCalledWith(1, expect.objectContaining({stockIds: [3, 4]}));
+            h.refreshes[0].resolve();
+            await change;
+
+            await h.loader.onCurrentItems(rows(3, 4));
+            expect(h.refreshOnlineData).toHaveBeenCalledTimes(1);
+        });
+
+        it("fetches rows that reappear after the table rendered none", async () => {
+            // Every stock faded out (empty table), then one un-faded: the
+            // empty render must not make the next emit look like the first.
+            const h = createHarness();
+            await h.loader.onCurrentItems(rows(1, 2));
+            await h.loader.onCurrentItems([]);
+
+            void h.loader.onCurrentItems(rows(1));
+            await flush();
+
+            expect(h.refreshOnlineData).toHaveBeenCalledWith(1, expect.objectContaining({stockIds: [1]}));
+        });
+    });
+
+    // F1: after an FX-divisor change the visible rows are refreshed first,
+    // then every other holding page, so the depot total stops mixing quotes
+    // converted with the old and the new rates.
+    describe("onDivisorsChanged", () => {
+        async function withRenderedRows() {
+            const h = createHarness();
+            await h.loader.onCurrentItems(rows(1, 2));
+            const change = h.loader.onCurrentItems(rows(3, 4));
+            await flush();
+            h.refreshes[0].resolve();
+            await change;
+            h.events.length = 0;
+            return h;
+        }
+
+        it("does nothing before the view has rendered anything", async () => {
+            // Boot's Phase 3 writes the divisors before the view mounts.
+            const h = createHarness();
+
+            await h.loader.onDivisorsChanged();
+
+            expect(h.refreshOnlineData).not.toHaveBeenCalled();
+            expect(h.loadOnlineData).not.toHaveBeenCalled();
+        });
+
+        it("does nothing while the table renders no rows", async () => {
+            const h = createHarness();
+            await h.loader.onCurrentItems(rows(1, 2));
+            await h.loader.onCurrentItems([]);
+
+            await h.loader.onDivisorsChanged();
+
+            expect(h.refreshOnlineData).not.toHaveBeenCalled();
+        });
+
+        it("refreshes the rendered rows, then sweeps the holding pages", async () => {
+            const h = await withRenderedRows();
+
+            const run = h.loader.onDivisorsChanged();
+            await flush();
+            // The sweep waits for the visible refresh, so the rows it just
+            // marked fresh can be skipped rather than fetched twice.
+            expect(h.events).toEqual(["refresh:3,4"]);
+
+            h.refreshes[1].resolve();
+            await flush();
+            expect(h.events).toEqual(["refresh:3,4", "load:1,2", "load:3,4"]);
+
+            h.loads.forEach((call) => call.resolve());
+            await run;
+        });
+
+        it("skips the sweep when a newer visible fetch superseded the refresh", async () => {
+            const h = await withRenderedRows();
+
+            const run = h.loader.onDivisorsChanged();
+            await flush();
+            const resort = h.loader.onCurrentItems(rows(4, 3));
+            await flush();
+
+            h.refreshes[1].reject(abortError());
+            h.refreshes[2].resolve();
+            await Promise.all([run, resort]);
+
+            expect(h.loadOnlineData).not.toHaveBeenCalled();
+            expect(h.reportError).not.toHaveBeenCalled();
+        });
+
+        it("reports a failed refresh under its own context and still sweeps", async () => {
+            const h = await withRenderedRows();
+
+            const run = h.loader.onDivisorsChanged();
+            await flush();
+            h.refreshes[1].reject(new Error("provider down"));
+            await flush();
+
+            expect(h.reportError).toHaveBeenCalledWith(expect.any(Error), "curUsdCurEurWatcher");
+            expect(h.loadOnlineData).toHaveBeenCalledTimes(2);
+            h.loads.forEach((call) => call.resolve());
+            await run;
+        });
+    });
+
+    it("dispose aborts both the visible fetch and the sweep", async () => {
+        const h = createHarness();
+        void h.loader.sweepHoldingPages();
+        await h.loader.onCurrentItems(rows(1, 2));
+        void h.loader.onCurrentItems(rows(3, 4));
+        await flush();
+
+        h.loader.dispose();
+
+        expect(h.loads[0].signal?.aborted).toBe(true);
+        expect(h.refreshes[0].signal?.aborted).toBe(true);
+    });
+});
+
+describe("toStockIds", () => {
+    it("reads ids off Vuetify's row wrappers and plain rows, dropping non-numeric ones", () => {
+        expect(toStockIds([{raw: {cID: 1}}, {cID: 2}, {raw: {}}, undefined, {cID: "3"}])).toEqual([1, 2]);
+    });
+});

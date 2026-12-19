@@ -18,6 +18,7 @@ import {log} from "@/domain/utils/utils";
 import {useAdapters} from "@/adapters/context";
 import BaseDialogForm from "@/adapters/ui/components/dialogs/forms/BaseDialogForm.vue";
 import StockForm from "@/adapters/ui/components/dialogs/forms/StockForm.vue";
+import {refreshQuoteIfIsinChanged} from "@/adapters/ui/composables/stockQuoteRefresh";
 import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
 import {createStockFormManager, provideStockFormManager} from "@/adapters/ui/composables/useForms";
 import {useOnlineStockData} from "@/adapters/ui/composables/useOnlineStockData";
@@ -112,18 +113,12 @@ const onClickOk = async (): Promise<void> => {
       // row's id is unchanged, so `CompanyContent.onCurrentItems` won't
       // re-fetch it: fetch the new security's quote now, isolated from the
       // committed save exactly like AddStock's post-save refresh.
-      if ((stock.cISIN ?? "") !== previousIsin) {
-        runtime.beginDownload();
-        runtime.beginStockLoading();
-        try {
-          await refreshOnlineData(runtime.stocksPage, {stockIds: [stock.cID as number]});
-        } catch (refreshErr) {
-          log("COMPONENTS DIALOGS UpdateStock: post-save quote refresh failed", refreshErr, "warn");
-        } finally {
-          runtime.endStockLoading();
-          runtime.endDownload();
-        }
-      }
+      await refreshQuoteIfIsinChanged({runtime, refreshOnlineData}, {
+        previousIsin,
+        nextIsin: stock.cISIN ?? "",
+        stockId: stock.cID as number,
+        page: runtime.stocksPage
+      });
     }
   });
 };
