@@ -65,6 +65,19 @@ describe("DomainUtils: dates", () => {
         expect(isValidISODate("")).toBe(false);
     });
 
+    it("isValidISODate accepts exactly YYYY-MM-DD with a real day (char-by-char parser)", () => {
+        for (const valid of ["2024-02-29", "2000-02-29", "2023-12-31", "2024-04-30", "0004-02-29"]) {
+            expect(isValidISODate(valid)).toBe(true);
+        }
+        for (const invalid of [
+            "2023-02-29", "1900-02-29", "2024-04-31", "2024-00-10", "2024-01-00",
+            "2024-1-01", "2024/01/01", " 2024-01-1", "2024-01-01 ", "2024-01-0a",
+            "２０２４-01-01", "2024-01-01T00:00:00Z"
+        ]) {
+            expect(isValidISODate(invalid)).toBe(false);
+        }
+    });
+
     it("does not remap four-digit years below 0100 the way `Date.UTC´ does", () => {
         // Regression test: both utcDate and parseISODateParts passed the parsed
         // year straight to Date.UTC, which coerces any year in 0-99 to

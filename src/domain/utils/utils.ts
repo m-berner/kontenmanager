@@ -4,7 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {DATE, ERROR_CATEGORY} from "@/domain/constants";
+import {ERROR_CATEGORY} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import type {LogLevelType, NumberParseOptions} from "@/domain/types";
 
@@ -390,9 +390,14 @@ export function utcMs(isoDate: string): number {
  * refused the app's own backup.
  */
 function isoSortKey(isoDate: string): number {
-    return isValidISODate(isoDate)
-        ? utcDate(isoDate).getTime()
-        : Number.NEGATIVE_INFINITY;
+    // An arithmetic key from one allocation-free parse: only the order
+    // matters, and YYYYMMDD orders exactly like the date. Validating with
+    // isValidISODate and then parsing again with utcDate made every comparison
+    // ~10x slower, which the full-store sort in initializeRecords (boot,
+    // account switch, import) and the per-stock sorts behind portfolio.active
+    // pay on every call.
+    const key = isoDateKey(isoDate);
+    return key < 0 ? Number.NEGATIVE_INFINITY : key;
 }
 
 /**
@@ -453,6 +458,44 @@ export function winLossClass(value: number): string {
 }
 
 /**
+ * A strict `YYYY-MM-DD` date (the shape of `DATE.ISO_DATE_REGEX`, plus a real
+ * month and a day that exists in it) as the number `YYYYMMDD`, or `-1`.
+ *
+ * Read character by character, with no regex, split or Date: it runs for both
+ * operands of every comparison in a date sort (see `isoSortKey`). The month
+ * length is computed rather than taken from a Date, which would also remap
+ * two-digit years (see `utcFromParts`).
+ *
+ * @param iso - The string to check.
+ * @returns `YYYYMMDD`, or `-1` if `iso` is not a valid ISO date.
+ */
+function isoDateKey(iso: string): number {
+    if (typeof iso !== "string" || iso.length !== 10 || iso.charCodeAt(4) !== 45 || iso.charCodeAt(7) !== 45) {
+        return -1;
+    }
+    const digit = (i: number): number => {
+        const code = iso.charCodeAt(i) - 48;
+        return code >= 0 && code <= 9 ? code : NaN;
+    };
+    const year = digit(0) * 1000 + digit(1) * 100 + digit(2) * 10 + digit(3);
+    const month = digit(5) * 10 + digit(6);
+    const day = digit(8) * 10 + digit(9);
+    // A non-digit makes its field NaN, which every range check below rejects;
+    // the year has no range check, so it is tested explicitly.
+    if (Number.isNaN(year) || !(month >= 1 && month <= 12)) {
+        return -1;
+    }
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const daysInMonth = month === 2
+        ? (isLeap ? 29 : 28)
+        : (month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31);
+    if (!(day >= 1 && day <= daysInMonth)) {
+        return -1;
+    }
+    return year * 10000 + month * 100 + day;
+}
+
+/**
  * Parses an ISO-formatted date string and extracts its year, month, and day components.
  *
  * @param iso - A string in the ISO date format (YYYY-MM-DD).
@@ -461,22 +504,9 @@ export function winLossClass(value: number): string {
 function parseISODateParts(
     iso: string
 ): { year: number; month: number; day: number } | null {
-    if (!DATE.ISO_DATE_REGEX.test(iso)) {
+    const key = isoDateKey(iso);
+    if (key < 0) {
         return null;
     }
-
-    const [year, month, day] = iso.split("-").map((v) => Number(v));
-    if (!(month >= 1 && month <= 12)) {
-        return null;
-    }
-
-    // Day 0 of the following month = last day of `month`. Built via
-    // utcFromParts so the leap-year check uses the real year, not Date.UTC's
-    // 1900+yy remapping of two-digit years — see that helper's doc comment.
-    const daysInMonth = utcFromParts(year, month + 1, 0).getUTCDate();
-    if (!(day >= 1 && day <= daysInMonth)) {
-        return null;
-    }
-
-    return {year, month, day};
+    return {year: Math.floor(key / 10000), month: Math.floor(key / 100) % 100, day: key % 100};
 }
