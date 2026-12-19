@@ -312,6 +312,31 @@ describe("useOnlineStockData", () => {
         expect(byId(3)?.mValue).toBe(70);
     });
 
+    // fetchExchangesData returns [] on abort instead of throwing, so an abort
+    // during the extra rate fetch used to write the GBP quote unconverted
+    // over the converted value already shown.
+    it("loadOnlineData throws AbortError and writes nothing when aborted during the extra rate fetch", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        stocks.items = [createSampleStock({cID: 1, cISIN: "GB123", mValue: 100})];
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [{id: 1, isin: "GB123", min: "80", rate: "80", max: "80", cur: "GBP"}],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([]);
+        const controller = new AbortController();
+        fetchExchangesData.mockImplementationOnce(async () => {
+            controller.abort();
+            return [];
+        });
+
+        await expect(useOnlineStockData(t).loadOnlineData(1, {signal: controller.signal}))
+            .rejects.toMatchObject({name: "AbortError"});
+        expect(stocks.items[0].mValue).toBe(100);
+    });
+
     it("loadOnlineData fetches no extra rate when every quote is in USD, EUR or the account currency", async () => {
         const stocks = useStocksStore();
         const settings = useSettingsStore();

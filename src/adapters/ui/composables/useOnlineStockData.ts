@@ -315,6 +315,15 @@ export function useOnlineStockData(t: TFunction) {
             quotableStocks.map((stock, i) => quoteCurrencyOf(stock, minRateMaxResponse.data[i]?.cur)),
             options?.signal
         );
+        // fetchExchangesData settles per code and so returns [] on abort
+        // instead of throwing. Without this, an abort during that wait went on
+        // to write every non-USD/EUR quote unconverted, over a value that was
+        // already converted. Same AbortError the quote fetch above throws.
+        if (options?.signal?.aborted) {
+            const err = new Error("Aborted");
+            err.name = "AbortError";
+            throw err;
+        }
 
         // `quotableStocks`, not `pageStocks` — see the note at the filter: `i`
         // indexes `minRateMaxResponse.data`, which was built from this array.
