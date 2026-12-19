@@ -103,7 +103,17 @@ export function createTransactionManager(connection: DatabaseConnection) {
 
         ensureConnected();
 
-        const tx = connection.getDatabase().transaction(stores, mode);
+        // `transaction()` throws synchronously when the browser has already
+        // force-closed the connection but `onclose` hasn't fired yet
+        // (InvalidStateError), or for an unknown store (NotFoundError). It runs
+        // before the try below, so without this the caller got a raw
+        // DOMException instead of TRANSACTION_FAILED like every other failure.
+        let tx: IDBTransaction;
+        try {
+            tx = connection.getDatabase().transaction(stores, mode);
+        } catch (err) {
+            throw wrapTransactionError(err, stores, mode);
+        }
 
         // Set up timeout if specified
         const timeoutHandle = options.timeout

@@ -135,6 +135,21 @@ describe("TransactionManager", () => {
         expect(isAppError(caught)).toBe(true);
     });
 
+    it("wraps a synchronous transaction() failure in a TRANSACTION_FAILED AppError", async () => {
+        // The connection was force-closed but onclose hasn't fired yet.
+        transactionMock.mockImplementation(() => {
+            throw new DOMException("The database connection is closing.", "InvalidStateError");
+        });
+        const manager = createTransactionManager(connection);
+        const operation = vi.fn();
+
+        const caught: unknown = await manager.execute("accounts", "readonly", operation).catch((e: unknown) => e);
+
+        expect(isAppError(caught)).toBe(true);
+        expect(isAppError(caught) && caught.code).toBe(ERROR_DEFINITIONS.SERVICES.DATABASE.TRANSACTION_FAILED.CODE);
+        expect(operation).not.toHaveBeenCalled();
+    });
+
     it("aborts the transaction once the configured timeout elapses", async () => {
         vi.useFakeTimers();
         const manager = createTransactionManager(connection);
