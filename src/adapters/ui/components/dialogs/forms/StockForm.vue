@@ -45,6 +45,26 @@ const ISIN_RULES = [
   t("validators.isinRules.duplicate")
 ];
 
+/**
+ * On the update path a value equal to the stored one passes unchecked: import
+ * and the repository legitimately store a stock with no ISIN or symbol, and
+ * the add-time rules made such a record impossible to save at all — see
+ * `acceptUnchanged`.
+ */
+const storedStock = () => (props.isUpdate ? records.stocks.getById(stockFormData.id) : null);
+
+const isinRulesFor = () => {
+  const rules = validationAdapter.isinRules(ISIN_RULES, (isin) =>
+      records.stocks.isDuplicate(isin, props.isUpdate ? stockFormData.id : undefined));
+  return props.isUpdate ? validationAdapter.acceptUnchanged(rules, () => storedStock()?.cISIN) : rules;
+};
+
+const symbolRulesFor = () => {
+  const rules = validationAdapter.symbolRules(SYMBOL_RULES, (symbol) =>
+      records.stocks.isDuplicateSymbol(symbol, props.isUpdate ? stockFormData.id : undefined));
+  return props.isUpdate ? validationAdapter.acceptUnchanged(rules, () => storedStock()?.cSymbol) : rules;
+};
+
 let isinUpdateSeq = 0;
 
 const onUpdateIsin = async () => {
@@ -98,7 +118,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
           v-model="stockFormData.isin"
           :counter="12"
           :label="t('components.dialogs.forms.stockForm.isinLabel')"
-          :rules="validationAdapter.isinRules(ISIN_RULES, (isin) => records.stocks.isDuplicate(isin, props.isUpdate ? stockFormData.id : undefined))"
+          :rules="isinRulesFor()"
           autofocus
           variant="outlined"
           @update:model-value="onUpdateIsin"/>
@@ -116,7 +136,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
         <v-text-field
             v-model="stockFormData.symbol"
             :label="t('components.dialogs.forms.stockForm.symbolLabel')"
-            :rules="validationAdapter.symbolRules(SYMBOL_RULES, (symbol) => records.stocks.isDuplicateSymbol(symbol, props.isUpdate ? stockFormData.id : undefined))"
+            :rules="symbolRulesFor()"
             required
             variant="outlined"/>
       </v-col>

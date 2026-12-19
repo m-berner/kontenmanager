@@ -7,6 +7,7 @@
 import {describe, expect, it, vi} from "vitest";
 import {ref} from "vue";
 import {
+    acceptUnchanged,
     cleanString,
     countRules,
     createRule,
@@ -410,6 +411,31 @@ describe("validationAdapter", () => {
 
             expect(rules[3]("")).toBe(true);
             expect(isDuplicate).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("acceptUnchanged", () => {
+        const run = (rules: ReturnType<typeof isinRules>, v: unknown) =>
+            rules.map((rule) => rule(v)).find((r) => r !== true) ?? true;
+        const isin = isinRules(["required", "length", "format", "country", "luhn", "duplicate"]);
+
+        // An imported stock with no ISIN has no cISIN key at all.
+        it("passes a blank field when the stored value is blank or absent", () => {
+            expect(run(isin, "")).toBe("required");
+            expect(run(acceptUnchanged(isin, () => undefined), "")).toBe(true);
+            expect(run(acceptUnchanged(isin, () => ""), "")).toBe(true);
+        });
+
+        it("passes an unchanged invalid stored value, compared without whitespace", () => {
+            const swift = swiftRules(["required", "length", "format"]);
+            expect(run(swift, "BAD")).not.toBe(true);
+            expect(run(acceptUnchanged(swift, () => "BAD"), " BAD ")).toBe(true);
+        });
+
+        it("still checks a changed value in full", () => {
+            const rules = acceptUnchanged(isin, () => undefined);
+            expect(run(rules, "US0378331006")).toBe("luhn");
+            expect(run(rules, VALID_ISIN)).toBe(true);
         });
     });
 });

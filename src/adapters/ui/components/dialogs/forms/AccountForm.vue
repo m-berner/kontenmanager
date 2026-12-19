@@ -51,6 +51,22 @@ const swiftLabel = ref<string>(groupedLabel(accountFormData.swift));
 const ibanLabel = ref<string>(groupedLabel(accountFormData.iban));
 
 /**
+ * On the update path a SWIFT equal to the stored one passes unchecked:
+ * `validateAccount` stores `cSwift` without a format check (an imported account
+ * may carry a blank or malformed one), and the add-time rules made such an
+ * account impossible to edit — currency, depot flag, logo — until a valid SWIFT
+ * was entered. See `acceptUnchanged`.
+ */
+const swiftRules = computed(() =>
+    props.isUpdate
+        ? validationAdapter.acceptUnchanged(
+            validationAdapter.swiftRules(SWIFT_RULES),
+            () => records.accounts.getById(accountFormData.id)?.cSwift
+        )
+        : validationAdapter.swiftRules(SWIFT_RULES)
+);
+
+/**
  * Validation rules for the IBAN field — **none on the update path.**
  *
  * The field is `:disabled` there because an IBAN is the account's identity
@@ -164,7 +180,7 @@ log("COMPONENTS DIALOGS FORMS AccountForm: setup");
       v-model="accountFormData.swift"
       :counter="11"
       :label="`${t('components.dialogs.forms.accountForm.swiftLabel')}${swiftLabel}`"
-      :rules="validationAdapter.swiftRules(SWIFT_RULES)"
+      :rules="swiftRules"
       autofocus
       variant="outlined"
       @update:model-value="onUpdateSwift"/>
