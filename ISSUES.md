@@ -1,288 +1,218 @@
-# ISSUES — full src/ audit 2026-12-19
+# ISSUES — full src/ audit, second pass 2026-12-19
 
 ## Scope & method
 
-A full deep read of `src/`, done inline with no subagents, on branch `dev-809` at `4508eea`.
-**Report-only: nothing was fixed.** No tests were run, `test:e2e` included. Every finding is
-tagged:
+A report-only audit (nothing fixed in the audit itself; see *Fix status* below), read inline with no subagents, on branch `dev-809` at
+`ee1e742`. It follows the first pass of the same day, whose 11 findings were fixed in
+`5f8e89c..ee1e742`; that register is in git history (`git show ee1e742:ISSUES.md`).
 
-- **Verified**: the defect follows directly from the code quoted, with no assumptions about
-  runtime state.
-- **Reasoned**: the failure scenario depends on runtime behavior (a browser API, Vuetify, a
-  remote page's markup) that I inferred but did not run.
+This pass covered two things:
 
-Read in full: `domain/` (logic, validation, rules, utils, url, formMapper, importExport
-validator, duplicates, referentialIntegrity), `app/usecases/` (accounts, bookings, stocks,
-bookingTypes, backup import/export and their helpers), the driven adapters (database adapter,
-transaction manager, base/stock/account/booking repositories, fetch adapter, http client and
-cache, provider utils, all six quote providers, import/export adapter), the UI stores
-(runtime, portfolio, stocks, bookings, settings, recordsHub, accounts, bookingTypes,
-accounting), composables (companyQuoteLoader, holdingSweep, stockQuoteRefresh,
-useOnlineStockData, useImportDialog, useMenu, useHeaderBarActions, bookingSearch,
-useKeyboardShortcuts, currencyParsing), views (AppIndex, HomeContent, CompanyContent,
-TitleBar), the booking, stock, account and booking-type dialogs and forms, ShowAccounting,
-ShowWinLoss, ShowDividend, FadeInStock, the single-tab guard and the background entrypoint.
+1. **Every file the first pass listed as a coverage gap**, read line by line: the migrator,
+   connection manager, health checker, all of `batchOperations.ts`, the booking-type
+   repository, `wstreetIndexes.ts`, `wstreetMaterials.ts`, the plugins (`i18n`, `router`,
+   `currencySync`, `themeSync`), the entrypoints (`app.ts`, `options.ts`, `errorHandling.ts`),
+   `OptionsIndex.vue`, `InfoBar.vue`, `HeaderBar.vue`, `FooterBar.vue`, `DynamicList.vue`, the
+   alerts store, and the alert, browser, storage, task and favicon adapters, plus
+   `useExportDialog.ts`.
+2. **A fresh review of the first pass's own fixes**, traced through their callers. One of them
+   turned out to be incomplete (N1).
 
-Not read line by line (see the coverage gaps at the end): the migrator, connection manager and
-health checker, batchOperations past line 140, the theme, i18n and router plugins, the
-options page, the footer bar and info bar views, and the alert, favicon and task adapters.
+Tags: **Verified** means the defect follows from the code cited alone. **Reasoned** means the
+failure scenario depends on runtime behavior (browser event timing) that I inferred but did
+not run.
 
 ## Summary
 
 | # | Severity | Tag | Area | Title |
 |---|----------|-----|------|-------|
-| F1 | Low | Verified | quotes/fnet | Zero bid or ask side halves the fnet quote |
-| F2 | Low | Reasoned | quotes/goyax | A "52" anywhere in a row marks it as the 52-week range |
-| F3 | Low | Verified | quotes | Every `$` currency is treated as USD; other currencies go unconverted |
-| F4 | Low | Verified | bookings list | Bookings list order drifts from date order |
-| F5 | Low | Verified | import | Backup import accepts non-positive or non-numeric record ids |
-| F6 | Low | Verified | validation | Valid IBANs from SEPA member Vatican City and other registry countries are rejected |
-| F7 | Low | Verified | usecases | `updateBookingTypeUsecase` lets a Buy/Sell/Dividend type be re-roled with no oversell or resolvability guard |
-| F8 | Low | Reasoned | settings | A stale echo from `storage.onChanged` can briefly revert a newer setting |
-| F9 | Info | Verified | validation | Name length rule ignores whitespace; the counter does not |
-| F10 | Info | Verified | accounting | Accounting year dropdown is unsorted; fees and taxes are always red |
-| F11 | Info | Verified | fnet | fnet drops non-EUR 52-week ranges |
+| N1 | Low | Reasoned | settings | The F8 echo fix does not cover `activeAccountId`, the setting it was meant for |
+| N2 | Low | Verified | navigation | The company view stays open for an account without a depot |
+| N3 | Low | Verified | options | Adding a currency pair in the options page never reaches the app tab, and the pair is not validated |
+| N4 | Info | Verified | market data | wstreet fetches all 25 index and material pages on every boot, whatever is selected |
+| N5 | Info | Verified | database | `repairDatabase` is unreachable, and would create dangling stock references if it ran |
+| N6 | Info | Verified | logging | `feedbackError` spreads a string `data` payload into one log key per character |
+| F3b | Low | Verified | quotes | *(carried over)* Quotes in GBP, CHF, CAD, … are shown unconverted |
 
-## Fix status (2026-12-19)
+## Fix status (2026-12-20)
 
-All 11 findings were worked on in the same session. `npm run check` passes: lint, i18n
-lint, vue-tsc, and 1139/1139 unit tests (20 of them new). `test:e2e` was not run.
+All seven are fixed, uncommitted at the time of writing. `npm run check` passes (1156/1156 unit
+tests). `test:e2e` was not run.
 
-| # | Status | What changed |
-|---|--------|--------------|
-| F1 | FIXED | `extractFnetMean` drops non-positive sides before averaging. Test added. |
-| F2 | FIXED | `isYearish` accepts "52" only as a "52 W…" label (`/\b52[\s-]*w/`). The test fails on the old code. |
-| F3 | PARTLY FIXED | `detectCurrency` now uses `parseCurrency`'s ordering (US$ → non-US dollars → bare `$`), so CAD/AUD/HKD/SGD/NZD are no longer converted with the USD rate. **Still open:** GBP, CHF and the other dollar currencies are shown unconverted. Converting them needs an FX-rate source for each currency, which is a design decision. |
-| F4 | FIXED | New `compareBookingsNewestFirst` (`domain/utils/utils.ts`), used by `initializeRecords` and the FIFO sort. The bookings store inserts a session add at its date position and moves a row when an update changes its date. Tests added. |
-| F5 | FIXED | `validateDataIntegrity` rejects ids that are present but not positive integers, before the wipe confirmation. Tests added. |
-| F6 | FIXED | The IBAN table now has all 89 registry countries. Lengths came from the Wikipedia IBAN table and were cross-checked: all 71 existing entries matched it. Tests use VA and RU. |
-| F7 | FIXED | `updateBookingTypeUsecase` returns a new `roleProtected` status when a stored type's role would change. UpdateBookingType shows the new message `updateBookingType.messages.roleProtected` (de and en). Tests added. |
-| F8 | FIXED | `updateSetting` records each value it writes, and `applyStorageChange` consumes a matching late echo instead of applying it. No-op and failed writes are not recorded. The test fails on the old code. |
-| F9 | FIXED | `stringLength` measures the stored form: trimmed, with inner whitespace collapsed. The test was updated. The locale point turned out to be a non-issue: the locale is set once at startup (`plugins/i18n.ts:160`) and never changes at runtime. |
-| F10 | FIXED, no test | Years are sorted newest first. Fees and taxes are colored by sign; I checked the convention: `calculateSumFees` negates `cFee`, so a cost is negative. No unit test, because no dialog is mounted anywhere in the unit tests. |
-| F11 | FIXED | The fnet range is read in the stock's own detected currency, and a range in any other currency still yields 0. Tests added. |
+| # | Fix | Tests |
+|---|-----|-------|
+| N1 | New settings-store methods `expectStorageEcho` / `cancelStorageEcho` register a direct `setStorage` write in the existing pending-echo list (now capped at 8 per key). `SettingsPort` exposes them as optional members, `toSettingsPort` forwards them, and all three `activeAccountId` writers use them: `setActiveAccountIdPersisted`, the import rollback and TitleBar. | settings store (announced echo ignored, cancelled one applied); portAdapters (forwarding; announce-before-write order; cancel + revert on failure) |
+| N2 | AppIndex watches `isInitialized`, `records.isDepot` and the current view, and does `router.replace("/")` when the company view is open for a non-depot account. It is gated on `isInitialized` so a reload on `#/company` does not bounce a depot user before the records load. | none (AppIndex is not mounted in any unit test) |
+| N3 | DynamicList refuses a pair that is not two different three-letter codes, then fetches its rate **before** persisting and refuses a pair with no rate. The dead writes to the options page's own `runtime.infoExchanges` (in add and remove) are gone. In the app tab, the new `marketDataTopUp.ts` fetches every selected pair, index and material without a value; AppIndex calls it from a watcher on the three selection lists. New locale keys `components.dynamicList.invalidPair` / `noRate` (de/en). | marketDataTopUp (6 tests) |
+| N4 | `fetchIndexDataWstreet` / `fetchMaterialDataWstreet` take an optional `keys` filter. The boot fetch passes `settings.indexes` / `settings.materials`, and the N3 watcher fetches anything selected later. fnet still reads one overview page and ignores `keys`; the top-up writes only the keys it asked for. | wstreetIndexes, wstreetMaterials (`keys` filter, request count) |
+| N5 | `removeOrphanedRecords` keeps a stock or booking type that a surviving booking still references; for those two stores the bookings store joins the transaction. `fixIssues` still leaves `invalid_references` alone: its existing comment documents that as deliberate, since the only repair it knows is deleting bookings that hold real amounts. | healthChecker (referenced orphans kept) |
+| N6 | `feedbackError` spreads only a plain-object `data` and logs anything else whole under `data`. useMenu passes `{actionType}` / `{actionType, recordId}`. | alertAdapter (string kept whole, confirmed failing without the fix); useMenu expectations updated |
+| F3b | `useOnlineStockData` fetches a `${accountCurrency}${quoteCurrency}` rate (via `fetchExchangesData`, so through the HTTP cache) for each quote currency other than USD, EUR and the account's own currency on the page, and divides by it. It is fetched per load, keyed by the full pair, so an account switch cannot reuse a rate for the wrong currency. A currency with no rate keeps the old unconverted fallback and is logged. | useOnlineStockData (CAD/GBP converted, an unquoted NOK left as is; no extra request for USD/EUR) |
 
 ---
 
 ## Findings
 
-### F1 — Zero bid or ask side halves the fnet quote (Low, Verified)
+### N1 — The F8 echo fix does not cover `activeAccountId`, the setting it was meant for (Low, Reasoned)
 
-- **File:** [`/src/adapters/driven/fetch/providers/fnet.ts`](/src/adapters/driven/fetch/providers/fnet.ts) `extractFnetMean`, line 50
-- **Issue:** The function averages every number in the bid/ask string, zeros included.
-  `providerUtils.calculateMidQuote` was already fixed for this case: it ignores a non-positive
-  side. fnet still has its own copy of the averaging code, and that copy was not fixed.
-- **Failure scenario:** fnet shows `"0,00 / 100,00 EUR"`, which happens pre-market or when no
-  bid is quoted. The extracted rate is `50`, so the stock shows half its price. Depot value,
-  `mChange` and the win/loss column for that stock are all off by the same factor until the
-  next refresh. fnet is opt-in only (Akamai blocks it by default), so few users hit this.
-- **Fix direction:** Use `calculateMidQuote`, or filter `values` to `> 0` before averaging.
+- **Files:** [`/src/adapters/ui/stores/settings.ts`](/src/adapters/ui/stores/settings.ts)
+  (`updateSetting`, `addPendingEcho`, `applyStorageChange`);
+  the writers that bypass it:
+  [`/src/app/usecases/portAdapters.ts`](/src/app/usecases/portAdapters.ts) `setActiveAccountIdPersisted` (line 76),
+  [`/src/app/usecases/backup/import.ts`](/src/app/usecases/backup/import.ts) (the catch block's `setStorage` around line 250),
+  [`/src/adapters/ui/views/TitleBar.vue`](/src/adapters/ui/views/TitleBar.vue) line 224,
+  [`/src/app/usecases/accounts.ts`](/src/app/usecases/accounts.ts) line 242
+- **Issue:** Commit `5e0d4f0` made `updateSetting` record each value it writes, so that
+  `applyStorageChange` drops a late echo of that write. But **no `activeAccountId` write goes
+  through `updateSetting`**. They all call `setStorage` directly, either through
+  `setActiveAccountIdPersisted` or inline. The store's own `setActiveAccountId` setter, the
+  only path that would record the write, has no caller in `src/`. The fix therefore covers
+  the list and per-page settings, but not the import-rollback scenario that the first pass's
+  F8 was written for.
+- **Failure scenario:** An import sets `activeAccountId` to the backup's first account
+  (`setActiveAccountIdPersisted`), then fails. The catch block restores memory to the old id
+  and writes it back. If the echo of the first write arrives after memory was restored, it
+  differs from memory and is applied. The app briefly points at an account id that the
+  rollback removed, and AppIndex's watcher clears the page cache and starts an FX refresh for
+  it. The second echo then restores the old id.
+- **Fix direction:** Record the write in `setActiveAccountIdPersisted` (it would need an
+  `expectEcho`-style hook on the settings port), or route these writers through the store
+  setter.
 
-### F2 — A "52" anywhere in a row marks it as the 52-week range (Low, Reasoned)
+### N2 — The company view stays open for an account without a depot (Low, Verified)
 
-- **File:** [`/src/adapters/driven/fetch/providers/goyax.ts`](/src/adapters/driven/fetch/providers/goyax.ts) `extractGoyaxMinMax`, line 86
-- **Issue:** `isYearish = /\b(52|jahr|1\s*j)\b/i` matches the standalone number `52`
-  anywhere in the row text, not only the label "52 Wochen". A day-range row whose value
-  contains `52` as its own token passes the check. Examples: `"Tageshoch 52,30"` (`,` is a
-  word boundary) or `"Tief / Hoch 48,10 / 52"`.
-- **Failure scenario:** A stock trading around 52 € has a goyax day-range row such as
-  `"Tagesspanne 51,80 - 52,40"`. If that row comes before the real 52-week row, the day
-  low/high are stored as `mMin`/`mMax`. The company card then shows a misleading
-  52-week range.
-- **Fix direction:** Match against the label cell only, or use `/\b52\s*W/i`.
+- **Files:** [`/src/adapters/ui/views/HeaderBar.vue`](/src/adapters/ui/views/HeaderBar.vue) line 37
+  (`v-if="records.isDepot"` hides only the navigation link);
+  [`/src/adapters/ui/plugins/router.ts`](/src/adapters/ui/plugins/router.ts) (no guard on `/company`);
+  [`/src/adapters/ui/views/TitleBar.vue`](/src/adapters/ui/views/TitleBar.vue) (account switch)
+- **Issue:** The company view is meant for depot accounts: its link is hidden when
+  `records.isDepot` is false. But nothing navigates *away* from `/company` when the active
+  account stops being a depot. There is no route guard, and no watcher on `isDepot`
+  (grep: `router.push`/`replace` appear nowhere in `src/`).
+- **Failure scenario:** On the company view, the user switches the account in the title bar
+  to one without a depot. The page stays on `/company` and shows that account's stocks (or an
+  empty table). The header keeps offering "add stock", "fade in stock" and "update quotes",
+  and the depot chip stays visible. A stock can be added to a non-depot account, which has no
+  Buy/Sell types, so it can never hold a position. The same state appears after a reload on
+  `#/company` with a non-depot account active, since the hash route is restored.
+- **Fix direction:** Watch `records.isDepot` (or add a `beforeEnter` guard) and redirect to
+  `/` when it is false.
 
-### F3 — Every `$` currency is treated as USD; other currencies go unconverted (Low, Verified)
+### N3 — Adding a currency pair in the options page never reaches the app tab, and the pair is not validated (Low, Verified)
 
-- **Files:** [`/src/adapters/driven/fetch/providerUtils.ts`](/src/adapters/driven/fetch/providerUtils.ts)
-  `detectCurrency`, line 88–89, used by wstreet, goyax, fnet and ard;
-  [`/src/adapters/ui/composables/useOnlineStockData.ts`](/src/adapters/ui/composables/useOnlineStockData.ts)
-  lines 273–281
+- **File:** [`/src/adapters/ui/components/DynamicList.vue`](/src/adapters/ui/components/DynamicList.vue) `addItem`
 - **Issue:**
-  1. `detectCurrency` returns `"USD"` for any string that contains `$`, so `CA$`, `A$`,
-     `HK$`, `S$` and `NZ$` all become USD. The sibling `parseCurrency`, which only acheck
-     uses, already separates them with an ordered pattern list.
-  2. In `useOnlineStockData`, the divisor falls back to `1` for any currency other than
-     USD or EUR. A GBP, CHF or CAD quote is shown unconverted, under the account's own
-     currency symbol.
-- **Failure scenario:** A Canadian stock quoted as `"CA$ 45,00"` on a EUR account is divided
-  by the USD rate, which gives the wrong price. A London quote in GBp or GBP is shown as the
-  same number of euros. Depot totals inherit the error.
-- **Note:** Point 2 is documented as a known limitation in `providerUtils`. It is listed here
-  because point 1 makes it worse: the quote gets a confidently wrong conversion instead of
-  none.
+  1. After persisting the new pair, `addItem` fetches its rate and writes it into
+     `runtime.infoExchanges`. That component only runs on the options page
+     (`OptionsIndex.vue`), which has its own Pinia instance (`entrypoints/options.ts`). Nothing
+     on the options page reads `infoExchanges`, so the fetched rate is thrown away. The app
+     tab receives the new `settings.exchanges` through `storage.onChanged`, but its own
+     `infoExchanges` is filled only at boot (`appAdapter.fetchExternalData`). Its InfoBar shows
+     the new pair with an empty value until the app is reloaded.
+  2. The pair is persisted **before** the fetch, and the fetch result is not used to accept
+     or reject it. An arbitrary string such as `"FOO"` is stored, and later boots request it
+     every time.
+- **Failure scenario:** The user adds `EURCHF` in the options page while the app tab is open.
+  The app's info bar gains an "EURCHF" entry with no number. If the user mistypes `EURCHFF`,
+  it is saved anyway.
+- **Fix direction:** Validate the pair's shape (six letters from known ISO codes) before
+  persisting. Make the app tab fetch rates for pairs that appear in `settings.exchanges`
+  without a value, for example with a watcher in AppIndex.
 
-### F4 — Bookings list order drifts from date order (Low, Verified)
+### N4 — wstreet fetches all 25 index and material pages on every boot, whatever is selected (Info, Verified)
 
-- **Files:** [`/src/app/usecases/bookings.ts`](/src/app/usecases/bookings.ts) line 139
-  (`add(..., true)` prepends), line 193 (`update` keeps the row in place);
-  [`/src/domain/logic.ts`](/src/domain/logic.ts) lines 716–719 (`initializeRecords` sort);
-  [`/src/adapters/ui/views/HomeContent.vue`](/src/adapters/ui/views/HomeContent.vue)
-  (table has no sortable headers, so it renders the store's order)
-- **Issue:** The table relies on the store's order, but three code paths keep that order in
-  different ways:
-  1. A new booking is always prepended, whatever its date.
-  2. An edited booking keeps its position after its date changes.
-  3. On load the bookings are sorted by date only, with no `cID` tie-break. Same-day
-     bookings come out in IndexedDB key order, which differs from the session order
-     where the newest is on top. `calculateInvestByStockId` (line 193) does use `cID`
-     as a tie-break, so the two sorts disagree.
-- **Failure scenario:** A user back-fills a booking dated last year. It appears at the top
-  of the list, above this month's bookings, until the next reload moves it. Two bookings on
-  the same day swap places after a reload.
-- **Fix direction:** Insert at the date-sorted position (or re-sort after add/update), and
-  add `|| b.cID - a.cID` to the `initializeRecords` comparator.
+- **Files:** [`/src/adapters/driven/fetch/providers/wstreetIndexes.ts`](/src/adapters/driven/fetch/providers/wstreetIndexes.ts) line 41,
+  [`/src/adapters/driven/fetch/providers/wstreetMaterials.ts`](/src/adapters/driven/fetch/providers/wstreetMaterials.ts) line 38,
+  called unconditionally from [`/src/adapters/driven/appAdapter.ts`](/src/adapters/driven/appAdapter.ts) line 671
+- **Issue:** Both iterate over **all** of `SETTINGS.INDEXES` (15) and `SETTINGS.MATERIALS`
+  (10), not over `settings.indexes` and `settings.materials`. With wstreet, the default
+  market-data provider, every app boot makes 25 page requests, even with the defaults (2 + 2
+  selected) or with nothing selected. fnet needs only one page per kind, so the cost is
+  specific to wstreet.
+- **Trade-off:** Fetching everything means a selection change in the options page shows up
+  in the app's info bar at once, without a re-fetch. That benefit could be kept by fetching
+  the selection at boot and fetching newly selected items on change (the same mechanism N3
+  needs).
 
-### F5 — Backup import accepts non-positive or non-numeric record ids (Low, Verified)
+### N5 — `repairDatabase` is unreachable, and would create dangling stock references if it ran (Info, Verified)
 
-- **File:** [`/src/domain/importExport/validator.ts`](/src/domain/importExport/validator.ts)
-  `checkUndefinedIds` (line 251, which uses `countUndefinedIds` at line 301),
-  `checkDuplicateIds` (line 220, which uses `collectDefinedIds` at line 282)
-- **Issue:** The only id check is `undefined`/`null`. An id of `0`, `-3`, `1.5` or `"7"`
-  passes. The duplicate check compares the raw values, so `"1"` and `1` are not treated as
-  duplicates.
-- **Failure scenario:** The backup is hand-edited or comes from a third-party tool.
-  - A stock with `cID: 0` gets imported. It collides with the in-memory placeholder stock
-    (id 0) and is filtered out of `portfolio.active` (`cID > 0`), so its bookings count
-    toward nothing visible.
-  - A booking with `cID: 0` can be imported, but every later edit goes through `save`'s
-    `cID > 0` branch as an *add*. That creates a duplicate record.
-  - A string id such as `"abc"` reaches IndexedDB as a key the store cannot use and fails
-    with an opaque `DataError`. That happens only after the user has confirmed the
-    destructive wipe. The atomic rollback keeps the old data, but the error message does
-    not name the bad record.
-- **Note:** Per the standing preference, do not import invalid rows and report them
-  afterwards. This should be a pre-confirmation rejection: `Number.isInteger(id) && id > 0`.
+- **File:** [`/src/adapters/driven/database/healthChecker.ts`](/src/adapters/driven/database/healthChecker.ts) `removeOrphanedRecords`, `fixIssues`
+- **Issue:** `databaseAdapter.repairDatabase` and `performHealthCheck` have no caller outside
+  the database layer, as several comments elsewhere already note. If a caller is added,
+  `removeOrphanedRecords(STOCKS)` deletes stocks whose account is missing without checking
+  whether any **remaining** booking references them. It also handles only `orphaned_records`
+  and silently skips `invalid_references`, then reports `success: true`.
+- **Note:** Recorded so that a future "repair database" button does not adopt this as is.
 
-### F6 — Valid IBANs from SEPA member Vatican City and other registry countries are rejected (Low, Verified)
+### N6 — `feedbackError` spreads a string `data` payload into one log key per character (Info, Verified)
 
-- **File:** [`/src/domain/validation/rules.ts`](/src/domain/validation/rules.ts) `IBAN_LENGTH_CODES`
-- **Issue:** The country table is missing countries from the SWIFT IBAN registry. These
-  include **VA** (Vatican City, 22, a SEPA member since 2019), plus BI, DJ, FK, HN, IQ, LY,
-  MN, NI, OM, RU, SC, SD, SO, ST, SV, TL and YE. `validateIBAN` returns
-  `INVALID_COUNTRY` for all of them.
-- **Failure scenario:** A user with a Vatican bank account (for example IOR) cannot create
-  the account at all. The IBAN field stays invalid, and OK does nothing.
-- **Note:** The lengths for the missing countries should be copied from the current SWIFT
-  registry rather than from memory.
+- **Files:** [`/src/adapters/driven/alertAdapter.ts`](/src/adapters/driven/alertAdapter.ts) `feedbackError`
+  (`{...((data as Record<string, unknown>) || {})}`);
+  [`/src/adapters/ui/composables/useMenu.ts`](/src/adapters/ui/composables/useMenu.ts) lines 394 and 403 pass `data: actionType`, which is a string
+- **Issue:** Spreading a string produces `{0: "d", 1: "e", 2: "l", …}`, so the log entry for a
+  failed row action is unreadable. Logging only; the user-facing alert is unaffected.
+- **Fix direction:** Pass `{data: {actionType}}`, or have `feedbackError` wrap non-object
+  `data` as `{data}`.
 
-### F7 — `updateBookingTypeUsecase` lets a Buy/Sell/Dividend type be re-roled with no oversell or resolvability guard (Low, Verified)
+### F3b — Quotes in GBP, CHF, CAD, … are shown unconverted (Low, Verified, carried over)
 
-- **File:** [`/src/app/usecases/bookingTypes.ts`](/src/app/usecases/bookingTypes.ts) lines 114–160
-- **Issue:** `deleteBookingTypeUsecase` refuses to delete a role-bearing type
-  (`roleProtected`, line 104). The update usecase only checks that the *new* role is unique
-  (line 137). It accepts a change **away** from Buy/Sell/Dividend to `OTHER`, and the move
-  from `OTHER` back to a role, with no checks:
-  - nothing stops an account from ending up with no Buy type, which is the same state
-    the delete guard prevents;
-  - there is no `findOversoldStocks` check, unlike save, delete, import and export.
-- **Failure scenario:** Re-roling an account's Buy type to OTHER drops every buy from the
-  holdings. All later sells now look oversold. Holdings show negative or zero, and **export
-  then refuses** (findOversoldStocks), so the user can no longer back up the account.
-- **Reachability:** The UI cannot do this today: `BookingTypeForm` has no role control, and
-  `UpdateBookingType` copies `cRole` from the stored item. So this is a defense-in-depth gap
-  in the usecase contract, not a live user path.
-
-### F8 — A stale echo from `storage.onChanged` can briefly revert a newer setting (Low, Reasoned)
-
-- **File:** [`/src/adapters/ui/stores/settings.ts`](/src/adapters/ui/stores/settings.ts) `applyStorageChange`, lines 237–252
-- **Issue:** The self-echo filter compares the echoed value with the *current* in-memory
-  value. Suppose two writes to the same key happen within one event-loop turn. Examples are
-  a fast double change of `stocksPerPage`, or `activeAccountId` being set and then reverted
-  on the import/account-switch error path. The echo of write A arrives when memory already
-  holds B. A ≠ B, so A is applied, then the echo of B restores B.
-- **Failure scenario:** For `activeAccountId`, AppIndex's watcher fires twice more than it
-  should: `clearStocksPages` runs and an FX refresh starts for the transient value. For
-  array settings, the UI flickers. No state is lost permanently, because the last echo
-  wins, but the extra side effects run.
-- **Fix direction:** Compare against `change.oldValue` as well. Or keep a per-key
-  "last written by this context" value and drop an echo that equals it.
-
-### F9 — Name length rule ignores whitespace; the counter does not (Info, Verified)
-
-- **Files:** [`/src/adapters/ui/validationAdapter.ts`](/src/adapters/ui/validationAdapter.ts)
-  `cleanString` (line 35), `stringLength` (line 107);
-  [`/src/adapters/ui/components/dialogs/forms/BookingTypeForm.vue`](/src/adapters/ui/components/dialogs/forms/BookingTypeForm.vue) line 87
-- **Issue:** `cleanString` strips **all** whitespace, including inner spaces, before
-  `stringLength` counts. The field's `:counter="32"` counts the raw text. So a name like
-  `"Zinsen Tagesgeld Bank XY 2026 Q4 extra"` shows `38/32` in red, yet passes validation. In
-  the other direction, `"A B"` counts as 2 characters.
-- **Related:** `NAME_RULES` and `SYMBOL_RULES` (StockForm lines 32–46) are built once at setup
-  with `t(...)`. A locale change while a dialog is open keeps the old-language messages.
-  Cosmetic.
-
-### F10 — Accounting year dropdown is unsorted; fees and taxes are always red (Info, Verified)
-
-- **File:** [`/src/adapters/ui/components/dialogs/ShowAccounting.vue`](/src/adapters/ui/components/dialogs/ShowAccounting.vue) line 37, lines 147–158
-- **Issue:**
-  1. The year list is `Array.from(records.bookings.bookedYears)`, which follows Set
-     insertion order, so it is effectively booking-list order, not sorted.
-  2. The fees and taxes rows always get `sumClass: "color-red"`, while every other row
-     colors by sign (`< 0`). A net tax refund, which is a positive sum, shows red.
-- **Note:** Point 2 depends on the sign convention for `sumTaxes`/`sumFees`; check that
-  before changing it.
-
-### F11 — fnet drops non-EUR 52-week ranges (Info, Verified)
-
-- **File:** [`/src/adapters/driven/fetch/providers/fnet.ts`](/src/adapters/driven/fetch/providers/fnet.ts) line 107
-- **Issue:** `/[\d.]+,\d+(?=\s*EUR)/g` requires a trailing `EUR`, so a USD-quoted range
-  yields `DEFAULT_VALUE` for min and max. This is documented in the comment at line 88, and
-  listed here only for completeness next to F1 and F3.
+- **File:** [`/src/adapters/ui/composables/useOnlineStockData.ts`](/src/adapters/ui/composables/useOnlineStockData.ts) lines 273–281
+- **Issue:** Open from the first pass. `945c9eb` stopped non-US dollar quotes from being
+  converted with the USD rate, but any quote currency other than USD/EUR still gets divisor 1.
+  It is shown as the same number in the account's currency. A real fix needs an FX rate for
+  each such currency (source, refresh, divisor plumbing), which is a design decision.
 
 ---
 
+## Review of the first pass's fixes
+
+| Fix | Result |
+|-----|--------|
+| F1 fnet zero side (`5f8e89c`) | Correct. One usable side is returned as is; both zero → `DEFAULT_VALUE` → the fetcher rejects. |
+| F11 fnet range currency (`f004e43`) | Correct. The currency is detected before the range is filtered; the old EUR behavior is unchanged. |
+| F3 `detectCurrency` (`945c9eb`) | Correct for its scope. `DOLLAR_CURRENCIES` is defined later in the module but read only at call time. The rest of F3 is still open (F3b). |
+| F2 goyax label (`b8283d1`) | Correct. "Jahreshoch" still does not match `\bjahr\b`, as before; that is an unchanged limitation, not a regression. |
+| F4 bookings order (`225d034`) | Correct. `insertSorted` is used only for session adds (`prepend = true`). Bulk loads append and are sorted once. An update moves a row only when its date changed. |
+| F5 import ids (`e15f30e`) | Correct. Rejected in `validateDataIntegrity`, which runs before the wipe confirmation. |
+| F6 IBAN table (`9b75ff6`) | Correct. 89 entries, and every existing length was unchanged. |
+| F7 booking-type role (`1352487`) | Correct. `BookingTypeForm.onSelect` copies `cRole` from the stored item (line 48), so a normal rename sends the unchanged role and passes. |
+| F8 settings echo (`5e0d4f0`) | **Incomplete**, see N1. Correct for writers that use `updateSetting`. |
+| F9 length rule (`10f2bb0`) | Correct. Measures the same normalized form `normalizeBookingTypeName` stores. |
+| F10 accounting (`8b95b92`) | Correct. `calculateSumFees`/`calculateSumTaxes` negate the signed fields, so a cost is negative. |
+
 ## Checked and found correct
 
-Areas I traced with specific failure hypotheses that did **not** hold:
-
-- **FIFO lot logic:** `calculateInvestByStockId` (newest lots held) is consistent with
-  `getRealizedWinLossByStockId`. `findOversoldSaleIds`'s 0.1-share tolerance is intentional
-  (user decision).
-- **Oversell guards:** present on save, delete, export and import.
-- **Import pipeline:** validate → integrity → normalize → duplicates → oversold → confirm →
-  rollback snapshot → atomic import → `records.init`. Rollback restores on failure.
-  `existingCounts` in `useImportDialog` is only used as a boolean, so it is not a bug.
-- **Export:** refuses when there are no accounts, when referential checks fail, or when
-  stocks are oversold. It checks the size limit and verifies the round trip
-  (`verifyExportIntegrity`).
-- **Quote claims and freshness** (`runtime.claimStocks`, `isStockClaimCurrent`,
-  `markStocksLoaded`, the never-reset generation counter) and the FX refresh ordering
-  (pages cleared in the same tick as the divisor write).
-- **`httpClient` retry and timeout handling, `httpCache` LRU eviction, `parseOnvistaDates`.**
-- **StockForm:** the ISIN auto-fill is guarded against out-of-order responses by
-  `isinUpdateSeq`. UpdateStock passes `previousIsin` correctly to
-  `refreshQuoteIfIsinChanged`.
-- **AccountForm:** IBAN is disabled on update and has no rules there, so the
-  locked-account bug cannot recur. SWIFT uses `acceptUnchanged`. The duplicate IBAN check
-  uses the cleaned, uppercased value.
-- **UpdateBooking:** tax and fee pairs are split by sign correctly, and a `DATE.ISO`
-  placeholder exDate becomes `""`.
-- **TitleBar:** stale account switches are discarded by `accountUpdateSeq`. The failure path
-  reverts to `lastConfirmedAccountId` and reloads its records. The connection probe has an
-  abort controller and a sequence guard.
-- **`useMenu`:** destructive actions confirm first. A "confirmation already open" error
-  maps to cancel. `openLink` goes through `sanitizeExternalUrl` and opens with
-  `noopener,noreferrer`.
-- **`useHeaderBarActions`:** the update-quote controller aborts the previous run, and the
-  `finally` block always balances begin/end of loading and download.
-- **Single-tab guard and background:** survivor choice is consistent (lowest id) across
-  `ensureSingleAppTab`, `closeDuplicateAppTab` and the toolbar click. Errors fail open, which
-  is intentional.
-- **`importExportAdapter`:** empty file, oversize file, invalid JSON and non-object JSON
-  are all rejected before validation.
-- **`validateISIN`:** the Luhn digit expansion and doubling direction are correct.
-  **`sanitizeExternalUrl`:** allows only http(s) and rejects URLs with credentials.
-- **CurrencyInput:** the blur emit is safe, because clicking OK blurs the field first and
-  Enter does not submit.
+- **Migrator:** the v30 credit/debit collapse uses `debit − credit`, which matches
+  `formMapper`'s `feeDebit − feeCredit`. The v28 role backfill keeps one Buy/Sell/Dividend per
+  account in cursor (`cID`) order. A failing `cursor.update` is not `preventDefault`ed, so it
+  aborts the whole version-change transaction (fail-safe).
+- **Connection manager:** `onblocked` marks the attempt abandoned, and a late `onsuccess`
+  closes the handle instead of installing it. `onversionchange` closes and clears the
+  connection, and `app.ts` shows a sticky notice.
+- **Batch operations:** `executeAtomic` runs every descriptor in one readwrite transaction.
+  The builder only drops operations that were actually executed, so operations queued during
+  `execute` survive.
+- **Bootstrap:** `ensureSingleAppTab` runs before mount, and a failure renders a localized
+  fallback with a Retry button. The options entry loads settings itself, because it never
+  runs the app bootstrap.
+- **`getUserLocale`:** an unusual language tag falls back to `en-US`. The locale is fixed
+  for the session, so the setup-time rule messages cannot go stale.
+- **Browser adapter downloads:** the blob URL is revoked on a terminal state, on `pagehide`,
+  or after the lifetime timer. A terminal event that arrives before the id is known is
+  handled.
+- **Alerts:** rate limiting, sticky de-duplication, and the "confirmation already open"
+  rejection.
+- **InfoBar:** material prices are divided by `curUsd`, which is 1 on a USD account, so the
+  conversion is right in both account currencies.
+- **`useExportDialog`:** the filename is rebuilt at click time; the preview refreshes every
+  60 s and its timer is cleared on unmount.
 
 ## Coverage gaps
 
-- Not read line by line: `database/migrator.ts`, `connectionManager.ts`, `healthChecker.ts`,
-  `batchOperations.ts` past line 140, `bookingTypeRepository.ts`, `repositoryFactory.ts`,
-  `wstreetIndexes.ts`, `wstreetMaterials.ts`, the plugins (`i18n`, `router`, `vuetify`,
-  `themeSync`, `currencySync`), `OptionsIndex.vue` and its tabs, `InfoBar.vue`,
-  `FooterBar.vue`, `HeaderBar.vue` template, `AlertOverlay.vue`, `alertAdapter.ts`,
-  `faviconAdapter.ts`, `taskAdapter.ts`, `useExportDialog.ts`, `errorHandling.ts`.
-  Earlier full-coverage rounds found these quiet, but their git mtimes were not checked this
-  round.
-- F2 and F8 depend on live markup and on cross-context event timing. Neither was
-  reproduced.
+- Not re-read this pass, because the first pass covered them and they have not changed
+  since: the domain logic, usecases, stores, composables and dialogs listed in the first
+  register. `vuetify.ts` (icon/theme tables), `components.ts`, `CheckboxGrid.vue`,
+  `AlertOverlay.vue`, `DotMenu.vue`, `MenuItem.vue` and the selector components were only
+  skimmed.
+- N1 depends on the relative timing of `storage.local.set` resolution and `onChanged`
+  delivery, which was not reproduced.
