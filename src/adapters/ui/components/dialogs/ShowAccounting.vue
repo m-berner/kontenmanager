@@ -34,7 +34,9 @@ const selected = ref<number | null>(COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS
 const yearEntries = computed(() => {
   const years = [
     COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS_ID,
-    ...Array.from(records.bookings.bookedYears)
+    // Newest first, explicitly: a Set iterates in insertion order, which is
+    // the bookings array's order — not reliably date order for every caller.
+    ...Array.from(records.bookings.bookedYears).sort((a, b) => b - a)
   ];
 
   // Only offered when such bookings exist, so the selector gains an entry that
@@ -148,13 +150,16 @@ const summaryEntries = computed(() => {
       name: t("components.dialogs.showAccounting.fees"),
       sum: fees,
       nameClass: HIGHLIGHT_NAME_CLASS,
-      sumClass: "color-red"
+      // By sign like every other row. Fees and taxes are signed the way
+      // resolveAccountingTotal adds them (a cost is negative), so a net refund
+      // is positive and used to be shown in red regardless.
+      sumClass: fees < 0 ? "color-red" : ""
     });
     result.push({
       name: t("components.dialogs.showAccounting.taxes"),
       sum: taxes,
       nameClass: HIGHLIGHT_NAME_CLASS,
-      sumClass: "color-red"
+      sumClass: taxes < 0 ? "color-red" : ""
     });
   }
   result.push({
