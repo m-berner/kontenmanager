@@ -106,37 +106,82 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
   guards fail closed; `:key` uniqueness in DotMenu/ContentCard/CheckboxGrid/
   DynamicList/ShowAccounting.
 
-## Unconfirmed / not fixed (no concrete reachable failure)
+## Follow-up: the "Unconfirmed" list, investigated item by item
 
-- `updateBookingTypeUsecase` accepts a role change buy/sell/dividend → other
-  without an oversell check; BookingTypeForm has no role control.
-- Import uppercases `cISIN`/`cSymbol`: two legacy same-account stocks differing
-  only in case would hit `stocks_uk3`/`uk4` and roll back with a generic error.
-- `checkDuplicateBookingTypeRoles` keys on raw `cAccountNumberID` — mixed
-  string/number ids in a hand-edited backup only.
-- `fetchExchangesData` `data-rate` regex would cut a thousands-grouped rate
-  ("17,432.5") — no such rendering observed.
-- `transactionManager.waitForCompletion` rejects with a null `tx.error` while a
-  request error bubbles — diagnostics only, still wrapped as TRANSACTION_FAILED.
-- Provider "none" → real provider, or a failed FX refresh, while on /company:
-  only the visible rows are refetched; other holding pages keep no/old-divisor
-  quotes in the depot total (banner shows for the failure case).
-- `settings.applyStorageChange` echo of an earlier write briefly reverting a
-  later one — timing not demonstrated.
-- After a sort during the mount sweep, the visible-row refresh bumps the same
-  page number's generation, discarding the sweep's (default-order) page; rows
-  that moved off-screen stay unquoted until visited — inherent to the
-  page-number-keyed generation, not changed by M1's fix.
-- `MenuItem.vue:44` uses class `menu-item`, defined nowhere — an unused hook
-  with no visible effect.
-- `AddStock.vue`'s comment says `res.page` is the page the stock lands on; it is
-  the viewed page. Harmless (the refresh names the stock by id).
-- Dialog titles (`defineExpose({title: t(...)})`) and ShowAccounting year labels
-  don't follow a locale switch while the dialog is open — cosmetic.
-- Everything on round 5's "Unconfirmed" list still applies unchanged.
+Every lead from this round's and round 5's "Unconfirmed" lists was traced to
+either a concrete failure (fixed below) or a reason it cannot occur.
+
+### Fixed
+
+- **F1 — Medium: a quote-provider or FX change on /company left the other
+  holding pages' quotes stale.** `CompanyContent.vue`'s `[curUsd, curEur]`
+  watcher re-fetched only the visible rows; other pages kept no quote (after
+  provider "none" → a real one) or quotes converted with the old divisors, and
+  the depot chip summed them. The watcher now also runs the holding-page sweep
+  (extracted as `sweepHoldingPages`) after the visible refresh.
+- **F2 — Low: `detectNumberFormat` read a lone comma with 4+ fraction digits as
+  English grouping** (`"1,3105"` → 13105, `"0,12345"` → 12345). English grouping
+  has exactly 3 digits after a comma, so a lone comma is now always a German
+  decimal. Tradegate already hit this in production (worked around by pinning
+  `"de"`), and a test in `providerUtils.test.ts` asserted the wrong reading.
+- **F3 — Low: import refused colliding identifiers only after the wipe was
+  confirmed.** New `findDuplicateIdentifiers` (domain) runs on the normalized
+  backup before any confirmation: an IBAN on two accounts, or an ISIN/symbol
+  twice in one account, including pairs that collide only after the import
+  strips spaces/uppercases. They used to pass every check and fail later with
+  an opaque ConstraintError (rolled back, but after the user agreed to
+  destroy their data).
+- **F4 — Low: `checkDuplicateBookingTypeRoles` keyed on the raw
+  `cAccountNumberID`**, so `"1"` and `1` counted as two accounts, while the import
+  coerces both to account 1 (two Buy types → the second's bookings ignored).
+  Now Number-coerced.
+- **F5 — Low: a canceled "Save as" dialog was reported as an export error.**
+  Firefox rejects `downloads.download()` with "Download canceled by the user"
+  (Mozilla's saveAs test pins the text); `writeBufferToFile` now resolves
+  `false` for it and the export usecase returns `cancelled: true`.
+- **F6 — Low: `transactionManager.waitForCompletion` lost the failing request's
+  error.** `tx.error` is still null while a request error bubbles; the
+  rejection now takes the error event's target's `error`.
+- **F7 — Low: non-numeric legacy (pre-30) tax/fee Credit/Debit fields skipped
+  the import's numeric check** and were coerced to 0; the ten legacy names are
+  now checked like the current fields.
+- **F8 — Low (dead code / comment):** removed the undefined `menu-item` class
+  from `MenuItem.vue`; corrected `AddStock.vue`'s comment on `res.page` (the
+  viewed page, not the landing page; the stock is fetched by id).
+
+### Confirmed not reachable / not a bug
+
+- `updateBookingTypeUsecase` role change buy/sell/dividend → other: the role
+  is copied from the loaded record (`BookingTypeForm.vue:48`); no UI edits it.
+- `settings.applyStorageChange` echo: echoes arrive in write order, so the last
+  one always carries the final value; losing a value needs two more user
+  actions inside the few-ms echo window.
+- Dialog titles / ShowAccounting labels not following a locale switch: the
+  locale is set once at startup from the browser UI language (`i18n.ts:160`);
+  nothing switches it at runtime.
+- goyax `extractLastNumber` taking a trailing date: the live page (checked
+  2026-12-19, SAP) matches only tier 2, whose "1 Jahr" cells are plain prices
+  ("219,55" / "127,52").
+- migrator `backfillBookingTypeRoles` collision with an explicit role: needs a
+  pre-v28 DB with explicit `cRole` values, which no pre-v28 build could write.
+- Legacy role guess by cID 1/2/3: left alone per the standing decision not to
+  re-touch import role invariants.
+
+### Still unconfirmed
+
+- `fetchExchangesData` `data-rate` regex and thousands grouping: fx-rate.net
+  answers 403 to a plain request, so its live markup could not be checked;
+  stripping commas could break a decimal-comma rendering, so nothing changed.
+- fnet `"(e)"` date suffix / index title containment: moot while finanzen.net
+  returns 403.
+- After a sort, the visible refresh and the sweep share page-number-keyed
+  generations, so rows that a sort moved off-screen can stay unquoted until
+  visited — inherent to that keying.
 
 ## Coverage gaps / caveats
 
+- Follow-up fixes: `npm run check` green (1066/1066). F2–F7 have regression
+  tests; F1 (CompanyContent) has none, like M1/M2.
 - Static reading, then fixes verified with the unit gate (1056/1056,
   `test:typescript`, `lint`, `lint:i18n`). L1, M3 and L2 have new regression
   tests; L1's was confirmed to fail without the fix.
