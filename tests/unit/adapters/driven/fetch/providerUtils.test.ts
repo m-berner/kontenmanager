@@ -79,6 +79,20 @@ describe("adapters/driven/fetch/providerUtils", () => {
         it("returns an empty string (not a default) when no currency marker is found", () => {
             expect(detectCurrency("123.45")).toBe("");
         });
+
+        // A bare `includes("$")` used to classify every dollar currency as
+        // USD, so these quotes were converted with the USD rate.
+        it("does not report non-US dollar currencies as USD", () => {
+            expect(detectCurrency("CA$ 45,00")).toBe("CAD");
+            expect(detectCurrency("A$ 12,00")).toBe("AUD");
+            expect(detectCurrency("HK$ 80,00")).toBe("HKD");
+            expect(detectCurrency("S$ 3,10")).toBe("SGD");
+            expect(detectCurrency("NZ$ 5,00")).toBe("NZD");
+        });
+
+        it("still reads US$ as USD although it contains S$", () => {
+            expect(detectCurrency("US$ 10,00")).toBe("USD");
+        });
     });
 
     describe("parseCurrency", () => {
