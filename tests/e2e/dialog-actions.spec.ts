@@ -811,7 +811,7 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
 
             const alertOverlay = page.locator(".v-overlay").filter({has: page.locator(".v-alert")});
             await expect(alertOverlay).toBeVisible({timeout: 10_000});
-            await expect(alertOverlay).toContainText(/(No URL configured|Keine externe URL konfiguriert)/i);
+            await expect(alertOverlay).toContainText(/(No external URL configured|Keine externe URL konfiguriert)/i);
             await closeAllAlerts(page);
 
             expect(popupOpened).toBe(false);

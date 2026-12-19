@@ -90,7 +90,7 @@ account balance displays (`calculateTotalSum`, which subtracts fees and taxes
 unconditionally for every booking regardless of `isDepot`), producing two disagreeing
 totals for the same account on screen at once.
 
-The Sum row is labeled **Verrechnungskonto** / **Settlement account** (key
+The Sum row is labeled **Verrechnungskonto** / **Clearing account** (key
 `showAccounting.sum`). Below it, and only when the account has at least one Sell
 booking (in any year — so a depot keeps the row in every year selection while a plain
 bank account never shows a 0.00 row), comes one more pinned row: **Aktienhandel

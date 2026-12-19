@@ -118,12 +118,12 @@
         "confirmCancel": "Cancel",
         "confirmExistingDataWarning": "(Existing data will be deleted before the import).",
         "confirmUndatedTitle": "Bookings without a date",
-        "confirmUndatedWarning": "{count} of {total} booking(s) in this backup have no valid booking date.\n\nSuch bookings are counted in the \"Total\" figures but in no single year, and in the accounting overview they appear only under \"No date\".\n\nImport them anyway?",
+        "confirmUndatedWarning": "{count} of {total} booking(s) in this backup have no valid booking date.\n\nSuch bookings are counted in the \"Total\" figures but in no single year, and in the booking results they appear only under \"No date\".\n\nImport them anyway?",
         "messages": {
           "invalidSuffix": "Invalid filename",
           "emptyFile": "The file is empty.",
           "fileToLarge": "The backup file is too large.",
-          "oversold": "Import cancelled: for these stocks, a sale sells more shares than were held on its date. Please correct the backup file. Your existing data has not been changed.",
+          "oversold": "Import canceled: for these stocks, a sale sells more shares than were held on its date. Please correct the backup file. Your existing data has not been changed.",
           "importInfo": {
             "account": "account(s)",
             "booking": "booking(s)",
@@ -136,7 +136,7 @@
         "title": "Booking results",
         "nameLabel": "Booking type",
         "sumLabel": "Amount",
-        "sum": "Settlement account",
+        "sum": "Clearing account",
         "fees": "Stock trading fees",
         "taxes": "Stock trading taxes",
         "winLoss": "Stock trading gain/loss",
@@ -154,7 +154,7 @@
         "noDataText": "No dividends received yet"
       },
       "showWinLoss": {
-        "title": "Win/loss overview",
+        "title": "Gain/loss overview",
         "dateLabel": "Sale date",
         "countLabel": "Count",
         "proceedsLabel": "Sale proceeds",
@@ -181,7 +181,7 @@
         "bookingTypeLabel": "Booking type",
         "messages": {
           "success": "Booking type updated",
-          "noId": "Missing ID",
+          "noId": "Record has no ID",
           "noSelection": "No booking type was selected",
           "duplicate": "Booking type already exists",
           "roleConflict": "Another booking type already has this role"
@@ -221,7 +221,7 @@
       "messages": {
         "delete": "Record has been deleted",
         "noDelete": "The record could not be deleted because bookings are assigned to it.",
-        "noLink": "No URL configured",
+        "noLink": "No external URL configured",
         "invalidCode": "Invalid error code",
         "confirmDeleteTitle": "Confirm deletion",
         "confirmDeleteBooking": "Permanently delete this booking?",
@@ -350,7 +350,7 @@
         "menuItems": {
           "delete": "Delete company",
           "dividend": "Dividend overview",
-          "winLoss": "Win/loss overview",
+          "winLoss": "Gain/loss overview",
           "update": "Update company",
           "link": "Open external link"
         },
@@ -394,7 +394,7 @@
         {
           "subTitle": "Stocks & Portfolio",
           "content": [
-            "The Company view provides a specialized table for managing your stock positions; use the three-dot menu on each row to edit or delete a company, view dividends received or the win/loss overview, or open its external link.",
+            "The Company view provides a specialized table for managing your stock positions; use the three-dot menu on each row to edit or delete a company, view dividends received or the gain/loss overview, or open its external link.",
             "Use 'Hide' in a company's edit dialog to remove it from the Company view without deleting its history; use 'Show company' in the header to bring it back.",
             "The Info Bar at the top shows live market data, including exchange rates, indexes, and commodity prices.",
             "In the Company view, the title bar displays the total value of your portfolio ('Depot account')."
