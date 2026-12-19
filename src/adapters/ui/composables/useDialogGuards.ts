@@ -106,13 +106,15 @@ export function useDialogGuards(
      *
      * @param isConnected - Current connection status.
      * @param showSystemNotification - Function to present user information consistently across the app.
-     * @param errorMessage - Message to show if disconnected.
+     * @param errorMessage - Optional detail line shown below the localized
+     *        "connection failed" headline. Every dialog passes a translated one;
+     *        there is deliberately no hardcoded English default here.
      * @returns A promise resolving to true if connected.
      */
     async function ensureConnected(
         isConnected: boolean,
         showSystemNotification: ShowSystemNotificationFn,
-        errorMessage = "Database is not connected"
+        errorMessage?: string
     ): Promise<boolean> {
         try {
             taskAdapter.ensureConnected(isConnected, errorMessage);
@@ -123,10 +125,13 @@ export function useDialogGuards(
                 {error: serializeError(err)},
                 "warn"
             );
-            await showSystemNotification("Composables useDialogGuards", [
+            // The first argument becomes the notification's first line, so it
+            // must be user-facing text: it used to be the internal module name
+            // "Composables useDialogGuards", shown verbatim to the user.
+            await showSystemNotification(
                 resolveMessage("xx_db_connection_err"),
-                errorMessage
-            ]);
+                errorMessage ? [errorMessage] : []
+            );
             return false;
         }
     }

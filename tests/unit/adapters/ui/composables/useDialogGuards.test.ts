@@ -65,6 +65,55 @@ describe("useDialogGuards", () => {
         }, "custom-id");
     });
 
+    describe("submitGuard's connection gate", () => {
+        const disconnectedDeps = {
+            ...deps,
+            taskAdapter: {
+                ...deps.taskAdapter,
+                ensureConnected: () => {
+                    throw new Error("not connected");
+                }
+            }
+        };
+
+        // The first argument of showSystemNotification becomes the
+        // notification's first line. It used to be the internal module name
+        // "Composables useDialogGuards", shown verbatim to the user.
+        it("notifies with localized text only, and skips the operation", async () => {
+            const showSystemNotification = vi.fn().mockResolvedValue(undefined);
+            const operation = vi.fn().mockResolvedValue(undefined);
+            const {submitGuard} = useDialogGuards(undefined, disconnectedDeps);
+
+            await submitGuard({
+                skipValidation: true,
+                isConnected: false,
+                connectionErrorMessage: "No database connection",
+                showSystemNotification,
+                operation
+            });
+
+            expect(operation).not.toHaveBeenCalled();
+            expect(showSystemNotification).toHaveBeenCalledWith(
+                "xx_db_connection_err",
+                ["No database connection"]
+            );
+        });
+
+        it("adds no hardcoded detail line when the caller passes none", async () => {
+            const showSystemNotification = vi.fn().mockResolvedValue(undefined);
+            const {submitGuard} = useDialogGuards(undefined, disconnectedDeps);
+
+            await submitGuard({
+                skipValidation: true,
+                isConnected: false,
+                showSystemNotification,
+                operation: vi.fn().mockResolvedValue(undefined)
+            });
+
+            expect(showSystemNotification).toHaveBeenCalledWith("xx_db_connection_err", []);
+        });
+    });
+
     describe("submitGuard's form validation gate", () => {
         // formRef must be the *already-unwrapped* form instance (a plain
         // {validate} object), not a Ref wrapping one - this is what
