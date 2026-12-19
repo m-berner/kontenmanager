@@ -80,10 +80,15 @@ watch(
 // The company view is for depot accounts: HeaderBar hides its link when
 // `records.isDepot` is false. But nothing used to navigate AWAY from it, so
 // switching the title-bar account to one without a depot — or reloading on
-// `#/company` with such an account active — left the company page open,
-// still offering add-stock / fade-in / update-quotes for an account that can
-// never hold a position. Gated on `isInitialized`: before the records load,
-// `isDepot` is false for every account and would bounce a depot user too.
+// `#/company` with such an account active — left the company page open, with
+// its add-stock / fade-in / update-quotes actions. For an account created
+// without a depot the list is empty, and a stock added there could never be
+// bought (it has no Buy/Sell booking types). An account whose depot was
+// switched off later still keeps its stocks and types — turning `cWithDepot`
+// off deletes nothing — and this redirect deliberately hides those too:
+// "no depot" means "no company view", as the hidden header link already
+// implies. Gated on `isInitialized`: before the records load, `isDepot` is
+// false for every account and would bounce a depot user too.
 const router = useRouter();
 watch(
     [isInitialized, () => records.isDepot, () => runtime.getCurrentView],
