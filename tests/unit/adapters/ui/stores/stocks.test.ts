@@ -96,6 +96,30 @@ describe("Stocks + Portfolio Stores", () => {
         expect((stocks.active[0] as StockItem).mPortfolio).toBeUndefined();
     });
 
+    describe("update keeps or drops the quote fields", () => {
+        const quoted = {mMin: 90, mValue: 100, mMax: 110};
+
+        it("keeps the quote when the ISIN is unchanged", () => {
+            const stocks = useStocksStore();
+            stocks.items = [createSampleStock({...quoted})];
+
+            stocks.update(createSampleStock({cCompany: "Renamed"}));
+
+            expect(stocks.items[0]).toMatchObject({cCompany: "Renamed", ...quoted});
+        });
+
+        // The row id is unchanged, so nothing on screen re-fetches: re-attaching
+        // the old quote kept showing the previous security's price.
+        it("drops the quote when the ISIN changed", () => {
+            const stocks = useStocksStore();
+            stocks.items = [createSampleStock({...quoted})];
+
+            stocks.update(createSampleStock({cISIN: "DE0007164600"}));
+
+            expect(stocks.items[0]).toMatchObject({cISIN: "DE0007164600", mMin: 0, mValue: 0, mMax: 0});
+        });
+    });
+
     it("portfolio.active enriches with portfolio/invest/deleteable and sorts", () => {
         const stocks = useStocksStore();
         const bookings = useBookingsStore();

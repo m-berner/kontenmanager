@@ -20,6 +20,7 @@ import BaseDialogForm from "@/adapters/ui/components/dialogs/forms/BaseDialogFor
 import StockForm from "@/adapters/ui/components/dialogs/forms/StockForm.vue";
 import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
 import {createStockFormManager, provideStockFormManager} from "@/adapters/ui/composables/useForms";
+import {useOnlineStockData} from "@/adapters/ui/composables/useOnlineStockData";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
@@ -32,6 +33,7 @@ const stockForm = createStockFormManager();
 provideStockFormManager(stockForm);
 const {stockFormData, mapStockFormToDb, reset: resetForm} = stockForm;
 const {submitGuard, isLoading} = useDialogGuards(t);
+const {refreshOnlineData} = useOnlineStockData(t);
 const {databaseAdapter, browserAdapter, alertAdapter, repositories} = useAdapters();
 const baseDialogRef = ref<typeof BaseDialogForm | null>(null);
 
@@ -91,6 +93,7 @@ const onClickOk = async (): Promise<void> => {
     errorTitle: t("components.dialogs.onClickOk"),
     operation: async () => {
       const stock = mapStockFormToDb(activeAccountId.value) as StockDb;
+      const previousIsin = records.stocks.getById(stock.cID as number)?.cISIN ?? "";
       await updateStockUsecase(
           {
             repositories,
@@ -104,6 +107,23 @@ const onClickOk = async (): Promise<void> => {
           t("components.dialogs.updateStock.title"),
           t("components.dialogs.updateStock.messages.success")
       );
+
+      // An ISIN correction drops the row's quote (`stocks.update`), and the
+      // row's id is unchanged, so `CompanyContent.onCurrentItems` won't
+      // re-fetch it: fetch the new security's quote now, isolated from the
+      // committed save exactly like AddStock's post-save refresh.
+      if ((stock.cISIN ?? "") !== previousIsin) {
+        runtime.beginDownload();
+        runtime.beginStockLoading();
+        try {
+          await refreshOnlineData(runtime.stocksPage, {stockIds: [stock.cID as number]});
+        } catch (refreshErr) {
+          log("COMPONENTS DIALOGS UpdateStock: post-save quote refresh failed", refreshErr, "warn");
+        } finally {
+          runtime.endStockLoading();
+          runtime.endDownload();
+        }
+      }
     }
   });
 };
