@@ -32,12 +32,9 @@ const serviceLabels = (item: ServiceName): string => {
   if (override !== undefined) {
     return override;
   }
-  const service = FETCH.PROVIDERS[item];
-  if (service !== undefined && service?.NAME !== undefined) {
-    return service.NAME;
-  } else {
-    return "Label not found";
-  }
+  // Falls back to the key, like MarketDataServiceSelector. The fallback used
+  // to be the hardcoded English "Label not found", shown untranslated.
+  return FETCH.PROVIDERS[item]?.NAME ?? item;
 };
 
 log("COMPONENTS ServiceSelector: setup");

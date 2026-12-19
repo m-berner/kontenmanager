@@ -46,7 +46,7 @@ const handleItemClick = async (item: MenuItemData) => {
     // this only catches truly unexpected failures. Highlights are still
     // cleared via `finally` below either way.
     log("COMPONENTS DotMenu: action failed", err, "error");
-    await alertAdapter.feedbackError(t("components.dotMenu.actionFailedTitle"), err, {data: item.action});
+    await alertAdapter.feedbackError(t("components.dotMenu.actionFailedTitle"), err, {data: {action: item.action, recordId: props.recordId}});
   } finally {
     clearAllHighlights();
   }
