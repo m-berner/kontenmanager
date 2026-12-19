@@ -90,6 +90,27 @@ describe("Bookings Store", () => {
         expect(bookingsStore.investByStockId(1, bookingTypes)).toBe(1000);
     });
 
+    // The per-stock getters read a by-stock grouping, built once per bookings
+    // change instead of scanning every booking per call. It must follow adds,
+    // a booking moved to another stock, and removals.
+    it("per-stock getters follow bookings that are added, moved to another stock and removed", () => {
+        const bookingsStore = useBookingsStore();
+        const bookingTypes = [{cID: 42, cName: "Buy", cAccountNumberID: 1, cRole: "buy" as const}];
+        bookingsStore.add({...sampleBooking, cID: 1, cBookingTypeID: 42, cStockID: 1});
+        bookingsStore.add({...sampleBooking, cID: 2, cBookingTypeID: 42, cStockID: 2});
+
+        expect(bookingsStore.portfolioByStockId(1, bookingTypes)).toBe(10);
+        expect(bookingsStore.portfolioByStockId(2, bookingTypes)).toBe(10);
+
+        bookingsStore.update({...sampleBooking, cID: 2, cBookingTypeID: 42, cStockID: 1});
+        expect(bookingsStore.portfolioByStockId(1, bookingTypes)).toBe(20);
+        expect(bookingsStore.hasStockID(2)).toBe(false);
+
+        bookingsStore.remove(1);
+        expect(bookingsStore.portfolioByStockId(1, bookingTypes)).toBe(10);
+        expect(bookingsStore.hasStockID(1)).toBe(true);
+    });
+
     describe("bookedYears / hasUndatedBookings", () => {
         // The read path never re-validates: databaseAdapter.getAccountRecords
         // returns raw IndexedDB rows, so a legacy row can carry any string here.

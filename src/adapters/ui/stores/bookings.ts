@@ -101,9 +101,31 @@ export const useBookingsStore = defineStore("bookings", function () {
         return items.value.some((entry: BookingDb) => entry.cBookingTypeID === ident);
     });
 
+    /**
+     * The bookings grouped by stock id, each group in `items` order.
+     *
+     * Built once per bookings change. `portfolio.active` calls the three
+     * per-stock getters below for every active stock, and it re-evaluates
+     * whenever any stock field changes — every quote write — so each call used
+     * to scan the whole booking history: O(stocks × bookings) per quote
+     * refresh. A group keeps the bookings' relative order, so the FIFO
+     * calculations give the same result on it as on the full list.
+     */
+    const bookingsByStockId = computed((): Map<number, BookingDb[]> => {
+        const groups = new Map<number, BookingDb[]>();
+        for (const entry of items.value) {
+            const group = groups.get(entry.cStockID);
+            if (group) group.push(entry);
+            else groups.set(entry.cStockID, [entry]);
+        }
+        return groups;
+    });
+
+    const bookingsOfStock = (ident: number): BookingDb[] => bookingsByStockId.value.get(ident) ?? [];
+
     /** Checks if any bookings are associated with a specific stock. */
     const hasStockID = computed(() => (ident: number): boolean => {
-        return items.value.some((entry: BookingDb) => entry.cStockID === ident);
+        return bookingsByStockId.value.has(ident);
     });
 
     /**
@@ -164,7 +186,7 @@ export const useBookingsStore = defineStore("bookings", function () {
      * @returns The quantity currently held.
      */
     const portfolioByStockId = computed(() => (ident: number, bookingTypes: BookingTypeDb[]) => {
-        return calculatePortfolioByStockId(items.value, ident, bookingTypes);
+        return calculatePortfolioByStockId(bookingsOfStock(ident), ident, bookingTypes);
     });
 
     /**
@@ -175,7 +197,7 @@ export const useBookingsStore = defineStore("bookings", function () {
      * @returns The total invested amount currently bound to the position.
      */
     const investByStockId = computed(() => (ident: number, bookingTypes: BookingTypeDb[]) => {
-        return calculateInvestByStockId(items.value, ident, bookingTypes);
+        return calculateInvestByStockId(bookingsOfStock(ident), ident, bookingTypes);
     });
 
     /**
