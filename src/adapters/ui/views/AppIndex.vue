@@ -56,13 +56,6 @@ watch(() => settings.stocksPerPage, () => runtime.clearStocksPages());
 
 const isInitialized = ref(false);
 
-// The company view is for depot accounts: HeaderBar hides its link when
-// `records.isDepot` is false. But nothing used to navigate AWAY from it, so
-// switching the title-bar account to one without a depot — or reloading on
-// `#/company` with such an account active — left the company page open,
-// still offering add-stock / fade-in / update-quotes for an account that can
-// never hold a position. Gated on `isInitialized`: before the records load,
-// `isDepot` is false for every account and would bounce a depot user too.
 // The info-bar selection is edited on the options page (a separate context).
 // The boot fetch covers only what was selected at boot, so fetch whatever is
 // selected now but has no value — see marketDataTopUp.ts.
@@ -84,6 +77,13 @@ watch(
     }
 );
 
+// The company view is for depot accounts: HeaderBar hides its link when
+// `records.isDepot` is false. But nothing used to navigate AWAY from it, so
+// switching the title-bar account to one without a depot — or reloading on
+// `#/company` with such an account active — left the company page open,
+// still offering add-stock / fade-in / update-quotes for an account that can
+// never hold a position. Gated on `isInitialized`: before the records load,
+// `isDepot` is false for every account and would bounce a depot user too.
 const router = useRouter();
 watch(
     [isInitialized, () => records.isDepot, () => runtime.getCurrentView],

@@ -318,12 +318,6 @@ export function createAlertAdapter() {
     };
 }
 
-/**
- * Normalizes various error types into a single string message.
- *
- * @param error - The error to normalize (string, Error, AppError, etc.).
- * @returns A newline-separated string of error messages.
- */
 /** A `{...}` literal (or null-prototype object), not an array, Error or other class instance. */
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
     if (typeof value !== "object" || value === null) return false;
@@ -331,6 +325,12 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
     return proto === Object.prototype || proto === null;
 }
 
+/**
+ * Normalizes various error types into a single string message.
+ *
+ * @param error - The error to normalize (string, Error, AppError, etc.).
+ * @returns A newline-separated string of error messages.
+ */
 function normalizedError(error: string | Error | unknown): string {
     let messages: string[] = [];
     if (isAppError(error)) {
