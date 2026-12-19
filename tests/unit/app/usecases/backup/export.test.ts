@@ -35,7 +35,7 @@ function makeDeps(overrides: Partial<{
     };
     const getAllRecords = vi.fn().mockResolvedValue(records);
 
-    const writeBufferToFile = vi.fn().mockResolvedValue(undefined);
+    const writeBufferToFile = vi.fn().mockResolvedValue(true);
 
     const deps: ExportDatabaseUsecaseDeps = {
         databaseAdapter: {getAllRecords},
@@ -166,6 +166,21 @@ describe("usecases/backup/export", () => {
         expect(confirmLargeFile).toHaveBeenCalledTimes(1);
         expect(notifyEstimatedSize).not.toHaveBeenCalled();
         expect(writeBufferToFile).not.toHaveBeenCalled();
+        expect(res.cancelled).toBe(true);
+    });
+
+    // A canceled "Save as" dialog is the user's decision, like declining the
+    // large-file confirmation — not an export failure.
+    it("reports a canceled save dialog as cancelled, not as an error", async () => {
+        const {deps, writeBufferToFile} = makeDeps();
+        writeBufferToFile.mockResolvedValueOnce(false);
+
+        const res = await exportDatabaseUsecase(deps, {
+            filename: "backup.json",
+            confirmLargeFile: vi.fn(),
+            notifyEstimatedSize: vi.fn()
+        });
+
         expect(res.cancelled).toBe(true);
     });
 

@@ -89,7 +89,8 @@ export interface BookingTypeRepositoryPort {
 
 export interface BrowserPort {
     manifest: () => { version: string };
-    writeBufferToFile: (_buffer: string, _filename: string) => Promise<void>;
+    /** Resolves `false` when the user canceled the "Save as" dialog. */
+    writeBufferToFile: (_buffer: string, _filename: string) => Promise<boolean>;
 }
 
 export interface DatabaseAccountsPort {

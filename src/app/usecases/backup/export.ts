@@ -154,7 +154,9 @@ export async function exportDatabaseUsecase(
         await input.notifyEstimatedSize(estimatedSize);
     }
 
-    await deps.browserAdapter.writeBufferToFile(exportData, input.filename);
+    const written = await deps.browserAdapter.writeBufferToFile(exportData, input.filename);
     deps.runtime.resetTeleport();
-    return {estimatedSizeKb: estimatedSize, cancelled: false};
+    // A canceled "Save as" dialog is the same outcome as declining the large-
+    // file confirmation above: nothing written, nothing to report.
+    return {estimatedSizeKb: estimatedSize, cancelled: !written};
 }

@@ -64,6 +64,25 @@ describe("browserAdapter.writeBufferToFile", () => {
         expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:mock-url");
         expect(onChangedListeners).toHaveLength(0);
     });
+
+    // Firefox rejects with this text when the user cancels the "Save as"
+    // dialog ("Always ask where to save files"); it used to surface as an
+    // export error.
+    it("resolves false and releases the blob URL when the user cancels the save dialog", async () => {
+        downloadMock.mockRejectedValueOnce(new Error("Download canceled by the user"));
+        const adapter = createBrowserAdapter();
+
+        await expect(adapter.writeBufferToFile("{}", "backup.json")).resolves.toBe(false);
+        expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:mock-url");
+        expect(onChangedListeners).toHaveLength(0);
+    });
+
+    it("still throws for a download that fails for any other reason", async () => {
+        downloadMock.mockRejectedValueOnce(new Error("Invalid filename"));
+        const adapter = createBrowserAdapter();
+
+        await expect(adapter.writeBufferToFile("{}", "backup.json")).rejects.toBeTruthy();
+    });
 });
 
 describe("browserAdapter.isAppTabUrl", () => {

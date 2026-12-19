@@ -413,12 +413,14 @@ async function windowsUpdate(
  *
  * @param buffer - The string content to save.
  * @param filename - The target filename.
+ * @returns `true` once the download has started, `false` if the user canceled
+ *   the "Save as" dialog.
  * @throws {AppError} If the filename is empty or the browser API call fails.
  */
 async function writeBufferToFile(
     buffer: string,
     filename: string
-): Promise<void> {
+): Promise<boolean> {
     if (!filename || filename.trim() === "") {
         throw appError(
             ERROR_DEFINITIONS.USE_BROWSER.I.CODE,
@@ -505,8 +507,19 @@ async function writeBufferToFile(
             filename
         });
         if (terminalBeforeIdKnown.has(downloadId)) cleanup();
+        return true;
     } catch (err) {
         cleanup();
+        // With Firefox set to "Always ask where to save files", the download
+        // opens a "Save as" dialog, and canceling it REJECTS with "Download
+        // canceled by the user" (Mozilla's own saveAs test pins that text).
+        // That is the user's decision, not a failure: reported as one, a
+        // deliberate cancel ended in an "export failed" alert. Matched
+        // loosely — the wording has varied across versions.
+        if (/cancell?ed by the user/i.test(err instanceof Error ? err.message : String((err as {message?: unknown})?.message ?? err))) {
+            log("SERVICES browser: download canceled by the user", {filename}, "info");
+            return false;
+        }
         throw appError(
             ERROR_DEFINITIONS.USE_BROWSER.J.CODE,
             ERROR_CATEGORY.BROWSER_API,
