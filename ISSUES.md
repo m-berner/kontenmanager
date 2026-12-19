@@ -111,6 +111,6 @@
 
 ## Coverage gaps / caveats
 - Static reading only; `test:e2e` not run.
-- `i18n-lint.mjs` checks a template-literal key exactly only if each `${expression}` has a
-  string-literal union type, otherwise only as a pattern; a key assembled by concatenation is not
-  seen.
+- `i18n-lint.mjs` checks a key built from a template literal or (added after this round) a `+`
+  chain exactly only if each non-literal part has a string-literal union type, otherwise only as
+  a pattern; a key assembled any other way (`join()`, `replace()`, ...) is not seen.
