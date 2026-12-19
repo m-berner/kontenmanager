@@ -146,9 +146,10 @@ issues found in ... audit` commits):
      that traced out to be intentional/already-fixed; this prevents the next round from
      re-investigating the same dead end from scratch.
    - "Coverage gaps / caveats" — anything skipped, any tool's known blind spot (e.g. `i18n-lint.mjs`
-     checks a template-literal key exactly only if each `${expression}` has a string-literal union
-     type, otherwise only as a pattern; a key assembled by string concatenation or any other
-     non-literal way is not seen at all), whether tests/e2e were run this pass.
+     checks a key built from a template literal or a `+` chain exactly only if each non-literal
+     part has a string-literal union type, otherwise only as a pattern; a key assembled any other
+     way, e.g. with `join()` or `replace()`, is not seen at all), whether tests/e2e were run this
+     pass.
    This file is the audit's durable record independent of whether every fix lands in the same
    session — a re-audit should read it first rather than starting blind.
 

@@ -16,6 +16,8 @@
 //      "add" | "update"), so every combination can be checked exactly.
 //   2. Non-literal key arguments whose type is a union of string literals,
 //      e.g. t(titleKey) with titleKey: TranslationKeyType.
+//      Keys built with `+` are read the same way, as static text and
+//      typed expressions.
 //   3. Keys held in plain variables or object fields: every string literal
 //      anywhere in the code that has the shape of a gui.json key
 //      (`<top-level namespace>.<segment>...`) is reported, whatever it is
@@ -224,6 +226,71 @@ export function collectKeySources(root, namespaces) {
       templates.push({template: node.getText(sf).slice(1, -1), where: where(node, probeLine), parts, values});
     };
 
+    // A key built with `+`, e.g. t("views." + name + "Content.title"), as the
+    // same static/expression parts a template literal has: string literals
+    // (and template literals inside the chain) give static text, every other
+    // operand is an expression resolved by its type. Literal operands are
+    // marked so the key-shaped literal check below does not also report a
+    // fragment such as "views.home" as a missing key.
+    const concatLeaves = new Set();
+    const seenConcats = new Set();
+    const isConcat = (node) => ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
+    const unwrap = (node) => {
+      while (ts.isParenthesizedExpression(node)) node = node.expression;
+      return node;
+    };
+    const concatOperands = (node) => {
+      node = unwrap(node);
+      return isConcat(node) ? [...concatOperands(node.left), ...concatOperands(node.right)] : [node];
+    };
+    const isStaticText = (node) => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+    const addConcat = (node, probeLine) => {
+      node = unwrap(node);
+      // A call argument is handled at the call, with the right line; the
+      // visit then reaches the same chain again as a plain expression.
+      if (seenConcats.has(node)) return;
+      seenConcats.add(node);
+      const operands = concatOperands(node);
+      if (!operands.some((o) => isStaticText(o) || ts.isTemplateExpression(o))) return; // numeric +
+      const parts = [""];
+      const values = [];
+      const addExpression = (expr) => {
+        parts.push(expr.getText(sf), "");
+        values.push(literalValues(checker.getTypeAtLocation(expr)));
+      };
+      for (const operand of operands) {
+        if (isStaticText(operand)) {
+          concatLeaves.add(operand);
+          parts[parts.length - 1] += operand.text;
+        } else if (ts.isTemplateExpression(operand)) {
+          seenTemplates.add(operand);
+          parts[parts.length - 1] += operand.head.text;
+          for (const span of operand.templateSpans) {
+            addExpression(span.expression);
+            parts[parts.length - 1] += span.literal.text;
+          }
+        } else {
+          addExpression(operand);
+        }
+      }
+      if (parts.length === 1) {
+        exact.push({key: parts[0], where: where(node, probeLine)});
+      } else {
+        templates.push({template: node.getText(sf), where: where(node, probeLine), parts, values});
+      }
+    };
+    // The outermost `+` of a chain whose first operand is a literal starting
+    // with a gui.json namespace (a key built outside a call).
+    const startsKeyConcat = (node) => {
+      if (!isConcat(node)) return false;
+      let parent = node.parent;
+      while (parent && ts.isParenthesizedExpression(parent)) parent = parent.parent;
+      if (parent && isConcat(parent)) return false;
+      const first = concatOperands(node)[0];
+      const text = isStaticText(first) ? first.text : ts.isTemplateExpression(first) ? first.head.text : "";
+      return namespaces.some((ns) => text.startsWith(`${ns}.`));
+    };
+
     const visit = (node) => {
       if (ts.isCallExpression(node) && node.arguments.length > 0) {
         const callee = ts.isIdentifier(node.expression)
@@ -237,6 +304,8 @@ export function collectKeySources(root, namespaces) {
             : undefined;
           if (ts.isTemplateExpression(arg)) {
             addTemplate(arg, probeLine);
+          } else if (isConcat(arg)) {
+            addConcat(arg, probeLine);
           } else if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) {
             exact.push({key: arg.text, where: where(arg, probeLine)});
           } else {
@@ -246,10 +315,13 @@ export function collectKeySources(root, namespaces) {
             values?.forEach((key) => exact.push({key, where: `${where(arg, probeLine)} (${arg.getText(sf)})`}));
           }
         }
+      } else if (startsKeyConcat(node)) {
+        // A key built outside a call, e.g. const key = "views." + x + ".title".
+        addConcat(node);
       } else if (ts.isTemplateExpression(node) && namespaces.some((ns) => node.head.text.startsWith(`${ns}.`))) {
         // A key built outside a call, e.g. const key = `views.${x}.title`.
         addTemplate(node);
-      } else if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && keyShape.test(node.text)) {
+      } else if (isStaticText(node) && keyShape.test(node.text) && !concatLeaves.has(node)) {
         const parent = node.parent;
         const isImport = parent && (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent));
         if (!isImport) literals.push({key: node.text, where: where(node)});

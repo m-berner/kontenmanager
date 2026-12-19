@@ -6,8 +6,9 @@ This directory contains various utility scripts for development, maintenance, an
 
 - `i18n-lint.mjs`: Validates i18n JSON files for consistency and completeness. Besides literal
   keys (`t("…")`, `tm`, `getMessage`, `TRANSLATION_KEYS`, `xx_*` codes) it checks:
-  - **Dynamically built keys** such as ``t(`components.dialogs.${props.mode}BookingType.title`)``,
-    in a call or anywhere a template literal starts with a top-level `gui.json` namespace.
+  - **Dynamically built keys** such as ``t(`components.dialogs.${props.mode}BookingType.title`)``
+    or `t("components.dialogs." + props.mode + "BookingType.title")`, in a call or anywhere a
+    template literal or `+` chain starts with a top-level `gui.json` namespace.
     `i18n-key-sources.mjs` asks the TypeScript type checker for the type of each
     `${expression}` (`props.mode` → `FormModeType` → `"add" | "update" | "delete"`); every
     combination must exist in every locale, so a new union member fails the lint until its keys
