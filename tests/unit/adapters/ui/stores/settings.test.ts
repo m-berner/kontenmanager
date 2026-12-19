@@ -220,6 +220,35 @@ describe("Settings Store", () => {
             expect(store.stocksPerPage).toBe(13);
         });
 
+        // activeAccountId is never written through updateSetting: TitleBar,
+        // setActiveAccountIdPersisted and the import rollback call setStorage
+        // themselves and announce the write with expectStorageEcho instead.
+        it("ignores a late echo of an announced direct write", () => {
+            const {store, fire} = initWithCapturedListener();
+
+            store.activeAccountId = 7;
+            store.expectStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 7);
+            store.activeAccountId = 8;
+            store.expectStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 8);
+
+            fire({[BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key]: {newValue: 7}});
+            expect(store.activeAccountId).toBe(8); // was flipped back to 7 here
+
+            fire({[BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key]: {newValue: 8}});
+            fire({[BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key]: {newValue: 7}}); // a genuine external change
+            expect(store.activeAccountId).toBe(7);
+        });
+
+        it("applies a change matching a cancelled announcement", () => {
+            const {store, fire} = initWithCapturedListener();
+
+            store.expectStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 7);
+            store.cancelStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 7);
+            fire({[BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key]: {newValue: 7}});
+
+            expect(store.activeAccountId).toBe(7);
+        });
+
         it("still applies an external change after its own echoes were consumed", async () => {
             const {store, fire} = initWithCapturedListener();
             mockSetStorage.mockResolvedValue(undefined);

@@ -204,10 +204,38 @@ export const useSettingsStore = defineStore(
          */
         const pendingEchoes = new Map<string, StorageValueType[]>();
 
+        /**
+         * Bound on entries per key. An entry whose echo never arrives (e.g. a
+         * write of the value storage already held, for which the browser need
+         * not fire onChanged) would otherwise stay forever; dropping the oldest
+         * keeps that leak finite, and an echo arrives long before eight newer
+         * writes to the same key could pile up.
+         */
+        const MAX_PENDING_ECHOES_PER_KEY = 8;
+
         function addPendingEcho(key: string, value: StorageValueType): void {
             const list = pendingEchoes.get(key) ?? [];
             list.push(cloneStorageValue(toRaw(value) as StorageValueType));
+            if (list.length > MAX_PENDING_ECHOES_PER_KEY) list.shift();
             pendingEchoes.set(key, list);
+        }
+
+        /**
+         * For writers that persist a setting with `setStorage` themselves
+         * instead of through `updateSetting`: announces the write, so its late
+         * echo is consumed rather than applied (see `applyStorageChange`).
+         * Every `activeAccountId` writer is one of these — the switch in
+         * TitleBar, `setActiveAccountIdPersisted` and the import rollback — so
+         * without this the echo filter never covered the setting whose
+         * flip-back fires the most side effects (page-cache clear, FX refresh).
+         * Call `cancelStorageEcho` with the same value if the write fails.
+         */
+        function expectStorageEcho(key: string, value: StorageValueType): void {
+            addPendingEcho(key, value);
+        }
+
+        function cancelStorageEcho(key: string, value: StorageValueType): void {
+            consumePendingEcho(key, value);
         }
 
         /** Removes one pending entry equal to `value`; true when one was found. */
@@ -685,6 +713,8 @@ export const useSettingsStore = defineStore(
             setMarketDataService,
             setDatesService,
             setActiveAccountId,
+            expectStorageEcho,
+            cancelStorageEcho,
             setIndexes,
             setMaterials,
             setMarkets,

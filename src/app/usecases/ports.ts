@@ -211,6 +211,15 @@ export interface RuntimePort {
 export interface SettingsPort {
     /** Readable and writable — usecases may update this to persist the active account. */
     activeAccountId: number;
+    /**
+     * Announces a `setStorage` write this context is about to make, so the
+     * settings store drops its late `storage.onChanged` echo instead of
+     * applying it over a newer value. Optional: a port without it (tests, a
+     * plain object) just gets the store's value-equality filter.
+     */
+    expectStorageEcho?: (_key: string, _value: StorageValueType) => void;
+    /** Withdraws an `expectStorageEcho` whose write failed (no echo will come). */
+    cancelStorageEcho?: (_key: string, _value: StorageValueType) => void;
 }
 
 export interface StockRepositoryPort {

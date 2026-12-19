@@ -57,14 +57,18 @@ export type RecordsLike = {
     init: (_db: RecordsDbData, _messages: { title: string; message: string }) => Promise<void> | void;
 };
 
-export function toSettingsPort(settings: { activeAccountId: number }): SettingsPort {
+export function toSettingsPort(
+    settings: Pick<SettingsPort, "activeAccountId" | "expectStorageEcho" | "cancelStorageEcho">
+): SettingsPort {
     return {
         get activeAccountId() {
             return settings.activeAccountId;
         },
         set activeAccountId(value: number) {
             settings.activeAccountId = value;
-        }
+        },
+        expectStorageEcho: (key, value) => settings.expectStorageEcho?.(key, value),
+        cancelStorageEcho: (key, value) => settings.cancelStorageEcho?.(key, value)
     };
 }
 
@@ -82,9 +86,14 @@ export async function setActiveAccountIdPersisted(
 ): Promise<void> {
     const previous = deps.settings.activeAccountId;
     deps.settings.activeAccountId = id;
+    // See SettingsPort.expectStorageEcho: without it, this write's echo could
+    // arrive after a newer value (e.g. the import rollback's restore) and
+    // briefly flip activeAccountId back to `id`.
+    deps.settings.expectStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
     try {
         await deps.setStorage(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
     } catch (err) {
+        deps.settings.cancelStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
         deps.settings.activeAccountId = previous;
         throw err;
     }

@@ -5,7 +5,13 @@
  */
 
 import {describe, expect, it, vi} from "vitest";
-import {toRecordsPort, toSettingsPort, type RecordsLike} from "@/app/usecases/portAdapters";
+import {BROWSER_STORAGE} from "@/domain/constants";
+import {
+    setActiveAccountIdPersisted,
+    toRecordsPort,
+    toSettingsPort,
+    type RecordsLike
+} from "@/app/usecases/portAdapters";
 import {makeAccountDb, makeBookingDb, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 
 describe("usecases/portAdapters", () => {
@@ -21,6 +27,42 @@ describe("usecases/portAdapters", () => {
             const port = toSettingsPort(settings);
             port.activeAccountId = 9;
             expect(settings.activeAccountId).toBe(9);
+        });
+
+        it("forwards echo announcements to the settings store", () => {
+            const settings = {activeAccountId: 5, expectStorageEcho: vi.fn(), cancelStorageEcho: vi.fn()};
+            const port = toSettingsPort(settings);
+            port.expectStorageEcho?.("k", 9);
+            port.cancelStorageEcho?.("k", 9);
+            expect(settings.expectStorageEcho).toHaveBeenCalledWith("k", 9);
+            expect(settings.cancelStorageEcho).toHaveBeenCalledWith("k", 9);
+        });
+    });
+
+    // Its setStorage write's late echo used to be applied over a newer value
+    // (e.g. the import rollback's restore), flipping activeAccountId back.
+    describe("setActiveAccountIdPersisted", () => {
+        it("announces the write before persisting it", async () => {
+            const settings = {activeAccountId: 1, expectStorageEcho: vi.fn(), cancelStorageEcho: vi.fn()};
+            const setStorage = vi.fn().mockResolvedValue(undefined);
+
+            await setActiveAccountIdPersisted({settings, setStorage}, 4);
+
+            expect(settings.activeAccountId).toBe(4);
+            expect(settings.expectStorageEcho).toHaveBeenCalledWith(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 4);
+            expect(settings.expectStorageEcho.mock.invocationCallOrder[0])
+                .toBeLessThan(setStorage.mock.invocationCallOrder[0] as number);
+            expect(settings.cancelStorageEcho).not.toHaveBeenCalled();
+        });
+
+        it("withdraws the announcement and reverts when the write fails", async () => {
+            const settings = {activeAccountId: 1, expectStorageEcho: vi.fn(), cancelStorageEcho: vi.fn()};
+            const setStorage = vi.fn().mockRejectedValue(new Error("quota"));
+
+            await expect(setActiveAccountIdPersisted({settings, setStorage}, 4)).rejects.toThrow("quota");
+
+            expect(settings.activeAccountId).toBe(1);
+            expect(settings.cancelStorageEcho).toHaveBeenCalledWith(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 4);
         });
     });
 
