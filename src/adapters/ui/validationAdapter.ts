@@ -97,7 +97,12 @@ export function required(message: string): ValidationRuleType {
 // ========================================================================
 
 /**
- * Rule that checks the length of a string (after removing whitespace).
+ * Rule that checks the length of a string as it will be stored: trimmed, with
+ * inner whitespace runs collapsed to one space (`normalizeBookingTypeName`).
+ *
+ * It used to strip ALL whitespace first (`cleanString`), so inner spaces did
+ * not count: a 38-character booking-type name passed a 32-character limit
+ * while the field's own `:counter="32"` showed it in red, and was stored at 38.
  *
  * @param min - Minimum length.
  * @param max - Maximum length.
@@ -110,9 +115,10 @@ export function stringLength(
     message: string
 ): ValidationRuleType {
     return createRule((v) => {
-        const cleaned = cleanString(v);
-        if (!cleaned) return false;
-        return cleaned.length >= min && cleaned.length <= max;
+        if (typeof v !== "string") return false;
+        const stored = v.trim().replace(/\s+/g, " ");
+        if (!stored) return false;
+        return stored.length >= min && stored.length <= max;
     }, message);
 }
 

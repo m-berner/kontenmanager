@@ -68,12 +68,21 @@ describe("validationAdapter", () => {
             expect(rule(false)).toBe(true);
         });
 
-        it("stringLength enforces min/max after stripping whitespace", () => {
+        it("stringLength measures the stored form: trimmed, inner whitespace collapsed", () => {
             const rule = stringLength(2, 4, "bad length");
             expect(rule("a")).toBe("bad length");
             expect(rule("abcde")).toBe("bad length");
             expect(rule("ab")).toBe(true);
-            expect(rule("  a b  ")).toBe(true); // whitespace stripped -> "ab" (2 chars)
+            expect(rule("  a b  ")).toBe(true); // stored as "a b" (3 chars)
+            expect(rule("a  \t b")).toBe(true); // stored as "a b" (3 chars)
+            expect(rule("   ")).toBe("bad length");
+        });
+
+        // Inner spaces used to be stripped before counting, so a name longer
+        // than the limit passed while the field's own counter showed it red.
+        it("stringLength counts inner spaces toward the maximum", () => {
+            const rule = stringLength(2, 4, "bad length");
+            expect(rule("ab cd")).toBe("bad length"); // 5 chars; was counted as 4
         });
     });
 
