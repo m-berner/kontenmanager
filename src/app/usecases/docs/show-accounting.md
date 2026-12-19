@@ -15,6 +15,7 @@ by `domain/logic.ts`'s pure aggregation functions.
 | Dialog component       | `/src/adapters/ui/components/dialogs/ShowAccounting.vue`                                    | Year selector + a paginated table with pinned summary rows; all computation is local `computed()`s              |
 | Aggregation (per type) | `/src/adapters/ui/stores/accounting.ts` (`sumBookingsPerType`, `sumBookingsPerTypeAndYear`) | Thin store wrappers over `domain/logic.ts`                                                                      |
 | Aggregation (domain)   | `/src/domain/logic.ts` (`aggregateBookingsPerType`, `resolveAccountingTotal`)               | Pure functions: per-type sums, and the Sum-row/Taxes-Fees visibility rule                                       |
+| Trading gain/loss      | `/src/adapters/ui/stores/bookings.ts` (`realizedWinLoss`) → `/src/domain/logic.ts` (`calculateRealizedWinLoss`) | FIFO realized gain/loss of every sale, all stocks, attributed to the sale's year                |
 | Fee/tax totals         | `/src/adapters/ui/stores/bookings.ts` (`sumFees`, `sumTaxes`, `sumAllFees`, `sumAllTaxes`)  | Read directly off each booking's own signed fee/tax fields, not off type labels                                 |
 | Year list              | `/src/adapters/ui/stores/bookings.ts` (`bookedYears`, `hasUndatedBookings`)                 | Which years the selector offers, plus whether an "Undated" entry is needed                                      |
 
@@ -89,6 +90,13 @@ account balance displays (`calculateTotalSum`, which subtracts fees and taxes
 unconditionally for every booking regardless of `isDepot`), producing two disagreeing
 totals for the same account on screen at once.
 
+The Sum row is labeled **Verrechnungskonto** / **Settlement account** (key
+`showAccounting.sum`). Below it, and only when the account has at least one Sell
+booking (in any year — so a depot keeps the row in every year selection while a plain
+bank account never shows a 0.00 row), comes one more pinned row: **Aktienhandel
+Gewinn/Verlust** / **Stock trading gain/loss** (`showAccounting.winLoss`). It is
+informational and *not* part of the Sum above it — see §4.
+
 ### 4. The aggregation itself — `domain/logic.ts`
 
 `aggregateBookingsPerType(bookings, bookingTypes, year?)` maps **1:1** over the
@@ -105,6 +113,16 @@ Fee/tax totals are **not** derived from `aggregateBookingsPerType` at all — th
 from `bookings.sumFees`/`sumTaxes` (per year) or `sumAllFees`/`sumAllTaxes` (all years),
 reading each booking's own `cFee`/`cTax`/`cSoli`/`cSourceTax`/`cTransactionTax` fields
 directly, independent of which booking type it's filed under.
+
+The trading gain/loss row comes from `bookings.realizedWinLoss(bookingTypes, year?)` →
+`calculateRealizedWinLoss`, which sums `getRealizedWinLossByStockId`'s per-sale figures
+over every stock that has a sale — the same FIFO walk the per-company
+[Show Win/Loss](show-win-loss.md) dialog uses, so the two always agree. The walk always
+runs over each stock's full history (a sale's cost basis may come from purchases in
+earlier years); only the *sale's* `cBookDate` decides which year it counts in, with
+`DATE.UNDATED_YEAR` selecting undated sales. Sales with an unknown cost basis are left
+out, as in that dialog's own total. A purchase recorded with a cost of 0 (a gift, a
+spin-off) is taken at face value, so its later sale counts in full as gain.
 
 ### 5. No write, no usecase layer at all
 
@@ -138,7 +156,12 @@ sequenceDiagram
     SA->>BookSt: sumFees/sumTaxes(year) or sumAllFees/sumAllTaxes()
     SA->>Logic: resolveAccountingTotal(finalSum, taxes, fees)
     Logic-->>SA: {showTaxesAndFees, total}
-    SA->>U: paginated table + pinned Buy/Sell/Taxes/Fees/Sum rows
+    opt account has a Sell booking (any year)
+        SA->>BookSt: realizedWinLoss(bookingTypes, year?)
+        BookSt->>Logic: calculateRealizedWinLoss(bookings, bookingTypes, year?)
+        Logic-->>SA: realized FIFO trading gain/loss
+    end
+    SA->>U: paginated table + pinned Buy/Sell/Fees/Taxes/Sum/gain-loss rows
 ```
 
 ## Related documents

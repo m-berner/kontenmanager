@@ -154,7 +154,12 @@ sequenceDiagram
         UC->>PA: clean(false)
     end
     UC->>RT: resetTeleport()
-    DA->>U: success toast — dialog closes
+    alt persist failed (step 4)
+        UC-->>DA: throw captured error (after cleanup)
+        DA->>U: error alert (submitGuard)
+    else persisted
+        DA->>U: success toast — dialog closes
+    end
 ```
 
 ## Related documents

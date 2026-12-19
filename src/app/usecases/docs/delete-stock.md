@@ -145,12 +145,17 @@ sequenceDiagram
         AA-->>UM: true (confirmed)
         UM->>UC: removeStockUsecase({stockId, canDelete})
         UC->>UC: canDelete(stockId) — re-checked at write time
-        UC->>Repo: stocks.delete(stockId)
-        Repo->>DB: delete(record)
-        UC->>PA: stocks.remove(stockId)
-        PA->>St: remove(stockId)
-        UC->>RT: resetTeleport() + clearStocksPages()
-        UM->>U: success toast
+        alt a booking appeared meanwhile
+            UC-->>UM: {status: "not_allowed"}
+            UM->>U: "cannot delete" info toast
+        else still unreferenced
+            UC->>Repo: stocks.delete(stockId)
+            Repo->>DB: delete(record)
+            UC->>PA: stocks.remove(stockId)
+            PA->>St: remove(stockId)
+            UC->>RT: resetTeleport() + clearStocksPages()
+            UM->>U: success toast
+        end
     end
 ```
 

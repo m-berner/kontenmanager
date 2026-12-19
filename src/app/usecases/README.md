@@ -843,10 +843,18 @@ ShowAccounting dialog opens
             ├─ every type other than Buy/Sell (matched by cRole, not name) — sorted
             │   alphabetically, this is what the table paginates
             └─ pinned below the paginated body on every page, in this order:
-               Buy, Sell, [Fees, Taxes — only when either is non-zero], Sum —
+               Buy, Sell, [Fees, Taxes — only when either is non-zero],
+               Sum ("Verrechnungskonto"), [Stock trading gain/loss — only when
+               the account has a Sell booking; informational, not part of Sum] —
                all but Sum highlighted (category cell only) via a translucent
                `.category-highlight` background wash (style.css), theme-agnostic
                by construction rather than a per-theme text color
+
+Stock trading gain/loss is the FIFO realized result of every sale, all stocks:
+    └─ bookingsStore.realizedWinLoss(bookingTypes, year?)
+        └─ domain/logic.ts: calculateRealizedWinLoss — sums getRealizedWinLossByStockId's
+           per-sale figures; a sale counts in its own year, cost basis may come
+           from any earlier year; sales with unknown cost are left out
 
 Fee / tax totals come from the per-booking amount fields, not from type labels:
     └─ domain/logic.ts: calculateSumFees / calculateSumTaxes (per year),

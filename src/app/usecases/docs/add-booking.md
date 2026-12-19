@@ -304,6 +304,7 @@ sequenceDiagram
     DP->>AB: onClickOk()
     AB->>DG: submitGuard({formRef, operation})
     DG->>DG: formRef.validate() (Vuetify rules)
+    DG->>DG: isConnected? (else connection alert, return)
     DG->>AB: operation()
     AB->>FM: mapBookingFormToDb(accountId, today, bookingTypes)
     FM-->>AB: BookingDb payload
