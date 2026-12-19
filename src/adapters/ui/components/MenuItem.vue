@@ -41,7 +41,7 @@ log("COMPONENTS MenuItem: setup");
       :base-color="item.variant === 'danger' ? 'error' : ''"
       :prepend-icon="item.icon"
       :title="item.title"
-      class="menu-item cursor-pointer"
+      class="cursor-pointer"
       role="menuitem"
       @click="emit('click', item)"/>
 </template>
