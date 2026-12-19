@@ -128,6 +128,9 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
      */
     let hasLoadedOnce = false;
 
+    /** Ids the latest holding sweep planned to fetch — see `onCurrentItems`. */
+    let sweptStockIds: ReadonlySet<number> = new Set();
+
     /**
      * Runs one visible-rows fetch under the shared controller (a newer one
      * aborts it), bracketed with both loading flags.
@@ -184,6 +187,9 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
                 1,
                 (id) => runtime.isStockFresh(id, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)
             );
+            // Recorded before the first await, so the table's first emit
+            // (which arrives after the mount hook has started this sweep) sees it.
+            sweptStockIds = new Set(requests.flatMap((request) => request.stockIds));
             await Promise.all(
                 requests.map(({page, stockIds}) => deps.loadOnlineData(page, {signal, stockIds}))
             );
@@ -208,8 +214,13 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
 
         renderedStockIds = next;
 
-        // The mount sweep already loads the initial view (and every later page
-        // holding stock), so the first emit must not double-fetch it.
+        // The mount sweep loads every page holding stock, so the first emit
+        // must not double-fetch what it covers. It does NOT cover a page with
+        // no holdings: `runtime.stocksPage` outlives this view, and after an
+        // account switch or import (`records.init` re-seeds every quote with
+        // 0) a remembered watchlist-only page was fetched by neither path and
+        // showed 0 prices. So the first emit fetches the rendered rows the
+        // sweep left out, unless they are still fresh.
         //
         // Gated on a dedicated `hasLoadedOnce` flag, NOT on
         // `renderedStockIds.length === 0`. That test derived "is this the first
@@ -229,7 +240,16 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
         // refreshed manually.
         const isFirstEmit = !hasLoadedOnce;
         hasLoadedOnce = true;
-        if (isFirstEmit || next.length === 0) return;
+        if (next.length === 0) return;
+        if (isFirstEmit) {
+            const uncovered = next.filter(
+                (id) =>
+                    !sweptStockIds.has(id) &&
+                    !runtime.isStockFresh(id, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)
+            );
+            if (uncovered.length > 0) await refreshVisible(uncovered, "onCurrentItems");
+            return;
+        }
 
         // The rows changed, so they are fetched regardless of freshness: a
         // quote's freshness only lets the holding sweep skip it, never this path.

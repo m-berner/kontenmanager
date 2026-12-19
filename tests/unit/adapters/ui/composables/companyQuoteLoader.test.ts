@@ -39,7 +39,9 @@ type Call = {
  * the test settles them — so it can act while a sweep or a visible fetch is
  * still in flight.
  */
-function createHarness() {
+function createHarness(
+    items: StockItem[] = [stock(1, 10), stock(2, 5), stock(3, 3), stock(4, 1)]
+) {
     const loads: Call[] = [];
     const refreshes: Call[] = [];
     const events: string[] = [];
@@ -52,7 +54,7 @@ function createHarness() {
         );
     const runtime = {
         stocksPage: 1,
-        isStockFresh: vi.fn(() => false),
+        isStockFresh: vi.fn((_stockId: number, _maxAgeMs: number) => false),
         beginDownload: vi.fn(),
         endDownload: vi.fn(),
         beginStockLoading: vi.fn(),
@@ -63,7 +65,7 @@ function createHarness() {
     const reportError = vi.fn(async () => undefined);
     const loader = createCompanyQuoteLoader({
         runtime,
-        getActiveItems: () => [stock(1, 10), stock(2, 5), stock(3, 3), stock(4, 1)],
+        getActiveItems: () => items,
         getStocksPerPage: () => 2,
         loadOnlineData,
         refreshOnlineData,
@@ -76,6 +78,23 @@ function createHarness() {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const rows = (...ids: number[]) => ids.map((cID) => ({raw: {cID}}));
+
+/**
+ * What CompanyContent does on mount: start the holding sweep, then receive
+ * the table's first emit. The sweep's loads are settled and forgotten, so a
+ * test sees only what follows.
+ */
+async function mount(h: ReturnType<typeof createHarness>, firstRows = rows(1, 2)) {
+    const sweep = h.loader.sweepHoldingPages();
+    // Not awaited: a first emit that fetches stays pending like every fetch here.
+    void h.loader.onCurrentItems(firstRows);
+    await flush();
+    h.loads.forEach((call) => call.resolve());
+    await sweep;
+    h.loads.length = 0;
+    h.events.length = 0;
+    h.loadOnlineData.mockClear();
+}
 
 const abortError = () => Object.assign(new Error("Aborted"), {name: "AbortError"});
 
@@ -156,17 +175,39 @@ describe("createCompanyQuoteLoader", () => {
     });
 
     describe("onCurrentItems", () => {
-        it("skips the first emit, which the mount sweep already covers", async () => {
+        it("skips the first emit's rows the mount sweep already covers", async () => {
             const h = createHarness();
 
-            await h.loader.onCurrentItems(rows(1, 2));
+            await mount(h);
+
+            expect(h.refreshOnlineData).not.toHaveBeenCalled();
+        });
+
+        // L1: a remembered page holding no stock is outside the sweep. After
+        // an account switch or import (quotes re-seeded with 0) neither path
+        // fetched it, and its rows showed 0 prices.
+        it("fetches first-emit rows on a page the sweep skipped for having no holdings", async () => {
+            const h = createHarness([stock(1, 10), stock(2, 5), stock(3, 0), stock(4, 0)]);
+            h.runtime.stocksPage = 2;
+
+            await mount(h, rows(3, 4));
+            await flush();
+
+            expect(h.refreshOnlineData).toHaveBeenCalledWith(2, expect.objectContaining({stockIds: [3, 4]}));
+        });
+
+        it("does not refetch fresh first-emit rows the sweep skipped", async () => {
+            const h = createHarness([stock(1, 10), stock(2, 5), stock(3, 0), stock(4, 0)]);
+            h.runtime.isStockFresh.mockImplementation((id: number) => [3, 4].includes(id));
+
+            await mount(h, rows(3, 4));
 
             expect(h.refreshOnlineData).not.toHaveBeenCalled();
         });
 
         it("fetches changed rows by id and ignores a re-emit of the same rows", async () => {
             const h = createHarness();
-            await h.loader.onCurrentItems(rows(1, 2));
+            await mount(h);
 
             const change = h.loader.onCurrentItems(rows(3, 4));
             await flush();
@@ -182,7 +223,7 @@ describe("createCompanyQuoteLoader", () => {
             // Every stock faded out (empty table), then one un-faded: the
             // empty render must not make the next emit look like the first.
             const h = createHarness();
-            await h.loader.onCurrentItems(rows(1, 2));
+            await mount(h);
             await h.loader.onCurrentItems([]);
 
             void h.loader.onCurrentItems(rows(1));
@@ -198,7 +239,7 @@ describe("createCompanyQuoteLoader", () => {
     describe("onDivisorsChanged", () => {
         async function withRenderedRows() {
             const h = createHarness();
-            await h.loader.onCurrentItems(rows(1, 2));
+            await mount(h);
             const change = h.loader.onCurrentItems(rows(3, 4));
             await flush();
             h.refreshes[0].resolve();
@@ -219,7 +260,7 @@ describe("createCompanyQuoteLoader", () => {
 
         it("does nothing while the table renders no rows", async () => {
             const h = createHarness();
-            await h.loader.onCurrentItems(rows(1, 2));
+            await mount(h);
             await h.loader.onCurrentItems([]);
 
             await h.loader.onDivisorsChanged();
