@@ -128,6 +128,3 @@ Locale files: `npm run lint:i18n` passes; `de`/`en` key sets identical
 ## Coverage gaps / caveats
 
 - Static reading only; `test:e2e` not run this pass.
-- `i18n-lint.mjs` sees template-literal/concatenated keys exactly only when
-  every non-literal part has a string-literal union type; keys built with
-  `join()`/`replace()` are not seen.

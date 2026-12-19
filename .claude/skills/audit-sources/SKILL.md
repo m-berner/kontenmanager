@@ -145,11 +145,10 @@ issues found in ... audit` commits):
    - "Checked and confirmed correct" — anything a prior audit or this one's own leads suspected but
      that traced out to be intentional/already-fixed; this prevents the next round from
      re-investigating the same dead end from scratch.
-   - "Coverage gaps / caveats" — anything skipped, any tool's known blind spot (e.g. `i18n-lint.mjs`
-     checks a key built from a template literal or a `+` chain exactly only if each non-literal
-     part has a string-literal union type, otherwise only as a pattern; a key assembled any other
-     way, e.g. with `join()` or `replace()`, is not seen at all), whether tests/e2e were run this
-     pass.
+   - "Coverage gaps / caveats" — anything skipped, any tool's known blind spot, whether tests/e2e
+     were run this pass. (`i18n-lint.mjs` has no silent blind spot any more: a key it cannot
+     check exactly fails the lint unless documented in its `UNCHECKED_KEY_SOURCES`, so it is
+     not a caveat — unless that list grew this round, in which case name the new entries.)
    This file is the audit's durable record independent of whether every fix lands in the same
    session — a re-audit should read it first rather than starting blind.
 

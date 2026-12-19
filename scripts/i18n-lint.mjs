@@ -21,6 +21,31 @@ const IGNORE_KEYS = new Set([
   // "components.dialogs.importDatabase.messages.importSuccess"
 ]);
 
+// Key arguments the type checker cannot pin to a fixed set of keys, and why
+// each is still safe. Anything else that cannot be resolved — a key built with
+// join()/replace(), read from an untyped field, a template literal with a
+// plain-`string` part, a key wrapper used as a value — fails the lint, so a
+// new blind spot cannot slip in unnoticed. Matched by file and argument text
+// (not line, which shifts); an entry that matches nothing fails the lint too,
+// so this list cannot go stale.
+const UNCHECKED_KEY_SOURCES = [
+  {
+    file: "src/adapters/driven/browserAdapter.ts",
+    expression: "code",
+    reason: "an AppError's code read back for display; appError() is a key wrapper, so its key was checked at the appError() call"
+  },
+  {
+    file: "src/adapters/ui/components/ContentCard.vue",
+    expression: "content",
+    reason: "a tm() data field used as a key; every such value is checked below (collectContentKeys)"
+  },
+  {
+    file: "src/adapters/ui/components/ContentCard.vue",
+    expression: "item.subTitle",
+    reason: "a tm() data field used as a key; every such value is checked below (collectContentKeys)"
+  }
+];
+
 // ContentCard (src/adapters/ui/components/ContentCard.vue) treats these fields
 // of tm() data as translation keys when they look like one, and resolves them
 // with t()/tm() at runtime. Must match its TRANSLATION_KEY_PATTERN.
@@ -76,8 +101,10 @@ function expandTemplate(entry) {
 }
 
 // Checks one template-literal key against the locales. Returns
-// {used: Set, errors: string[], notices: string[]}.
-function checkDynamicKey(entry, locales) {
+// {used: Set, errors: string[], notices: string[]}. A template with a part not
+// typed as a string-literal union is checked as a pattern only, and is an
+// error unless `allowed` (it is listed in UNCHECKED_KEY_SOURCES).
+function checkDynamicKey(entry, locales, allowed) {
   const used = new Set();
   const errors = [];
   const notices = [];
@@ -101,7 +128,12 @@ function checkDynamicKey(entry, locales) {
   // (no dots). The pattern must match at least one key, and the same keys in
   // every locale.
   const unresolved = entry.parts.filter((_, i) => i % 2 === 1 && entry.values[(i - 1) / 2] === null);
-  notices.push(`${where}: \${${unresolved.join("}, ${")}} is not typed as a union of string literals; checked as a pattern only`);
+  const message = `${where}: \${${unresolved.join("}, ${")}} is not typed as a union of string literals`;
+  if (allowed) {
+    notices.push(`${message}; checked as a pattern only (listed in UNCHECKED_KEY_SOURCES)`);
+  } else {
+    errors.push(`${message}; type it as a union of string literals, or list it in UNCHECKED_KEY_SOURCES with a reason`);
+  }
   const pattern = new RegExp("^" + entry.parts.map((part, i) => {
     if (i % 2 === 0) return escapeRegExp(part);
     const values = entry.values[(i - 1) / 2];
@@ -265,10 +297,31 @@ function main() {
       // checker (see i18n-key-sources.mjs): template-literal keys, typed
       // non-literal arguments, and key-shaped literals held in variables.
       const namespaces = Object.keys(Object.values(rawGui)[0] ?? {});
-      const {exact, templates, literals} = collectKeySources(ROOT, namespaces);
+      const {exact, templates, literals, unresolved, escapes} = collectKeySources(ROOT, namespaces);
 
       const dynamicErrors = [];
       const notices = [];
+
+      // Fail closed: a key source that cannot be checked must be listed, with
+      // its reason, in UNCHECKED_KEY_SOURCES.
+      const uncheckedErrors = [];
+      const allowlistHits = new Map(UNCHECKED_KEY_SOURCES.map((entry) => [entry, 0]));
+      const isAllowed = (where, expression) => {
+        const file = where.replace(/:\d+$/, "");
+        const entry = UNCHECKED_KEY_SOURCES.find((e) => e.file === file && e.expression === expression);
+        if (entry) allowlistHits.set(entry, allowlistHits.get(entry) + 1);
+        return Boolean(entry);
+      };
+      for (const {where, expression} of unresolved) {
+        if (!isAllowed(where, expression)) {
+          uncheckedErrors.push(`${where}: key argument \`${expression}\` is a plain string; type it as a union of string literals, or list it in UNCHECKED_KEY_SOURCES with a reason`);
+        }
+      }
+      for (const {where, name} of escapes) {
+        if (!isAllowed(where, name)) {
+          uncheckedErrors.push(`${where}: key wrapper \`${name}\` is used as a value, so its callers cannot be checked; call it directly, or list it in UNCHECKED_KEY_SOURCES with a reason`);
+        }
+      }
       // A key the regexes already collected is reported (if missing) by the
       // literal-key report below; checking it here too would list it twice.
       const literalKeys = new Set(usedKeys);
@@ -283,7 +336,7 @@ function main() {
       }
       for (const {key, where} of literals) checkKey(key, `literal at ${where}`);
       for (const entry of templates) {
-        const result = checkDynamicKey(entry, locales);
+        const result = checkDynamicKey(entry, locales, isAllowed(entry.where, entry.template));
         result.used.forEach((k) => usedKeys.add(k));
         dynamicErrors.push(...result.errors);
         notices.push(...result.notices);
@@ -313,6 +366,17 @@ function main() {
 
       let exitCode = 0;
 
+      for (const [entry, hits] of allowlistHits) {
+        if (hits === 0) {
+          uncheckedErrors.push(`UNCHECKED_KEY_SOURCES entry ${entry.file} \`${entry.expression}\` matches nothing any more; remove it`);
+        }
+      }
+      if (uncheckedErrors.length) {
+        exitCode = 1;
+        console.error(`\nKey sources that cannot be checked (${uncheckedErrors.length}):`);
+        uncheckedErrors.forEach((e) => console.error("  -", e));
+      }
+
       if (dynamicErrors.length) {
         exitCode = 1;
         console.error(`\nKeys missing that are built, typed, held in variables or locale-referenced (${new Set(dynamicErrors).size}):`);
@@ -322,7 +386,7 @@ function main() {
         console.log("\nNotices:");
         notices.forEach((n) => console.log("  -", n));
       }
-      console.log(`\nChecked ${templates.length} dynamically built key(s), ${exact.length} typed call argument(s), ${literals.length} key-shaped literal(s) and the keys in ${tmRoots.size} tm() subtree(s).`);
+      console.log(`\nChecked ${templates.length} dynamically built key(s), ${exact.length} typed call argument(s), ${literals.length} key-shaped literal(s) and the keys in ${tmRoots.size} tm() subtree(s); ${UNCHECKED_KEY_SOURCES.length} documented unchecked source(s).`);
 
       // Report
       for (const locale of localeNames) {

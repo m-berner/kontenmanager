@@ -12,9 +12,9 @@ This directory contains various utility scripts for development, maintenance, an
     `i18n-key-sources.mjs` asks the TypeScript type checker for the type of each
     `${expression}` (`props.mode` → `FormModeType` → `"add" | "update" | "delete"`); every
     combination must exist in every locale, so a new union member fails the lint until its keys
-    exist. An expression whose type is a plain `string` is checked only as a pattern (at least
-    one match, the same matches in every locale) and printed as a notice: give it a
-    string-literal union type.
+    exist. An expression whose type is a plain `string` fails the lint (give it a string-literal
+    union type), unless the template is listed in `UNCHECKED_KEY_SOURCES`; a listed one is
+    checked as a pattern (at least one match, the same matches in every locale).
   - **Typed key arguments**: a non-literal argument of `t`/`tm`/`getMessage`/`resolveMessage`
     whose type is a union of string literals (e.g. `t(titleKey)` with
     `titleKey: TranslationKeyType`) — every member must exist.
@@ -23,10 +23,20 @@ This directory contains various utility scripts for development, maintenance, an
     leaf or as a subtree `tm()` can return). Comments are not scanned.
   - `.vue` files are type-checked through a virtual copy that keeps the `<script>` blocks in
     place and appends each translation call found in the `<template>`, so template expressions
-    are typed in the script's scope (a `v-for`/slot variable is not, and falls back to the
-    pattern check).
+    are typed in the script's scope. Every other call in the `<template>` is appended too, so a
+    key wrapper called only from the template is seen.
+  - **Key wrappers**: a function that passes one of its parameters on as a key (directly or
+    through a `const` alias) has every call checked at that parameter's position, recursively —
+    e.g. `appError("xx_…")` via `i18nMessage(code)`. A wrapper named like a translation call
+    (`getMessage`, `resolveMessage`) is already covered by name. `#`-prefixed error-definition
+    codes are skipped: they never reach i18n.
   - **Keys stored as locale values**: `subTitle`/`content`/`details` fields inside data loaded
     with a literal `tm("…")`, which `ContentCard` resolves as keys at runtime.
+  - **Fail-closed**: a key argument none of the above resolves (built with `join()`/`replace()`,
+    read from an untyped field, passed through an anonymous callback), or a key wrapper used as a
+    value (its callers can't be seen), fails the lint unless it is listed with its reason in
+    `UNCHECKED_KEY_SOURCES` at the top of `i18n-lint.mjs`. A list entry that no longer matches
+    anything fails too. So there is no silent blind spot: every key is checked or documented.
 
 README updates across the project are no longer script-generated; follow the `update-documentation`
 skill (`skills/update-documentation.md`) instead. Likewise, finding and fixing hardcoded GUI
