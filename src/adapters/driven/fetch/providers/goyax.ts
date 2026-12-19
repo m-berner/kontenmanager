@@ -83,7 +83,11 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
             if (!text) continue;
             const lower = text.toLowerCase();
 
-            const isYearish = /\b(52|jahr|1\s*j)\b/i.test(text);
+            // "52" only as the start of a "52 Wochen"/"52W"/"52-Wochen" label.
+            // A bare `\b52\b` also matched a VALUE token, so a day-range row
+            // such as "Tageshoch 52,30" (the comma is a word boundary) passed
+            // as yearish and its day high/low was stored as the 52-week range.
+            const isYearish = /\b52[\s-]*w|\b(jahr|1\s*j)\b/i.test(text);
             if (!isYearish) continue;
 
             if (lower.includes("hoch")) {

@@ -47,6 +47,30 @@ describe("goyaxFetcher", () => {
         ]);
     });
 
+    // `\b52\b` also matched a VALUE token: a day-range row after the real
+    // 52-week rows overwrote them with the day high/low.
+    it("does not take a day-range row containing the number 52 as the 52-week range", async () => {
+        mockHtmlResponse(`
+            <div id="instrument-ueberblick">
+                <div>
+                    <ul>
+                        <li>52 Wochen Hoch 60,00</li>
+                        <li>52 Wochen Tief 40,00</li>
+                        <li>Tageshoch 52,40</li>
+                        <li>Tagestief 52,10</li>
+                    </ul>
+                </div>
+                <div>
+                    <ul><li>Kurs 52,30</li></ul>
+                </div>
+            </div>
+        `);
+
+        const result = await goyaxFetcher([{key: 9, value: "https://example.com/quote"}]);
+
+        expect(result[0]).toMatchObject({min: "40.00", max: "60.00"});
+    });
+
     it("falls back to fixed list/table structure on older markup", async () => {
         mockHtmlResponse(`
             <div id="instrument-ueberblick">
