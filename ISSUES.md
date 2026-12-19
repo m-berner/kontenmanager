@@ -205,7 +205,7 @@ Akamai's 403, so its markup was read from Wayback Machine snapshots
   the table is now chosen by its header ("Schätzung EPS"); a page without it
   is a failed lookup (stored dates kept, backoff armed). Tests use both real
   layouts; the 2026-layout ones fail on the old code.
-- **Sort vs. page-number keying — CONFIRMED, not fixed yet (F10, Medium).**
+- **Sort vs. page-number keying — CONFIRMED and fixed (F10, Medium).**
   The mount sweep fetches *positional* pages (default order); the visible
   refresh in `onCurrentItems` fetches the *sorted* rows on screen under the
   same page number. Both share `stocksPageGeneration` and the freshness marker,
@@ -219,19 +219,25 @@ Akamai's 403, so its markup was read from Wayback Machine snapshots
      marks page p fresh (`:342`), then `sweepHoldingPages` skips positional
      page p as fresh (`CompanyContent.vue:183`), so its off-screen rows keep
      quotes converted with the old divisors, and the depot chip sums them.
-  Suggested fix: key the visible refresh separately from the positional sweep
-  (or track generation/freshness per stock instead of per page).
+  **Fixed:** claims and freshness are tracked per stock id instead of per
+  page number (`runtime.claimStocks`/`isStockClaimCurrent`,
+  `markStocksLoaded`/`isStockFresh`; `clearStocksPages()` keeps its name and
+  clears both). A newer call now supersedes an older one only for the stocks
+  both cover, and the sweep re-fetches exactly the stale stocks of each
+  positional page. The regression test (overlapping sweep and sorted refresh)
+  fails on the old code with the sweep-only stock left at 0.
 
 ## Coverage gaps / caveats
 
 - Unit gate green after the follow-up: `npm run check` 1066/1066
   (`test:typescript`, `lint`, `lint:i18n` included).
 - Regression tests: L1 (confirmed to fail without the fix), M3, L2, F2–F7.
-- No unit test for the `CompanyContent.vue` changes (M1, M2, F1) or M3's
+- No unit test for the `CompanyContent.vue` changes (M1, M2, F1, F10's
+  per-stock sweep filter) or M3's
   `UpdateStock.vue` post-save refresh — no component test exists for either
   to extend.
 - `test:e2e` not run this round (standing preference during audits), although
-  M1–M3 and F1 touch the /company flow.
+  M1–M3, F1 and F10 touch the /company flow.
 - F9's test fixtures now carry a "Schätzung EPS" header row; the
   position-based tests relied on a dummy first `.table`.
 - Round-6 commits (`e7a6ccd`..`329db05`) are on `dev-808`, not yet pushed.
