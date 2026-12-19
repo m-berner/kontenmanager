@@ -131,6 +131,43 @@ describe("httpClient", () => {
             expect(result).toBe("<html lang=''>fresh</html>");
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
+
+        // A body that stalls after the headers. Like a real fetch body, it
+        // rejects once the signal handed to fetch() aborts, and never settles
+        // otherwise.
+        function stalledBodyResponse(signal: AbortSignal): Response {
+            return {
+                ok: true,
+                status: 200,
+                text: () => new Promise<string>((_resolve, reject) => {
+                    signal.addEventListener("abort", () => reject(signal.reason), {once: true});
+                })
+            } as unknown as Response;
+        }
+
+        it("lets the caller's abort reach a body that stalls after the headers", async () => {
+            fetchMock.mockImplementation(async (_url: string, init: RequestInit) =>
+                stalledBodyResponse(init.signal as AbortSignal));
+            const caller = new AbortController();
+
+            const pending = fetchWithCache("https://example.com/stall", undefined, {signal: caller.signal});
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+            caller.abort(new Error("caller canceled"));
+
+            await expect(pending).rejects.toBeDefined();
+        });
+
+        it("times out a body that stalls after the headers", async () => {
+            vi.useFakeTimers();
+            fetchMock.mockImplementation(async (_url: string, init: RequestInit) =>
+                stalledBodyResponse(init.signal as AbortSignal));
+
+            const pending = fetchTextWithCacheFollowRedirect("https://example.com/stall");
+            const assertion = expect(pending).rejects.toBeDefined();
+            await vi.advanceTimersByTimeAsync(30_000);
+
+            await assertion;
+        });
     });
 
     describe("fetchTextWithCacheFollowRedirect", () => {

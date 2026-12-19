@@ -42,6 +42,26 @@ export async function fetchWithRetry(
     options: RequestInit = {},
     maxRetries = 3
 ): Promise<Response> {
+    return fetchAndRead(url, options, maxRetries, async (response) => response);
+}
+
+/**
+ * The retry/timeout core of `fetchWithRetry`, which also runs `read` on the
+ * successful response INSIDE the timeout and caller-abort protection.
+ *
+ * `fetchWithRetry` cleared its 30 s timer and removed the caller-abort
+ * listener as soon as the headers arrived, and the callers then read the body
+ * with neither: a provider that sent headers and stalled the body left that
+ * request, and the whole Promise.all/allSettled around it, pending forever,
+ * out of reach of CompanyContent's abort. Reading the body here keeps both in
+ * force until the text is in.
+ */
+async function fetchAndRead<T>(
+    url: string,
+    options: RequestInit,
+    maxRetries: number,
+    read: (_response: Response) => Promise<T>
+): Promise<T> {
     const controller = new AbortController();
     const TIMEOUT_MS = 30_000;
     const timeoutReason = appError(
@@ -77,7 +97,7 @@ export async function fetchWithRetry(
                 });
 
                 if (response.ok) {
-                    return response;
+                    return await read(response);
                 }
 
                 lastStatus = response.status;
@@ -158,8 +178,7 @@ export async function fetchWithCache(
     }
 
     log(`SERVICES fetch: Cache miss for ${url}, fetching...`);
-    const response = await fetchWithRetry(url, options);
-    const text = await response.text();
+    const text = await fetchAndRead(url, options, 3, (response) => response.text());
 
     setCache(url, text, ttl);
     return text;
@@ -189,12 +208,14 @@ export async function fetchTextWithCacheFollowRedirect(
     }
 
     log(`SERVICES fetch: Cache miss for ${url}, fetching (follow redirect)...`);
-    const response = await fetchWithRetry(url, options);
-    const text = await response.text();
+    const {text, responseUrl} = await fetchAndRead(url, options, 3, async (response) => ({
+        text: await response.text(),
+        responseUrl: response.url
+    }));
 
     // Cache under the canonical/final URL; also store an alias under the original
     // URL so callers that always pass the same URL still get a cache hit.
-    const finalUrl = response.url || url;
+    const finalUrl = responseUrl || url;
     setCache(finalUrl, text, ttl);
     if (finalUrl !== url) {
         setCache(url, text, ttl);
