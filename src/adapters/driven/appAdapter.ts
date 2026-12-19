@@ -63,6 +63,11 @@ export type AppStores = {
     runtime: {
         curUsd: number;
         curEur: number;
+        /**
+         * Whether the last settled base-pair fetch delivered every pair the
+         * display currency converts with; see `applyBaseExchangeResult`.
+         */
+        baseRatesOk: boolean;
         infoExchanges: Map<string, number>;
         infoIndexes: Map<string, number>;
         infoMaterials: Map<string, number>;
@@ -469,9 +474,18 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      */
     function applyBaseExchangeResult(
         stores: AppStores,
-        result: PromiseSettledResult<ExchangeData[]>
+        result: PromiseSettledResult<ExchangeData[]>,
+        requested: string[]
     ): boolean {
-        return processFetchResult(
+        // A fulfilled result is not enough: `fetchExchangesData` settles its
+        // pairs internally and simply leaves a failed one out. With
+        // `exchanges = ["EURUSD", "EURCHF"]` and a failed EURUSD page, `curUsd`
+        // stayed at the fallback 1 (every USD-quoted stock shown unconverted
+        // as EUR) while EURCHF alone made `getStatus` report exchanges as fine,
+        // so the degraded-fetch banner stayed silent. Recorded in `runtime`
+        // (reactive) only once the fetch has settled, so the banner neither
+        // flashes while a refresh is still running nor misses the result.
+        const fulfilled = processFetchResult(
             result,
             (data) => {
                 processExchangeBase(stores.runtime, data);
@@ -491,6 +505,10 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             },
             "baseExchanges"
         );
+        const delivered = new Set(result.status === "fulfilled" ? result.value.map((entry) => entry.key) : []);
+        const ok = fulfilled && requested.every((pair) => delivered.has(pair));
+        stores.runtime.baseRatesOk = ok;
+        return ok;
     }
 
     /**
@@ -548,6 +566,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         // already seeded to 1 above. Not a failure.
         if (base.basePairs.length === 0) {
             log("SERVICES app", {phase: "refreshExchangeRates", info: "self-pair only"});
+            stores.runtime.baseRatesOk = true;
             return true;
         }
 
@@ -557,7 +576,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         if (signal?.aborted) return false;
 
-        const ok = applyBaseExchangeResult(stores, settled);
+        const ok = applyBaseExchangeResult(stores, settled, base.basePairs);
         log("SERVICES app", {phase: "refreshExchangeRates", event: "done", ok});
         return ok;
     }
@@ -634,7 +653,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         const runtime = stores.runtime;
 
-        const baseExchangesOk = applyBaseExchangeResult(stores, exchangesBase);
+        const baseExchangesOk = applyBaseExchangeResult(stores, exchangesBase, basePairs);
 
         const infoExchangesOk = processFetchResult(
             exchangesInfo,
@@ -829,7 +848,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             storage: storageReadOk ? "ok" : "error",
             db: dbOk ? "ok" : "error",
             fetch: {
-                exchanges: stores.runtime.infoExchanges.size > 0,
+                // `baseRatesOk` too: a failed base pair leaves its divisor at the
+                // fallback 1 even when another configured pair arrived.
+                exchanges: stores.runtime.infoExchanges.size > 0 && stores.runtime.baseRatesOk,
                 indexes: stores.runtime.infoIndexes.size > 0,
                 materials: stores.runtime.infoMaterials.size > 0
             }

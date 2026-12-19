@@ -35,6 +35,7 @@ function createStores(overrides: {
         runtime: {
             curUsd: 0,
             curEur: 0,
+            baseRatesOk: true,
             infoExchanges: new Map<string, number>(),
             infoIndexes: new Map<string, number>(),
             infoMaterials: new Map<string, number>(),
@@ -183,6 +184,29 @@ describe("appAdapter", () => {
         // base result, so InfoBar does not render it blank.
         expect(stores.runtime.infoExchanges.get("EURUSD")).toBe(1.1);
         expect(stores.runtime.infoExchanges.get("EURGBP")).toBe(1.0);
+    });
+
+    it("getStatus() reports exchanges as degraded when the base rate failed but another pair arrived", async () => {
+        // The EURUSD page fails (fetchExchangesData returns [] for it), EURCHF
+        // succeeds. curUsd stays at the fallback 1, so USD quotes would be shown
+        // unconverted; the banner must say so even though infoExchanges is not
+        // empty.
+        fetchAdapterDep.fetchExchangesData.mockImplementation(async (codes: string[]) =>
+            codes.filter((key) => key !== "EURUSD").map((key) => ({key, value: 0.95})));
+        const stores = createStores({settings: {exchanges: ["EURUSD", "EURCHF"]}});
+
+        await adapter.initializeApp(stores, {});
+
+        expect(stores.runtime.curUsd).toBe(1);
+        expect(stores.runtime.infoExchanges.size).toBe(1);
+        expect(adapter.getStatus(stores).fetch.exchanges).toBe(false);
+
+        // A later refresh that delivers the base rate clears it again.
+        fetchAdapterDep.fetchExchangesData.mockImplementation(async (codes: string[]) =>
+            codes.map((key) => ({key, value: 1.1})));
+        await adapter.refreshExchangeRates(stores);
+        expect(stores.runtime.curUsd).toBe(1.1);
+        expect(adapter.getStatus(stores).fetch.exchanges).toBe(true);
     });
 
     it("throws when storage initialization fails and never reaches the database phase", async () => {

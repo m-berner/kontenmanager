@@ -67,6 +67,13 @@ export const useRuntimeStore = defineStore("runtime", function () {
     /** Current EUR conversion factor. */
     const curEur = ref<number>(1);
 
+    /**
+     * Whether the last settled base-rate fetch delivered every pair that
+     * `curUsd`/`curEur` are seeded from (written by the app adapter). False
+     * means a divisor fell back to 1, which the degraded-fetch banner reports.
+     */
+    const baseRatesOk = ref<boolean>(true);
+
     /** Current page index for stocks pagination. */
     const stocksPage = ref<number>(1);
 
@@ -250,6 +257,7 @@ export const useRuntimeStore = defineStore("runtime", function () {
         activeId,
         curUsd,
         curEur,
+        baseRatesOk,
         dialogName,
         dialogOk,
         dialogVisibility,
