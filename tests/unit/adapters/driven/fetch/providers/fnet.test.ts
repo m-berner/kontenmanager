@@ -102,6 +102,30 @@ describe("fnetFetcher", () => {
         ]);
     });
 
+    // The 52-week regex used to require a literal trailing "EUR", so a
+    // USD-quoted stock never got a range at all.
+    it("parses the 52-week range in the stock's own quote currency (USD)", async () => {
+        mockHtmlResponse(labeledTbodyHtml({
+            openPrev: "8,10 / 8,20 USD",
+            bidAsk: "8,10 / 8,30",
+            range: "6,50 USD / 12,34 USD"
+        }));
+
+        const result = await fnetFetcher([{key: 6, value: "https://example.com/quote"}]);
+
+        expect(result).toEqual([
+            {id: 6, isin: "", rate: "8.2", min: "6.50", max: "12.34", cur: "USD"}
+        ]);
+    });
+
+    it("defaults min/max to 0 when the range is in a different currency than the quote", async () => {
+        mockHtmlResponse(labeledTbodyHtml({range: "6,50 USD / 12,34 USD"}));
+
+        const result = await fnetFetcher([{key: 7, value: "https://example.com/quote"}]);
+
+        expect(result[0]).toMatchObject({min: "0", max: "0", cur: "EUR"});
+    });
+
     // A zero side means "no quote on that side". Averaging it in halved the
     // price — the bug calculateMidQuote had already been fixed for.
     it("ignores a zero bid or ask side instead of averaging it in", async () => {

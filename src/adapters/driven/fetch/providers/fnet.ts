@@ -88,7 +88,9 @@ function extractFnetStockData(doc: Document): FetchResult {
     // Fallback: fixed-index extraction (cell [3] for bid/ask, cell [9] for
     // the 52-week range), kept as a last resort for whichever layout the
     // label scan misses.
-    // Only EUR 52-week values are parsed; other currencies silently yield DEFAULT_VALUE for min/max.
+    // 52-week values are parsed in whatever currency the page quotes the stock
+    // in (detected from the Eröffnung/Vortag cell); a range in any other
+    // currency yields DEFAULT_VALUE for min/max rather than a mixed-currency card.
     const SEARCH_RESULT_SELECTOR = "main div.tab-region__container table > tbody";
 
     const tbody = doc.querySelector(SEARCH_RESULT_SELECTOR);
@@ -107,26 +109,32 @@ function extractFnetStockData(doc: Document): FetchResult {
         const lowHighString = rangeCell?.textContent ?? "";
 
         const rate = extractFnetMean(askBidString);
-        const lowHigh = lowHighString.match(/[\d.]+,\d+(?=\s*EUR)/g);
+        // `|| DEFAULT_CURRENCY`, matching ard/goyax/acheck/tgate.
+        // `detectCurrency` returns "" when the page carries no marker,
+        // and a falsy `cur` is unsafe downstream: `useOnlineStockData`
+        // falls back to inferring the currency from the ISIN prefix, so
+        // a US-domiciled stock quoted in EUR on this German page had its
+        // price divided by the USD rate — silently, producing a
+        // plausible-looking number in `mValue`, `mChange` and the
+        // depot total. `providerUtils.parseCurrency` states the rule
+        // outright: the fallback "must not be changed to ''".
+        const currency = detectCurrency(openPrevString) || DEFAULT_CURRENCY;
+        // Used to require a literal trailing "EUR", so a USD-quoted stock never
+        // got a 52-week range. Now any 3-letter code is read, and the pair is
+        // kept only when both sides carry the stock's own quote currency.
+        const lowHigh = Array.from(lowHighString.matchAll(/([\d.]+,\d+)\s*([A-Z]{3})\b/g))
+            .filter((m) => m[2] === currency)
+            .map((m) => m[1]);
         // Only trust the pair when both low and high are present — a single match
         // is ambiguous (could be either side) and must not be assigned positionally.
-        const hasFullRange = lowHigh?.length === 2;
+        const hasFullRange = lowHigh.length === 2;
 
         if (rate !== DEFAULT_VALUE) {
             return {
                 rate,
                 min: hasFullRange ? lowHigh[0] : DEFAULT_VALUE,
                 max: hasFullRange ? lowHigh[1] : DEFAULT_VALUE,
-                // `|| DEFAULT_CURRENCY`, matching ard/goyax/acheck/tgate.
-                // `detectCurrency` returns "" when the page carries no marker,
-                // and a falsy `cur` is unsafe downstream: `useOnlineStockData`
-                // falls back to inferring the currency from the ISIN prefix, so
-                // a US-domiciled stock quoted in EUR on this German page had its
-                // price divided by the USD rate — silently, producing a
-                // plausible-looking number in `mValue`, `mChange` and the
-                // depot total. `providerUtils.parseCurrency` states the rule
-                // outright: the fallback "must not be changed to ''".
-                currency: detectCurrency(openPrevString) || DEFAULT_CURRENCY
+                currency
             };
         }
     }
