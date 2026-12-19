@@ -133,7 +133,7 @@ describe("StockRepository", () => {
             storeMock.get.mockImplementation(() => settling({...stored}));
             storeMock.put.mockImplementation(() => settling(7));
 
-            await expect(repository.updateDates(7, dates)).resolves.toBe(true);
+            await expect(repository.updateDates(7, "DE0007164600", dates)).resolves.toBe(true);
 
             expect(transactionManagerMock.execute).toHaveBeenCalledTimes(1);
             expect(transactionManagerMock.execute.mock.calls[0][1]).toBe("readwrite");
@@ -147,9 +147,17 @@ describe("StockRepository", () => {
             txMock.mode = "readwrite";
             storeMock.get.mockImplementation(() => settling(undefined));
 
-            await expect(repository.updateDates(7, dates)).resolves.toBe(false);
+            await expect(repository.updateDates(7, "DE0007164600", dates)).resolves.toBe(false);
             expect(storeMock.put).not.toHaveBeenCalled();
             expect(storeMock.add).not.toHaveBeenCalled();
+        });
+
+        it("skips a row whose cID now belongs to another stock (an import reused the cID)", async () => {
+            txMock.mode = "readwrite";
+            storeMock.get.mockImplementation(() => settling({...stored, cISIN: "US0378331005", cCompany: "Other Co"}));
+
+            await expect(repository.updateDates(7, "DE0007164600", dates)).resolves.toBe(false);
+            expect(storeMock.put).not.toHaveBeenCalled();
         });
     });
 });

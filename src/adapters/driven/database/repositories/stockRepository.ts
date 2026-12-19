@@ -77,9 +77,18 @@ export function createStockRepository(transactionManager: TransactionManagerCont
      * deleted stock back. Merging into the row as it is when this transaction
      * runs (IndexedDB serializes readwrite transactions on a store) keeps every
      * other column, and skips a row that is gone.
+     *
+     * `isin` is the ISIN the dates were fetched for; a row with that cID but a
+     * different ISIN is skipped too. An import restores rows with their
+     * original cIDs, and the page generation that guards the caller is bumped
+     * only after the import finishes, so a date lookup that resolved while the
+     * import transaction was open queued this write behind it, onto the
+     * backup's stock with that cID — possibly another company, which then got
+     * the old stock's dates and a 7-day `cAskDates` re-fetch block.
      */
     async function updateDates(
         id: number,
+        isin: string,
         dates: Pick<StockDb, "cMeetingDay" | "cQuarterDay" | "cAskDates">
     ): Promise<boolean> {
         return transactionManager.execute(
@@ -87,7 +96,7 @@ export function createStockRepository(transactionManager: TransactionManagerCont
             "readwrite",
             async (tx) => {
                 const stored = await base.findById(id, {tx});
-                if (!stored) return false;
+                if (!stored || stored.cISIN !== isin) return false;
                 await save({...stored, ...dates}, {tx});
                 return true;
             }

@@ -69,6 +69,7 @@ export interface BookingTypeRepository extends BaseRepository<BookingTypeDb> {
 export interface StockRepository extends BaseRepository<StockDb> {
     updateDates: (
         _id: number,
+        _isin: string,
         _dates: Pick<StockDb, "cMeetingDay" | "cQuarterDay" | "cAskDates">
     ) => Promise<boolean>;
     findByAccount: (_accountId: number, _options?: QueryOptions) => Promise<StockDb[]>;

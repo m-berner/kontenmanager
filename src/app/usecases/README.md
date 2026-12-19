@@ -740,7 +740,7 @@ CompanyContent.vue onMounted / page change
         │   ├─ Vue reactivity propagates to table cells
         │   └─ mChange is deliberately NOT written — portfolio.active derives it
         ├─ Write fetched cMeetingDay / cQuarterDay / cAskDates onto the same items,
-        │   then persist them via repositories.stocks.updateDates(id, dates)
+        │   then persist them via repositories.stocks.updateDates(id, isin, dates)
         │   └─ merges only these three columns into the stored row (never a full
         │      save() of the in-memory copy); they are real DB columns, and cAskDates
         │      is the "don't re-fetch for 7 days" throttle, so store-only writes would

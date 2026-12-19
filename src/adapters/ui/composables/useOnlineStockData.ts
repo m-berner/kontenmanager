@@ -316,7 +316,7 @@ export function useOnlineStockData(t: TFunction) {
         if (datesToPersist.length > 0) {
             const persisted = await Promise.allSettled(
                 datesToPersist.map((stock) =>
-                    repositories.stocks.updateDates(stock.cID as number, {
+                    repositories.stocks.updateDates(stock.cID as number, stock.cISIN ?? "", {
                         cMeetingDay: stock.cMeetingDay,
                         cQuarterDay: stock.cQuarterDay,
                         cAskDates: stock.cAskDates

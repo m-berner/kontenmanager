@@ -137,8 +137,9 @@ refresh, or this full sweep):
    disagree).
 7. **Persist fetched meeting/quarter dates and the `cAskDates` throttle** via
    `repositories.stocks.updateDates()`, which merges only those columns into the stored row
-   (never a full-record `save()` of the in-memory copy, which could revert a concurrent edit
-   or resurrect a deleted stock) — these three are real DB columns, unlike the RAM-only
+   and skips a row whose `cISIN` is not the ISIN the dates were fetched for (an import can
+   reuse a cID) — never a full-record `save()` of the in-memory copy, which could revert a concurrent edit
+   or resurrect a deleted stock. These three are real DB columns, unlike the RAM-only
    `m*` price fields, so they must survive a reload; a persistence failure here is logged
    but does not fail the refresh, since the price data already landed successfully.
 8. `runtime.markStocksPageLoaded(page)` marks the page fresh (unless the page generation moved
@@ -172,7 +173,7 @@ sequenceDiagram
         Prov-->>OD: quotes + dates
         OD->>OD: generation still current?
         OD->>St: write mMin/mValue/mMax in place
-        OD->>Repo: stocks.updateDates(id, dates) per stock
+        OD->>Repo: stocks.updateDates(id, isin, dates) per stock
         OD->>RT: markStocksPageLoaded(page)
     end
     UA->>RT: endStockLoading() + endDownload()

@@ -86,7 +86,7 @@ describe("useOnlineStockData", () => {
         // Only the three date columns, never the whole in-memory copy (a
         // full-record put could revert a concurrent edit or resurrect a delete).
         expect(stocksUpdateDates).toHaveBeenCalledTimes(1);
-        expect(stocksUpdateDates).toHaveBeenCalledWith(1, {
+        expect(stocksUpdateDates).toHaveBeenCalledWith(1, "US123", {
             cMeetingDay: updated.cMeetingDay,
             cQuarterDay: updated.cQuarterDay,
             cAskDates: updated.cAskDates
@@ -119,7 +119,7 @@ describe("useOnlineStockData", () => {
 
         expect(stocks.items[0].cMeetingDay).toBe("2999-05-10");
         expect(stocks.items[0].cQuarterDay).toBe("2999-02-10");
-        expect(stocksUpdateDates).toHaveBeenCalledWith(1, expect.objectContaining({
+        expect(stocksUpdateDates).toHaveBeenCalledWith(1, "US123", expect.objectContaining({
             cMeetingDay: "2999-05-10", cQuarterDay: "2999-02-10"
         }));
     });
