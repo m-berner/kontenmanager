@@ -158,13 +158,39 @@ export function createDatabaseHealthService(
     async function removeOrphanedRecords(storeName: string): Promise<number> {
         const repos = repositoryFactory.getAllRepositories() as RepositoryMap;
 
+        // Stocks and booking types are also read by bookings, so the bookings
+        // store joins the transaction for them (see `stillReferenced` below).
+        const stores = storeName === INDEXED_DB.STORE.BOOKINGS.NAME
+            ? [INDEXED_DB.STORE.ACCOUNTS.NAME, storeName]
+            : [INDEXED_DB.STORE.ACCOUNTS.NAME, INDEXED_DB.STORE.BOOKINGS.NAME, storeName];
         return transactionManager.execute(
-            [INDEXED_DB.STORE.ACCOUNTS.NAME, storeName],
+            stores,
             "readwrite",
             async (tx: IDBTransaction) => {
                 // Get valid account IDs
                 const accounts: AccountDb[] = await repos.accounts.findAll({tx});
                 const validAccountIds = new Set(accounts.map((a) => a.cID));
+
+                // A stock or booking type whose account is gone may still be
+                // referenced by a booking that stays (one of another account:
+                // booking-type ids are global, and nothing stops a cross-account
+                // cStockID in a hand-edited import). Deleting it turned an
+                // orphan into a dangling reference — a booking pointing at a
+                // record that no longer exists, which is worse, and which this
+                // service deliberately does not repair (see fixIssues). Such
+                // records are kept.
+                const stillReferenced = new Set<number>();
+                if (storeName !== INDEXED_DB.STORE.BOOKINGS.NAME) {
+                    const bookings: BookingDb[] = await repos.bookings.findAll({tx});
+                    for (const booking of bookings) {
+                        // A booking whose own account is gone is removed by the
+                        // bookings pass, so it does not keep anything alive.
+                        if (!validAccountIds.has(booking.cAccountNumberID)) continue;
+                        stillReferenced.add(
+                            storeName === INDEXED_DB.STORE.STOCKS.NAME ? booking.cStockID : booking.cBookingTypeID
+                        );
+                    }
+                }
 
                 // Get the repository for the store
                 let repository:
@@ -192,7 +218,7 @@ export function createDatabaseHealthService(
                 >;
                 let deleted = 0;
                 for (const record of records) {
-                    if (!validAccountIds.has(record.cAccountNumberID)) {
+                    if (!validAccountIds.has(record.cAccountNumberID) && !stillReferenced.has(record.cID)) {
                         await repository.delete(record.cID, {tx});
                         deleted++;
                     }

@@ -147,6 +147,32 @@ describe("DatabaseHealthService", () => {
         expect(result.errors).toEqual([]);
     });
 
+    // An orphaned stock (its account is gone) that a surviving booking of
+    // another account still references must be kept: deleting it used to turn
+    // the orphan into a dangling cStockID, which this service never repairs.
+    it("keeps an orphaned stock or booking type that a surviving booking still references", async () => {
+        repos.bookings.findAll.mockResolvedValue([
+            {cID: 10, cAccountNumberID: 1, cBookingTypeID: 31, cStockID: 21}
+        ]);
+        repos.stocks.findAll.mockResolvedValue([
+            {cID: 20, cAccountNumberID: 99},
+            {cID: 21, cAccountNumberID: 99}
+        ]);
+        repos.bookingTypes.findAll.mockResolvedValue([
+            {cID: 30, cAccountNumberID: 99},
+            {cID: 31, cAccountNumberID: 99}
+        ]);
+
+        const service = createDatabaseHealthService(repositoryFactory, transactionManager);
+        const result = await service.repairDatabase();
+
+        expect(repos.stocks.delete).toHaveBeenCalledWith(20, expect.anything());
+        expect(repos.stocks.delete).not.toHaveBeenCalledWith(21, expect.anything());
+        expect(repos.bookingTypes.delete).toHaveBeenCalledWith(30, expect.anything());
+        expect(repos.bookingTypes.delete).not.toHaveBeenCalledWith(31, expect.anything());
+        expect(result.fixed).toBe(2);
+    });
+
     it("fixIssues records an error and marks success false when a removal fails", async () => {
         repos.bookings.findAll.mockResolvedValue([{cID: 11, cAccountNumberID: 99}]);
         repos.bookings.delete.mockRejectedValue(new Error("delete failed"));
