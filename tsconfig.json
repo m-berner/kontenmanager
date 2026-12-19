@@ -5,6 +5,8 @@
     "./vite.config.js",
     "./tests/unit/**/*.ts",
     "./tests/e2e/**/*.spec.ts",
+    "./tests/live/**/*.ts",
+    "./vitest.live.config.js",
     "./playwright.config.ts"
   ],
   "exclude": [

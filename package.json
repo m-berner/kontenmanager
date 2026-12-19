@@ -49,6 +49,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:live": "vitest run --config vitest.live.config.js",
     "test:typescript": "vue-tsc --noEmit"
   }
 }
