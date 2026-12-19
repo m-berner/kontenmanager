@@ -154,8 +154,11 @@ const addItem = async (item: string | null): Promise<void> => {
       // page, whose runtime store nothing reads; it used to be written there
       // and thrown away. The app tab fetches it itself when the new pair
       // reaches it through storage.onChanged (marketDataTopUp.ts).
+      // A 0 or non-finite rate is no rate either: the pair would only ever
+      // show a meaningless value.
       const rates = await fetchAdapter.fetchExchangesData([normalizedItem]);
-      if (rates.length === 0) {
+      const rate = rates[0]?.value;
+      if (rate === undefined || !Number.isFinite(rate) || rate <= 0) {
         await alertAdapter.feedbackInfo(
             t("components.dynamicList.errorTitle"),
             t("components.dynamicList.noRate")
