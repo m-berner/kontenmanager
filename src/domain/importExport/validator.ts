@@ -138,9 +138,15 @@ function checkDuplicateBookingTypeRoles(backup: ModernBackupData): string[] {
             : resolveLegacyBookingTypeRole(bt.cID, typeof bt.cName === "string" ? bt.cName : "");
         if (role === BOOKING_TYPE_ROLE.OTHER) continue;
 
-        const roleCounts = roleCountsByAccount.get(bt.cAccountNumberID) ?? new Map<string, number>();
+        // Number-coerced, as `buildModernImportPlan` and `validateBookingType`
+        // coerce it later: keyed raw, a hand-edited backup with `"1"` on one
+        // Buy type and `1` on another passed this check, and both landed in
+        // account 1 — `resolveTypeIdByRole` then ignored the second one's
+        // bookings in every holding, invest and dividend figure.
+        const accountId = Number(bt.cAccountNumberID);
+        const roleCounts = roleCountsByAccount.get(accountId) ?? new Map<string, number>();
         roleCounts.set(role, (roleCounts.get(role) ?? 0) + 1);
-        roleCountsByAccount.set(bt.cAccountNumberID, roleCounts);
+        roleCountsByAccount.set(accountId, roleCounts);
     }
 
     for (const [accountId, roleCounts] of roleCountsByAccount) {

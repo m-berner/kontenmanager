@@ -127,6 +127,20 @@ describe("Import/Export Validator", () => {
             expect(errors).toContain('Account 1 has 2 booking types with role "buy"');
         });
 
+        // The import Number-coerces cAccountNumberID; keyed raw, "1" and 1 were
+        // two accounts here and one account in the database.
+        it("should detect a role collision between string and number account ids", () => {
+            const backupWithMixedIds = {
+                ...validBackup,
+                bookingTypes: [
+                    {cID: 100, cAccountNumberID: 1, cName: "Kauf", cRole: "buy"},
+                    {cID: 101, cAccountNumberID: "1", cName: "Sonderkauf", cRole: "buy"}
+                ]
+            };
+            const errors = validateDataIntegrity(backupWithMixedIds as never);
+            expect(errors).toContain('Account 1 has 2 booking types with role "buy"');
+        });
+
         it("should not flag multiple 'other'-role booking types as duplicates", () => {
             const backupWithTwoCustomTypes = {
                 ...validBackup,
