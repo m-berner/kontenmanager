@@ -49,6 +49,18 @@ tests). `test:e2e` was not run.
 | N6 | `feedbackError` spreads only a plain-object `data` and logs anything else whole under `data`. useMenu passes `{actionType}` / `{actionType, recordId}`. | alertAdapter (string kept whole, confirmed failing without the fix); useMenu expectations updated |
 | F3b | `useOnlineStockData` fetches a `${accountCurrency}${quoteCurrency}` rate (via `fetchExchangesData`, so through the HTTP cache) for each quote currency other than USD, EUR and the account's own currency on the page, and divides by it. It is fetched per load, keyed by the full pair, so an account switch cannot reuse a rate for the wrong currency. A currency with no rate keeps the old unconverted fallback and is logged. | useOnlineStockData (CAD/GBP converted, an unquoted NOK left as is; no extra request for USD/EUR) |
 
+### Review of the fix commits (`a193197..3519c41`)
+
+Reviewed as one diff after committing. Five findings, all fixed (uncommitted at the time of writing; 1158/1158 unit tests):
+
+| # | Severity | Fix in | Issue | Fix |
+|---|----------|--------|-------|-----|
+| R1 | Low | F3b | `fetchExchangesData` settles each code separately, so it returns `[]` on abort instead of throwing. An abort during the new rate fetch did not stop the load, which then wrote GBP/CAD quotes unconverted over values already converted. | `loadOnlineData` throws `AbortError` after that wait if aborted, the same contract `fetchMinRateMaxData` follows. Test confirmed failing without the fix. |
+| R2 | Info | N1 | The three new `activeAccountId` writers announced every write, including ones that do not change the value. No echo comes for those, and `updateSetting` deliberately skips them for that reason. | Announce only when the value changes (`previous !== id`, `lastConfirmedAccountId`, the import catch's pre-restore value). Test confirmed failing without the fix. |
+| R3 | Info | N3 | DynamicList accepted a new pair if *any* rate came back, including 0. | Requires a finite rate above 0. |
+| R4 | Nit | N2/N3 | The commit split left N2's comment above the N3 watcher in AppIndex. | Blocks reordered. |
+| R5 | Nit | N6 | `isPlainRecord` was inserted between `normalizedError`'s JSDoc and the function itself. | Moved above that JSDoc. |
+
 ---
 
 ## Findings
