@@ -5,7 +5,14 @@
  */
 
 import {describe, expect, it, vi} from "vitest";
-import {appError, ERROR_DEFINITIONS, type ErrorCodes, serializeError,} from "@/domain/errors";
+import {
+    appError,
+    ERROR_DEFINITIONS,
+    type ErrorCodes,
+    isConfirmDialogBusyError,
+    serializeError,
+    toError
+} from "@/domain/errors";
 import {ERROR_CATEGORY} from "@/domain/constants";
 
 // appError translates via globalThis.browser.i18n.getMessage when available.
@@ -144,5 +151,57 @@ describe("ERROR_DEFINITIONS", () => {
         }
 
         expect(duplicates).toEqual([]);
+    });
+});
+
+describe("isConfirmDialogBusyError", () => {
+    it("is true only for the 'confirmation dialog already active' AppError", () => {
+        expect(isConfirmDialogBusyError(
+            appError(ERROR_DEFINITIONS.STORES.ALERTS.A.CODE, ERROR_CATEGORY.BUSINESS)
+        )).toBe(true);
+    });
+
+    it("is false for other AppErrors, including the sink-unavailable one", () => {
+        expect(isConfirmDialogBusyError(
+            appError(ERROR_DEFINITIONS.STORES.ALERTS.SINK_UNAVAILABLE.CODE, ERROR_CATEGORY.BUSINESS)
+        )).toBe(false);
+        expect(isConfirmDialogBusyError(
+            appError(ERROR_DEFINITIONS.ADD_ACCOUNT.CODE, ERROR_CATEGORY.BUSINESS)
+        )).toBe(false);
+    });
+
+    it("is false for plain errors and non-errors", () => {
+        expect(isConfirmDialogBusyError(new Error(ERROR_DEFINITIONS.STORES.ALERTS.A.MSG))).toBe(false);
+        expect(isConfirmDialogBusyError(ERROR_DEFINITIONS.STORES.ALERTS.A.CODE)).toBe(false);
+        expect(isConfirmDialogBusyError(undefined)).toBe(false);
+    });
+});
+
+describe("toError", () => {
+    it("returns an Error instance unchanged", () => {
+        const err = new TypeError("boom");
+        expect(toError(err)).toBe(err);
+    });
+
+    it("wraps a string as the message", () => {
+        const err = toError("boom");
+        expect(err).toBeInstanceOf(Error);
+        expect(err.message).toBe("boom");
+    });
+
+    it("serializes a plain object to JSON", () => {
+        expect(toError({code: 7}).message).toBe('{"code":7}');
+    });
+
+    it("falls back to String() for an object JSON cannot serialize", () => {
+        const cyclic: Record<string, unknown> = {};
+        cyclic.self = cyclic;
+        expect(toError(cyclic).message).toBe("[object Object]");
+    });
+
+    it("falls back to String() for other primitives", () => {
+        expect(toError(42).message).toBe("42");
+        expect(toError(null).message).toBe("null");
+        expect(toError(undefined).message).toBe("undefined");
     });
 });

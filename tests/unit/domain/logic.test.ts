@@ -161,6 +161,50 @@ describe("DomainLogic", () => {
         });
     });
 
+    describe("calculateSumAllTaxes", () => {
+        it("sums all four tax fields of every booking, negated, undated rows included", () => {
+            const bookings: Partial<BookingDb>[] = [
+                {cBookDate: "2024-01-01", cTax: 10, cSourceTax: 2, cTransactionTax: 1, cSoli: 0.55},
+                {cBookDate: "2023-06-01", cTax: 5, cSourceTax: 0, cTransactionTax: 0, cSoli: 0},
+                {cBookDate: "", cTax: 1, cSourceTax: 0, cTransactionTax: 0, cSoli: 0}
+            ];
+            const all = bookings as BookingDb[];
+
+            expect(DomainLogic.calculateSumAllTaxes(all)).toBe(-19.55);
+            // Reconciles with the per-year figures, the undated bucket included.
+            expect(
+                DomainLogic.calculateSumTaxes(all, 2024)
+                + DomainLogic.calculateSumTaxes(all, 2023)
+                + DomainLogic.calculateSumTaxes(all, DATE.UNDATED_YEAR)
+            ).toBeCloseTo(DomainLogic.calculateSumAllTaxes(all), 10);
+        });
+
+        it("is 0 for no bookings", () => {
+            expect(DomainLogic.calculateSumAllTaxes([])).toBe(0);
+        });
+    });
+
+    describe("calculateTotalDepotValue", () => {
+        const run = (stocks: { mPortfolio?: number; mValue?: number }[]) =>
+            DomainLogic.calculateTotalDepotValue(stocks as Parameters<typeof DomainLogic.calculateTotalDepotValue>[0]);
+
+        it("sums holding times current value, rounded to cents", () => {
+            expect(run([{mPortfolio: 10, mValue: 12.345}, {mPortfolio: 3, mValue: 100}])).toBe(423.45);
+        });
+
+        it("skips holdings below the 0.1-share threshold and unknown holdings", () => {
+            expect(run([
+                {mPortfolio: 0.05, mValue: 1000},
+                {mPortfolio: undefined, mValue: 1000},
+                {mPortfolio: 0.1, mValue: 10}
+            ])).toBe(1);
+        });
+
+        it("counts a holding without a current value as 0", () => {
+            expect(run([{mPortfolio: 5, mValue: undefined}, {mPortfolio: 2, mValue: 3}])).toBe(6);
+        });
+    });
+
     describe("calculatePortfolioByStockId / calculateInvestByStockId / getDividendBookingsByStockId", () => {
         // Deliberately not 1/2/3 — booking-type ids are only ever 1/2/3 for the first
         // depot account ever created in a given IndexedDB instance; classification must

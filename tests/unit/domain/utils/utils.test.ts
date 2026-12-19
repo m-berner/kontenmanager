@@ -13,6 +13,7 @@ import {
     isValidISODate,
     log,
     normalizeNumber,
+    round2,
     setRuntimeDebugLogs,
     toNumber,
     utcDate,
@@ -105,6 +106,26 @@ describe("DomainUtils: dates", () => {
 });
 
 describe("DomainUtils: numbers and parsing", () => {
+    // The EPSILON nudge exists for these: 1.005 is stored as 1.00499999…, so a
+    // plain Math.round(x * 100) / 100 rounds it down to 1.
+    it("round2 rounds binary-representation half cents up", () => {
+        expect(round2(1.005)).toBe(1.01);
+        expect(round2(2.675)).toBe(2.68);
+        expect(round2(10.125)).toBe(10.13);
+    });
+
+    it("round2 rounds ordinary values to two decimals", () => {
+        expect(round2(1.004)).toBe(1);
+        expect(round2(0.1 + 0.2)).toBe(0.3);
+        expect(round2(-2.5)).toBe(-2.5);
+        expect(round2(0)).toBe(0);
+    });
+
+    it("round2 passes non-finite values through", () => {
+        expect(round2(Number.NaN)).toBeNaN();
+        expect(round2(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
+    });
+
     it("toNumber should parse the DE format", () => {
         expect(toNumber("1.234,56", {locale: "de"})).toBeCloseTo(
             1234.56,
