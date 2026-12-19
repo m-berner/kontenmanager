@@ -37,12 +37,6 @@ export const useRuntimeStore = defineStore("runtime", function () {
     /** Currently active application view. */
     const currentView = ref<ViewTypeSelectionType>("home");
 
-    /**
-     * Map of color overrides for option menu entries.
-     * Key: Menu item ID (number), Value: CSS color string.
-     */
-    const optionMenuColors = ref<Map<number, string>>(new Map());
-
     /** Name of the currently active dialog/teleport component. */
     const dialogName = ref<DialogNameType | undefined>();
 
@@ -225,20 +219,11 @@ export const useRuntimeStore = defineStore("runtime", function () {
     }
 
     /**
-     * Resets the teleport dialog state to hidden/default values
-     * and clears any temporary menu color overrides.
+     * Resets the teleport dialog state to hidden/default values.
      */
     function resetTeleport(): void {
         setTeleport(DEFAULT_TELEPORT_STATE);
         dialogName.value = undefined;
-        resetOptionsMenuColors();
-    }
-
-    /**
-     * Clears all color overrides applied to option menu items.
-     */
-    function resetOptionsMenuColors(): void {
-        optionMenuColors.value.clear();
     }
 
     /**
@@ -271,13 +256,11 @@ export const useRuntimeStore = defineStore("runtime", function () {
         endDownload,
         beginStockLoading,
         endStockLoading,
-        optionMenuColors,
         stocksPage,
         loadedStocksPages,
         loadedStocksPagesAt,
         setTeleport,
         resetTeleport,
-        resetOptionsMenuColors,
         clearStocksPages,
         markStocksPageLoaded,
         invalidateStocksPage,

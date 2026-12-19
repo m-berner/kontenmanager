@@ -47,7 +47,7 @@ describe("Runtime Store", () => {
         expect(runtime.dialogVisibility).toBe(true);
     });
 
-    it("resetTeleport should hide the dialog and clear option menu colors", () => {
+    it("resetTeleport should hide the dialog", () => {
         const runtime = useRuntimeStore();
 
         // Prepare state
@@ -56,36 +56,15 @@ describe("Runtime Store", () => {
             dialogOk: false,
             dialogVisibility: true
         });
-        runtime.optionMenuColors.set(1, "red");
-        runtime.optionMenuColors.set(2, "blue");
 
         // Sanity before reset
         expect(runtime.dialogVisibility).toBe(true);
-        expect(runtime.optionMenuColors.size).toBe(2);
 
         runtime.resetTeleport();
 
         expect(runtime.dialogName).toBeUndefined();
         expect(runtime.dialogOk).toBe(true);
         expect(runtime.dialogVisibility).toBe(false);
-        expect(runtime.optionMenuColors.size).toBe(0);
-    });
-
-    it("resetOptionsMenuColors should clear colors without touching the dialog state", () => {
-        const runtime = useRuntimeStore();
-        runtime.setTeleport({
-            dialogName: "updateStock",
-            dialogOk: true,
-            dialogVisibility: true
-        });
-        runtime.optionMenuColors.set(3, "green");
-
-        runtime.resetOptionsMenuColors();
-
-        expect(runtime.optionMenuColors.size).toBe(0);
-        // Dialog state unchanged
-        expect(runtime.dialogVisibility).toBe(true);
-        expect(runtime.dialogName).toBe("updateStock");
     });
 
     it("setCurrentView should change view and reset teleport state", () => {
