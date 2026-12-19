@@ -14,7 +14,8 @@ import type {LogLevelType, NumberParseOptions} from "@/domain/types";
  * Heuristics:
  * - Exactly one dot, no comma -> assume US/EN decimal.
  * - Multiple dots, no comma -> assume DE thousands-grouping (e.g. "1.234.567").
- * - Only commas present -> if comma occurs in the last 3–4 chars, assume decimal (DE), otherwise EN.
+ * - Exactly one comma, no dot -> DE decimal, wherever the comma sits.
+ * - Multiple commas, no dot -> EN thousands-grouping.
  * - Both present -> if the last comma is after the last dot, prefer DE; else EN.
  *
  * @param str - Input string containing a number representation.
@@ -43,9 +44,15 @@ export function detectNumberFormat(str: string): "de" | "en" {
         return "en";
     }
 
-    // Exactly one comma: check position (last 3-4 chars = decimal)
+    // Exactly one comma: always a German decimal. This used to answer "en"
+    // when more than 3 digits followed the comma, but English grouping puts
+    // EXACTLY 3 digits after every comma, so "1,3105" or "0,12345" can only be
+    // a decimal fraction — read as grouping they became 13105 and 12345. (With
+    // exactly 3 digits, "1,234", it already answered "de"; that is unchanged.)
+    // Tradegate's 4-decimal penny-stock quotes hit this in production, which
+    // is why `tgate.ts` still pins "de" explicitly.
     if (dotCount === 0 && commaCount === 1) {
-        return str.length - lastComma <= 4 ? "de" : "en";
+        return "de";
     }
 
     // Both present: comma after dot = European

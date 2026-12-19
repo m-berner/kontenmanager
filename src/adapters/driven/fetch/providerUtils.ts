@@ -17,10 +17,8 @@ export const DEFAULT_VALUE = "0";
  * @param raw
  * @param locale - Forces the decimal/group-separator convention. Omitted, the
  *   side falls through to `toNumber`'s own auto-detection
- *   (`detectNumberFormat`), which is ambiguous for a lone comma sitting more
- *   than 4 characters from the end of the string (e.g. "1,3105" reads as
- *   English thousands-grouping, not a 4-decimal German fraction). A caller
- *   whose source always renders one convention — Tradegate is always
+ *   (`detectNumberFormat`), which is a guess for a lone "1,234" or "1.234". A
+ *   caller whose source always renders one convention — Tradegate is always
  *   comma-decimal — should pass it explicitly rather than rely on the guess.
  */
 function parseQuoteSide(raw: string, locale?: "de" | "en"): number | null {

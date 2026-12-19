@@ -169,6 +169,14 @@ describe("DomainUtils: numbers and parsing", () => {
         expect(detectNumberFormat("1.234,56")).toBe("de");
     });
 
+    // English grouping has exactly 3 digits after each comma, so a lone comma
+    // followed by more digits is always a decimal fraction.
+    it("detectNumberFormat should read a lone comma with 4+ fraction digits as German decimal", () => {
+        expect(detectNumberFormat("1,3105")).toBe("de");
+        expect(detectNumberFormat("0,12345")).toBe("de");
+        expect(toNumber("0,12345")).toBe(0.12345);
+    });
+
     it("detectNumberFormat should treat multi-comma grouping as US thousands, not German decimal", () => {
         expect(detectNumberFormat("1,234,567")).toBe("en");
         expect(detectNumberFormat("12,345,678")).toBe("en");

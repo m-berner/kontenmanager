@@ -56,14 +56,12 @@ describe("adapters/driven/fetch/providerUtils", () => {
             expect(calculateMidQuote("99", "101")).toBe("100");
         });
 
-        it("forces German decimal parsing when a locale is given, overriding auto-detection", () => {
-            // "1,3105" has 5 characters after the comma, so unforced auto-detect
-            // (detectNumberFormat) reads it as English thousands-grouping and
-            // strips the comma instead of treating it as a 4-decimal fraction.
-            // A caller whose source is always comma-decimal (tgateFetcher) must
-            // be able to force the correct reading.
+        it("reads a 4-decimal comma quote as German, forced or auto-detected", () => {
+            // Auto-detection used to read "1,3105" as English thousands-grouping
+            // (13105). English grouping has exactly 3 digits after a comma, so
+            // a lone comma followed by 4 is a decimal either way.
             expect(calculateMidQuote("1,3105", "1,3170", "de")).toBe("1.31375");
-            expect(calculateMidQuote("1,3105", "1,3170")).not.toBe("1.31375");
+            expect(calculateMidQuote("1,3105", "1,3170")).toBe("1.31375");
         });
     });
 
