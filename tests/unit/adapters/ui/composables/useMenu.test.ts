@@ -159,7 +159,7 @@ describe("useMenuAction", () => {
         expect(feedbackError).toHaveBeenCalledWith(
             "composables.useMenu.title",
             "composables.useMenu.messages.invalidCode",
-            {data: "addBooking"}
+            {data: {actionType: "addBooking"}}
         );
     });
 
@@ -180,7 +180,7 @@ describe("useMenuAction", () => {
         expect(feedbackError).toHaveBeenCalledWith(
             "composables.useMenu.title",
             "composables.useMenu.messages.invalidCode",
-            {data: "notARealAction"}
+            {data: {actionType: "notARealAction"}}
         );
     });
 
@@ -192,7 +192,7 @@ describe("useMenuAction", () => {
         expect(feedbackError).toHaveBeenCalledWith(
             "composables.useMenu.title",
             "composables.useMenu.messages.invalidCode",
-            {data: "notARealAction"}
+            {data: {actionType: "notARealAction"}}
         );
     });
 
@@ -384,7 +384,7 @@ describe("useMenuAction", () => {
         expect(feedbackError).toHaveBeenCalledWith(
             "composables.useMenu.title",
             expect.any(Error),
-            {data: "deleteBooking"}
+            {data: {actionType: "deleteBooking", recordId: 1}}
         );
         // The failed repository call must not have removed the in-memory record.
         expect(records.bookings.items).toHaveLength(1);

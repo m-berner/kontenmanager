@@ -288,7 +288,11 @@ export function createAlertAdapter() {
         log(
             `SERVICES alert ${title}: ${message}`.trim(),
             {
-                ...((data as Record<string, unknown>) || {}),
+                // Spread only a plain object. Spreading a string scattered it
+                // into one key per character ({0: "d", 1: "e", ...}), and an
+                // array or Error lost its meaning the same way; anything else
+                // is kept whole under `data`.
+                ...(isPlainRecord(data) ? data : data === undefined || data === null ? {} : {data}),
                 correlationId,
                 errorStack
             },
@@ -320,6 +324,13 @@ export function createAlertAdapter() {
  * @param error - The error to normalize (string, Error, AppError, etc.).
  * @returns A newline-separated string of error messages.
  */
+/** A `{...}` literal (or null-prototype object), not an array, Error or other class instance. */
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+    if (typeof value !== "object" || value === null) return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+}
+
 function normalizedError(error: string | Error | unknown): string {
     let messages: string[] = [];
     if (isAppError(error)) {

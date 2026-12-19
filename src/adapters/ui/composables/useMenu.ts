@@ -391,7 +391,7 @@ export function useMenuAction(translate?: (_key: string) => string) {
 
         if (!handler) {
             await alertAdapter.feedbackError(resolveMessage("composables.useMenu.title"), resolveMessage("composables.useMenu.messages.invalidCode"), {
-                data: actionType
+                data: {actionType}
             });
             return;
         }
@@ -400,7 +400,7 @@ export function useMenuAction(translate?: (_key: string) => string) {
             await handler(recordId);
         } catch (err) {
             await alertAdapter.feedbackError(resolveMessage("composables.useMenu.title"), err, {
-                data: actionType
+                data: {actionType, recordId}
             });
         }
     };

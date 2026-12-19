@@ -9,6 +9,7 @@ import {createAlertAdapter} from "@/adapters/driven/alertAdapter";
 import type {AlertSink} from "@/adapters/driven/alertAdapter";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {ERROR_CATEGORY} from "@/domain/constants";
+import * as utils from "@/domain/utils/utils";
 
 describe("AlertAdapter", () => {
     let adapter: ReturnType<typeof createAlertAdapter>;
@@ -57,6 +58,17 @@ describe("AlertAdapter", () => {
 
         expect(sink.info).toHaveBeenCalledWith("Title", "message", 4000);
         expect(result).toBe(1);
+    });
+
+    // A string `data` used to be spread into the log record, one key per
+    // character ({0: "d", 1: "e", ...}); a non-plain value is kept whole.
+    it("logs a non-object feedbackError `data` whole instead of spreading it", async () => {
+        const logSpy = vi.spyOn(utils, "log").mockImplementation(() => undefined);
+        await adapter.feedbackError("Title", "message", {data: "deleteBooking"});
+        const record = logSpy.mock.calls.find(([msg]) => msg.startsWith("SERVICES alert Title"))?.[1];
+        logSpy.mockRestore();
+        expect(record).toMatchObject({data: "deleteBooking"});
+        expect(record).not.toHaveProperty("0");
     });
 
     it("forwards feedbackError to the sink with a null (persistent) default duration", async () => {
