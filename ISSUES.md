@@ -1,0 +1,352 @@
+# ISSUES — weaknesses of the app, 2026-12-20
+
+## Scope & method
+
+A report-only survey (nothing fixed in the survey itself; see *Fix status* below) on branch `dev-809` at `b8c04cc`. It asks a different
+question from the bug audits before it: not "where does the code do the wrong thing" but
+"where is the app weak as a product": data safety, privacy, dependence on external sites,
+performance, missing features, test strategy and maintainability. Many entries are design
+trade-offs rather than defects; each says which.
+
+The evidence comes from the manifest, `package.json`, the CI workflow, targeted reads of the
+code cited, and the earlier audits of this tree (every `src/` file was read at least twice in
+2026-12). Every weakness found is listed, up to the cap of 99; there are 38.
+
+Tags: **Verified** means the code or config cited shows it directly. **Reasoned** means it
+depends on behavior outside the repo (browser, websites) that I inferred but did not run.
+
+Severity here means product risk, not bug severity: **High** can lose data or mislead in
+normal use, **Medium** hurts a common workflow, **Low** is a real but limited weakness,
+**Info** is a trade-off or a gap worth knowing about.
+
+## Summary
+
+| # | Severity | Tag | Area | Weakness |
+|---|----------|-----|------|----------|
+| W1 | High | Reasoned | data safety | The only copy of all data lives in the browser profile, with no automatic backup or backup reminder |
+| W2 | Medium | Verified | data safety | Import replaces the whole database; there is no merge and no per-account restore |
+| W3 | Medium | Verified | market data | Every quote, date, index, commodity and FX rate comes from scraping HTML on 9 sites |
+| W4 | Low | Verified | data safety | Deleting an account, booking or stock is permanent: no undo, no trash |
+| W5 | Low | Verified | data safety | Opening the database after downgrading the extension fails with a generic error and a Retry that can never work |
+| W6 | Low | Verified | privacy | Each quote and date lookup tells a third-party site which ISINs you hold |
+| W7 | Low | Verified | privacy | Data is not encrypted at rest, and the backup file is plain JSON |
+| W8 | Low | Verified | market data | One FX source (fx-rate.net); if it fails, quotes are shown unconverted |
+| W9 | Low | Verified | market data | finanzen.net is still offered everywhere though it blocks the extension |
+| W10 | Low | Verified | currency | Accounts can only be in EUR or USD |
+| W11 | Low | Verified | market data | A quote's currency is guessed from page text; an undetected currency is not converted |
+| W12 | Low | Verified | performance | `portfolio.active` costs O(stocks × bookings) and is recomputed after every quote write |
+| W13 | Low | Verified | testing | `test:e2e` is not part of CI |
+| W14 | Low | Verified | testing | Almost no Vue component is unit-tested |
+| W15 | Low | Verified | testing | No test-coverage measurement |
+| W16 | Low | Verified | features | No CSV or tax-year export; the only export is the full JSON backup |
+| W17 | Low | Verified | maintainability | Very large modules, inflated by long history comments |
+| W18 | Info | Verified | data safety | Money is held as floating-point numbers rounded with `round2`, not as integer cents |
+| W19 | Info | Verified | data model | Holdings below 0.1 shares count as sold out |
+| W20 | Info | Verified | data safety | No sync between devices or browser profiles |
+| W21 | Info | Verified | privacy | All 9 host permissions are required up front; none is optional |
+| W22 | Info | Verified | privacy | The `tabs` permission is held only for the single-tab guard |
+| W23 | Info | Reasoned | market data | Quote requests have no global concurrency limit or per-host pacing |
+| W24 | Info | Verified | performance | The HTTP cache is in memory only, so every app start refetches everything |
+| W25 | Info | Reasoned | performance | The whole active account is held in memory |
+| W26 | Info | Verified | market data | Dates come from only two sources |
+| W27 | Info | Verified | UX | Adding a currency pair now needs a working connection |
+| W28 | Info | Verified | UX | Switching a depot off hides that account's remaining stocks |
+| W29 | Info | Verified | UX | Only one app tab: two accounts cannot be viewed side by side |
+| W30 | Info | Verified | UX | A hidden shortcut (Ctrl+Alt+R) resets all settings |
+| W31 | Info | Verified | platform | Firefox only, and Firefox 150 or newer |
+| W32 | Info | Verified | i18n | Only German and English |
+| W33 | Info | Reasoned | testing | Scraper tests use saved HTML; nothing notices when a live site changes |
+| W34 | Info | Verified | testing | The single-tab guard is never tested with two real tabs |
+| W35 | Info | Verified | testing | Plugins and entrypoints have no unit tests |
+| W36 | Info | Verified | tooling | ESLint does not check `tests/` |
+| W37 | Info | Verified | tooling | Two unused dev dependencies, and Chrome typings in a Firefox-only build |
+| W38 | Info | Verified | maintainability | Settings and data have two persistence layers with different rules |
+
+## Fix status (2026-12-20)
+
+Scope chosen by the user: the concrete fixes only. Multi-day features and the user's earlier
+decisions stay as they are. Uncommitted at the time of writing. `npm run check` passes
+(1182/1182 unit tests), and `npm run test:coverage` passes its thresholds. `test:e2e` was not
+run locally, and the new CI e2e job has not run yet.
+
+### Fixed
+
+| # | Fix | Verified by |
+|---|-----|-------------|
+| W1 | New setting `sLastExport`, written after an export that was not cancelled (a cancelled "Save as" does not count). At app start, with data present, a persistent reminder appears when no export was ever made or the last one is 30+ days old (`isBackupReminderDue` in `domain/logic.ts`). The Ctrl+Alt+R settings reset keeps the export date. | logic tests (rule), useExportDialog tests (recorded after export, not after cancel, failure does not fail the export) |
+| W5 | A `VersionError` on open gets its own code (`#dcv`), passes through `appAdapter` unwrapped, and AppIndex shows "data created by a newer version" without the Retry button. | connectionManager and appAdapter tests |
+| W6, W7 | Privacy page: states that the quote provider learns which securities are held and how to avoid it, and that data and backups are not encrypted. | text only |
+| W12 | The bookings store groups bookings by stock once per bookings change; the per-stock getters read only that stock's group. | bookings store test (adds, moves, removals) |
+| W13 | CI gets an `e2e` job (Playwright Firefox, artifacts on failure). | **not yet run**: first push will tell |
+| W15 | `npm run test:coverage` (v8, `.ts` files), thresholds just below today's 87.1% / 80.9% / 87.6% / 88.0%; CI runs the unit tests under it. | local run |
+| W23 | At most 4 concurrent requests per host; a slot is held for the request and body read only, and a waiting request can be aborted. | httpClient tests (cap, host independence, abort while waiting) |
+| W30 | The help text already documented Ctrl+Alt+R but said it resets "all the extension's data"; it resets settings only (accounts, bookings and stocks stay). Corrected in de/en. | e2e test `keyboardShortcut` documents the real scope |
+| W33 | `npm run test:live`: opt-in check of every scraper against the real sites (not in `check`, not in CI). | run once, see new findings below |
+| W35 | Unit tests for `currencySync`, `themeSync` and `router`. | 16 tests |
+| W36 | `npm run lint` covers `tests/` (it was already clean). | lint run |
+| W37 | Removed `@mdi/font`, `chrome-types` and `@types/chrome`. | type-check and dev build |
+
+### Deferred by the user's choice
+
+- **Features:** W2 (per-account restore), W4 (undo), W7 (encryption beyond the privacy
+  notice), W10 (more account currencies), W16 (CSV export), W18 (integer cents), W20 (sync),
+  W21 (optional host permissions), W31 (other browsers), W32 (more languages), W17 (module
+  split).
+- **Earlier decisions kept:** W19 (0.1-share threshold), W27 (offline pair refusal), W28
+  (hidden former-depot stocks), W29 (single app tab).
+- **Not fixable in code / accepted:** W3 and W8 (scraping and a single FX source are the data
+  model; W33 now detects breakage), W9, W11, W14 (e2e in CI covers the dialogs), W22, W24, W25,
+  W26, W34, W38.
+
+### New findings from the first `test:live` run (open)
+
+| # | Severity | Tag | Finding |
+|---|----------|-----|---------|
+| L1 | Medium | Verified | **The Aktien-Check quote provider is dead.** `m.aktiencheck.de` no longer exists (NXDOMAIN, also from 1.1.1.1); `www.aktiencheck.de` still resolves. Anyone with "Aktien-Check" selected gets no quotes. Needs a new scraper for the www site, or removing the provider. |
+| L2 | High if confirmed | Reasoned | **fx-rate.net now answers with a Cloudflare challenge** (`403`, `cf-mitigated: challenge`, "Just a moment…"), also with a Firefox user agent. Not confirmed for the extension itself: Cloudflare also scores the TLS fingerprint, which differs between Node and Firefox. If Firefox is challenged too, every exchange rate falls back to 1 and USD/EUR quotes are shown unconverted. Check in the app: the degraded-fetch banner lists "exchanges". |
+| L3 | Info | Verified | Correction to W9: finanzen.net still serves the DAX and gold price; only its quotes and dates fail. |
+
+---
+
+## Data safety
+
+### W1 — The only copy of all data lives in the browser profile (High, Reasoned)
+
+- **Where:** IndexedDB of the extension's origin; export is the manual "Export database"
+  action only. No code schedules, reminds about or records a backup (no `lastExport`-style
+  setting exists).
+- **Weakness:** A lost or reset Firefox profile, a disk failure, or removing the extension
+  deletes every account, booking and stock. Firefox removes an extension's storage when the
+  extension is uninstalled (Reasoned: browser behavior, not reproduced). For an app whose whole
+  purpose is a long financial history, this is the largest single risk.
+- **Direction:** Record the last export date and remind after N days or N new bookings;
+  optionally write a rolling backup through the `downloads` permission the app already has.
+
+### W2 — Import replaces the whole database (Medium, Verified)
+
+- **Where:** [`/src/app/usecases/backup/import.ts`](/src/app/usecases/backup/import.ts) (the
+  wipe confirmation and atomic replace).
+- **Weakness:** A restore is all or nothing. Restoring last month's backup to recover one
+  deleted account also discards every booking entered since, in all accounts. There is no way
+  to import one account, or to merge.
+- **Direction:** Offer a per-account restore from a backup file, using the same validation.
+
+### W4 — Deletions are permanent (Low, Verified)
+
+- **Where:** account delete (`deleteAccountRecords`, cascading to its bookings, stocks and
+  booking types), booking and stock delete via the row menu.
+- **Weakness:** One confirmation, then gone. Together with W1 and W2, a mistaken account
+  delete is recoverable only by a full restore that loses everything entered since the backup.
+- **Direction:** A soft-delete or an "undo" toast for the last deletion.
+
+### W5 — A downgrade cannot open the database (Low, Verified)
+
+- **Where:** [`/src/adapters/driven/database/connectionManager.ts`](/src/adapters/driven/database/connectionManager.ts) `request.onerror`.
+- **Weakness:** If an older build is installed over a newer one, IndexedDB refuses to open the
+  higher-version database (`VersionError`). The app reports the generic database error and
+  offers Retry, which can never succeed, and nothing tells the user why.
+- **Direction:** Detect `VersionError` and say "this data was created by a newer version".
+
+### W18 — Money as floating point (Info, Verified)
+
+- **Where:** `cDebit`/`cCredit`/fees/taxes are `number`;
+  [`/src/domain/utils/utils.ts`](/src/domain/utils/utils.ts) `round2`.
+- **Trade-off:** Works for the amounts involved and is rounded at aggregation points, but
+  totals over many bookings depend on where rounding happens. Integer cents would remove the
+  class of error.
+
+### W19 — Holdings below 0.1 shares count as sold out (Info, Verified)
+
+- **Where:** `PORTFOLIO.MINIMUM_THRESHOLD` (0.1) in
+  [`/src/domain/constants/core.ts`](/src/domain/constants/core.ts), used by the FIFO and depot
+  calculations in [`/src/domain/logic.ts`](/src/domain/logic.ts).
+- **Trade-off:** A deliberate product tolerance (kept by user decision on 2026-12-18), but a
+  savings plan's small fractional remainder disappears from the depot value.
+
+### W20 — No sync between devices (Info, Verified)
+
+- Settings use `storage.local`, data IndexedDB; neither syncs. Using the app on two computers
+  means moving backups by hand, which W2 makes lossy.
+
+## Privacy & permissions
+
+### W6 — Holdings are disclosed to third-party sites (Low, Verified)
+
+- Each quote and date lookup sends an ISIN to the chosen provider, for every held stock on the
+  page. Together with the browser's own identifiers, a provider can see the composition of the
+  portfolio. Inherent to scraping public pages; the privacy page should state it plainly, and a
+  "fetch quotes only on demand" mode would reduce it.
+
+### W7 — No encryption at rest (Low, Verified)
+
+- IndexedDB data and the exported JSON backup are plain text. Anyone with access to the
+  profile or a backup file can read every account. An optional passphrase for exports would
+  cover the most exposed copy.
+
+### W21 — All host permissions required up front (Info, Verified)
+
+- [`/manifest.json`](/manifest.json) lists 9 hosts as `host_permissions`; there is no
+  `optional_host_permissions`. A user who only uses one provider still grants all nine.
+
+### W22 — `tabs` permission for the single-tab guard (Info, Verified)
+
+- `tabs` lets the extension read the URL of every open tab; it is used to find duplicate app
+  tabs. Querying by the extension's own URL may need less, but this was not checked.
+
+## External data
+
+### W3 — Everything depends on scraping (Medium, Verified)
+
+- **Where:** [`/src/adapters/driven/fetch/providers/`](/src/adapters/driven/fetch/providers/)
+  and [`/src/adapters/driven/fetchAdapter.ts`](/src/adapters/driven/fetchAdapter.ts); hosts in
+  the manifest: tradegate (2), finanzen.net, fx-rate.net, goyax, wallstreet-online, onvista,
+  aktiencheck, tagesschau.
+- **Weakness:** A markup change on any of these sites silently breaks that data until the code
+  is updated, and the 2026 history shows it happens (finanzen.net's bot protection, goyax label
+  changes, an onvista dates table). There is no API with a contract behind any of it.
+- **Direction:** Keep at least two working providers per data kind and fall back
+  automatically; see also W33.
+
+### W8 — One FX source (Low, Verified)
+
+- Base rates come only from fx-rate.net. When it fails, `curUsd`/`curEur` stay 1 and quotes
+  in the other currency are shown unconverted; only the degraded-fetch banner hints at it.
+
+### W9 — finanzen.net is offered though it blocks the extension (Low, Verified)
+
+- Its Akamai protection 403s the extension (recorded 2026-08-08); defaults were moved away,
+  but it is still selectable for quotes, dates and market data, where it fails.
+
+### W10 — Only EUR and USD accounts (Low, Verified)
+
+- `CURRENCIES.SUPPORTED = ["EUR", "USD"]`. A CHF or GBP account is not possible, even though
+  quotes in those currencies are now converted.
+
+### W11 — Quote currency is guessed (Low, Verified)
+
+- Each provider detects the currency from symbols or text on the page, with a US-ISIN → USD
+  fallback. A page that shows no currency leaves the quote unconverted.
+
+### W23 — No global request pacing (Info, Reasoned)
+
+- A page refresh fires its quote requests in parallel, and the holding sweep walks every page;
+  retries back off 1 s, 2 s. There is no per-host limit, which is the usual trigger for bot
+  protection like finanzen.net's.
+
+### W26 — Dates from only two sources (Info, Verified)
+
+- onvista and finanzen.net; with W9, effectively one.
+
+## Performance
+
+### W12 — `portfolio.active` is O(stocks × bookings) (Low, Verified)
+
+- **Where:** [`/src/adapters/ui/stores/portfolio.ts`](/src/adapters/ui/stores/portfolio.ts)
+  `active`: for each active stock it calls `portfolioByStockId`, `investByStockId` and
+  `hasStockID`, each a scan over all bookings.
+- **Weakness:** The computed depends on every stock's fields, so each quote write
+  (`mValue` etc.) invalidates it, and the next read rescans. Fine for hundreds of bookings;
+  grows quadratically with a long history.
+- **Direction:** Group bookings by stock id once per bookings change, then look up.
+
+### W24 — In-memory HTTP cache only (Info, Verified)
+
+- [`/src/adapters/driven/fetch/httpCache.ts`](/src/adapters/driven/fetch/httpCache.ts) is a
+  `Map`; every app start refetches indexes, commodities, rates and quotes.
+
+### W25 — Whole active account in memory (Info, Reasoned)
+
+- All of the active account's bookings are loaded into Pinia. Not a problem at today's sizes;
+  untested beyond them.
+
+## UX & features
+
+### W16 — No CSV or tax-year export (Low, Verified)
+
+- No CSV anywhere in `src/`. Accounting, dividend and win/loss views are read-only dialogs;
+  handing figures to a tax advisor or a spreadsheet means retyping them.
+
+### W27 — Adding a currency pair needs a connection (Info, Verified)
+
+- Introduced deliberately on 2026-12-19 (N3): the pair is checked against a live rate before
+  it is saved, so offline it is refused.
+
+### W28 — Switching a depot off hides remaining stocks (Info, Verified)
+
+- Decided 2026-12-20: "no depot" means "no company view", so a former depot account's stocks
+  are unreachable until the depot is switched on again.
+
+### W29 — Only one app tab (Info, Verified)
+
+- `singleTabGuard.ts` closes a second app tab by design, so two accounts cannot be compared
+  side by side.
+
+### W30 — Ctrl+Alt+R resets all settings (Info, Verified)
+
+- Confirmed by a dialog, but undiscoverable and one slip away from losing the provider,
+  exchange and index selection.
+
+### W31 — Firefox 150+ only (Info, Verified)
+
+- `strict_min_version: "150.0"`, gecko-only manifest; no Chromium build.
+
+### W32 — German and English only (Info, Verified)
+
+## Testing & tooling
+
+### W13 — e2e not in CI (Low, Verified)
+
+- [`/.github/workflows/ci.yml`](/.github/workflows/ci.yml) runs `npm run check`, both builds
+  and `addons-linter`, not `test:e2e`. The e2e suite runs only when started by hand, and 2026
+  shows long stretches without a run (e.g. rounds 23–40).
+
+### W14 — Components barely unit-tested (Low, Verified)
+
+- Only three unit test files mount anything; dialogs and views are covered by e2e alone. The
+  2026-08 finding that form validation had never run in any of the 8 dialogs is the kind of
+  defect this lets through.
+
+### W15 — No coverage measurement (Low, Verified)
+
+- No coverage provider or threshold in the Vitest setup, so untested code is found only by
+  reading.
+
+### W33 — No live check for scraper drift (Info, Reasoned)
+
+- Provider tests parse saved HTML; they stay green when the live site changes. An opt-in,
+  non-CI smoke run against the real sites would catch drift before users do.
+
+### W34 — Single-tab guard not tested with two tabs (Info, Verified)
+
+- The e2e `stubBrowser()` does not stub `tabs.getCurrent`/`tabs.onCreated`, so only the
+  fail-open paths run.
+
+### W35 — Plugins and entrypoints without unit tests (Info, Verified)
+
+- `currencySync.ts`, `themeSync.ts`, `router.ts`, `errorHandling.ts`, `options.ts`, `app.ts`,
+  `background.ts` (the last has an e2e smoke test only).
+
+### W36 — ESLint skips `tests/` (Info, Verified)
+
+- `"lint": "npx eslint --ext .ts,.vue src/"`.
+
+### W37 — Unused dependencies and Chrome typings (Info, Verified)
+
+- `@mdi/font` and `chrome-types` are referenced nowhere. `@types/chrome` is in
+  `tsconfig.json`'s `types`, so `chrome.*` calls type-check in a Firefox-only build.
+
+## Maintainability
+
+### W17 — Large modules with long history comments (Low, Verified)
+
+- `appAdapter.ts` 916 lines, `fetchAdapter.ts` 843, `logic.ts` 838, `settings.ts` 727. A large
+  share is narrative comments on past bugs ("used to…"). They carry real rationale and were
+  deliberately kept, but they make the current behavior slower to find; a short "why" in the
+  code plus the history in git would read faster.
+
+### W38 — Two persistence layers with different rules (Info, Verified)
+
+- Settings live in `storage.local` with echo filtering and per-key setters; data in IndexedDB
+  with repositories and transactions. The active account id sits in the first and points into
+  the second, and keeping the two consistent (import rollback, account delete, cross-context
+  echoes) has produced a steady series of fixes through 2026.
