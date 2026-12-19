@@ -136,7 +136,7 @@
         "title": "Buchungsergebnisse",
         "nameLabel": "Buchungstyp",
         "sumLabel": "Betrag",
-        "sum": "Summe",
+        "sum": "Verrechnungskonto",
         "fees": "Aktienhandel Gebühren",
         "taxes": "Aktienhandel Steuern",
         "itemsPerPageText": "Einträge pro Seite",

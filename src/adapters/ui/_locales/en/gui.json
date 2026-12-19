@@ -136,7 +136,7 @@
         "title": "Booking results",
         "nameLabel": "Booking type",
         "sumLabel": "Amount",
-        "sum": "Sum",
+        "sum": "Settlement account",
         "fees": "Stock trading fees",
         "taxes": "Stock trading taxes",
         "itemsPerPageText": "Entries per page",
