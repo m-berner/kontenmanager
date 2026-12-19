@@ -89,11 +89,15 @@ export async function setActiveAccountIdPersisted(
     // See SettingsPort.expectStorageEcho: without it, this write's echo could
     // arrive after a newer value (e.g. the import rollback's restore) and
     // briefly flip activeAccountId back to `id`.
-    deps.settings.expectStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
+    // Not for a no-op write, the same rule as the store's updateSetting: no
+    // echo comes for it, and the lingering entry would later swallow a
+    // genuine external change to that value.
+    const announced = previous !== id;
+    if (announced) deps.settings.expectStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
     try {
         await deps.setStorage(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
     } catch (err) {
-        deps.settings.cancelStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
+        if (announced) deps.settings.cancelStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, id);
         deps.settings.activeAccountId = previous;
         throw err;
     }

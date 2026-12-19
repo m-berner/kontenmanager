@@ -55,6 +55,18 @@ describe("usecases/portAdapters", () => {
             expect(settings.cancelStorageEcho).not.toHaveBeenCalled();
         });
 
+        // No echo comes for a write that does not change the value; a
+        // lingering entry would later swallow a genuine change to it.
+        it("does not announce a write of the value already held", async () => {
+            const settings = {activeAccountId: 4, expectStorageEcho: vi.fn(), cancelStorageEcho: vi.fn()};
+            const setStorage = vi.fn().mockResolvedValue(undefined);
+
+            await setActiveAccountIdPersisted({settings, setStorage}, 4);
+
+            expect(setStorage).toHaveBeenCalled();
+            expect(settings.expectStorageEcho).not.toHaveBeenCalled();
+        });
+
         it("withdraws the announcement and reverts when the write fails", async () => {
             const settings = {activeAccountId: 1, expectStorageEcho: vi.fn(), cancelStorageEcho: vi.fn()};
             const setStorage = vi.fn().mockRejectedValue(new Error("quota"));

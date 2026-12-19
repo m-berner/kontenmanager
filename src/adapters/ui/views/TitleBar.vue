@@ -223,11 +223,13 @@ const onUpdateTitleBar = async (): Promise<void> => {
     if (seq !== accountUpdateSeq) return; // stale selection
     // Announced so the write's late echo cannot flip activeAccountId back to
     // this account after the user has already switched on to the next one.
-    settings.expectStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, selectedAccountId);
+    // Not for a no-op write (see setActiveAccountIdPersisted).
+    const announced = selectedAccountId !== lastConfirmedAccountId;
+    if (announced) settings.expectStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, selectedAccountId);
     try {
       await setStorage(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, selectedAccountId);
     } catch (persistErr) {
-      settings.cancelStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, selectedAccountId);
+      if (announced) settings.cancelStorageEcho(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, selectedAccountId);
       throw persistErr;
     }
     lastConfirmedAccountId = selectedAccountId;

@@ -233,6 +233,8 @@ export async function importDatabaseUsecase(
             log("USECASES backup/import: post-commit notification failed", postCommitErr, "warn");
         }
     } catch (err) {
+        // Announced only when it changes the value (see setActiveAccountIdPersisted).
+        const announced = deps.settings.activeAccountId !== originalActiveId;
         deps.settings.activeAccountId = originalActiveId;
         // Guarded, unlike the same call on the happy path above. A rejection
         // here used to propagate out of importDatabaseUsecase, so `onError`
@@ -246,11 +248,11 @@ export async function importDatabaseUsecase(
         // The in-memory value is already restored on the line above, so a
         // failed persist only leaves memory and storage disagreeing until the
         // next successful write — strictly less serious than losing the error.
-        deps.settings.expectStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, originalActiveId);
+        if (announced) deps.settings.expectStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, originalActiveId);
         try {
             await deps.setStorage(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, originalActiveId);
         } catch (restoreErr) {
-            deps.settings.cancelStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, originalActiveId);
+            if (announced) deps.settings.cancelStorageEcho?.(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, originalActiveId);
             log(
                 "USECASES backup/import: restoring the previous active account id failed",
                 restoreErr,
