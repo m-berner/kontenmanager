@@ -16,12 +16,12 @@ source is therefore broken:
   the Services tab. onvista has no calendar for some US/French stocks (Apple,
   Amazon, LVMH in a sample). F9's finanzen.net fix is still verified only
   against Wayback Machine snapshots.
-- **InfoBar indexes and materials** — `MARKET_DATA_SERVICE` still defaults to
-  `"fnet"`; only users who switch to `"wstreet"` get data.
-- **The `fnet` quote provider** itself.
-
-Needs a decision: switch the default market-data source to `"wstreet"`, or
-accept the gap.
+- **InfoBar indexes and materials** — resolved 2026-12-19: `MARKET_DATA_SERVICE`
+  now defaults to `"wstreet"`; users who explicitly saved `"fnet"` keep it.
+  wallstreet-online.de has no USD price for aluminium and lead, so those two
+  stay empty.
+- **The `fnet` quote provider** itself — still broken; the quote default is
+  already `"wstreet"`, so only users who choose finanzen.net are affected.
 
 ## Test coverage gaps
 

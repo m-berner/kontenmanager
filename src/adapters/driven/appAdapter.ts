@@ -654,11 +654,11 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         // Independent of `settings.service` (the stock-quote provider), and
         // shared by both materials and indexes — see `MarketDataServiceName`.
-        // Defaults to "fnet" for the same reason `syncFromStorage` does: an
-        // unset/unrecognized value keeps this feature behaving exactly as it
-        // always did, rather than silently switching data sources.
+        // An unset/unrecognized value falls back to the default,
+        // `BROWSER_STORAGE.MARKET_DATA_SERVICE` ("wstreet"); only an explicit
+        // "fnet" selects finanzen.net.
         const marketDataProvider: MarketDataServiceName =
-            stores.settings.marketDataService === "wstreet" ? "wstreet" : "fnet";
+            stores.settings.marketDataService === "fnet" ? "fnet" : "wstreet";
 
         // Forward the signal: these four are the only calls app boot makes
         // unconditionally, and without cancellation an aborted startup left

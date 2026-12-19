@@ -127,7 +127,16 @@ describe("appAdapter", () => {
     // value to both fetchIndexData and fetchMaterialData.
     describe("marketDataService (shared by materials and indexes)", () => {
         it("passes the configured provider to both fetchIndexData and fetchMaterialData", async () => {
-            const stores = createStores({settings: {marketDataService: "wstreet"}});
+            const stores = createStores({settings: {marketDataService: "fnet"}});
+
+            await adapter.initializeApp(stores, {});
+
+            expect(fetchAdapterDep.fetchIndexData).toHaveBeenCalledWith(expect.anything(), "fnet");
+            expect(fetchAdapterDep.fetchMaterialData).toHaveBeenCalledWith(expect.anything(), "fnet");
+        });
+
+        it("defaults both to wstreet when marketDataService is unset", async () => {
+            const stores = createStores();
 
             await adapter.initializeApp(stores, {});
 
@@ -135,24 +144,15 @@ describe("appAdapter", () => {
             expect(fetchAdapterDep.fetchMaterialData).toHaveBeenCalledWith(expect.anything(), "wstreet");
         });
 
-        it("defaults both to fnet when marketDataService is unset", async () => {
-            const stores = createStores();
-
-            await adapter.initializeApp(stores, {});
-
-            expect(fetchAdapterDep.fetchIndexData).toHaveBeenCalledWith(expect.anything(), "fnet");
-            expect(fetchAdapterDep.fetchMaterialData).toHaveBeenCalledWith(expect.anything(), "fnet");
-        });
-
-        it("falls back to fnet for an unrecognized value rather than silently switching data sources", async () => {
-            // Mirrors syncFromStorage's own fallback contract: an unset or
-            // unrecognized value must not be treated as "wstreet" by accident.
+        it("falls back to the wstreet default for an unrecognized value", async () => {
+            // Only an explicit "fnet" selects finanzen.net, which 403s the
+            // extension; anything else gets the default source.
             const stores = createStores({settings: {marketDataService: "bogus"}});
 
             await adapter.initializeApp(stores, {});
 
-            expect(fetchAdapterDep.fetchIndexData).toHaveBeenCalledWith(expect.anything(), "fnet");
-            expect(fetchAdapterDep.fetchMaterialData).toHaveBeenCalledWith(expect.anything(), "fnet");
+            expect(fetchAdapterDep.fetchIndexData).toHaveBeenCalledWith(expect.anything(), "wstreet");
+            expect(fetchAdapterDep.fetchMaterialData).toHaveBeenCalledWith(expect.anything(), "wstreet");
         });
     });
 

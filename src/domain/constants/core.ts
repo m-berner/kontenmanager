@@ -675,13 +675,15 @@ export const BROWSER_STORAGE = {
     /**
      * Data source shared by commodity/material prices and market index
      * levels — independent of `SERVICE` (the stock-quote provider). Defaults
-     * to "fnet" (finanzen.net), the only source either ever had, to keep
-     * existing install behavior unchanged; "wstreet" (wallstreet-online.de)
-     * is the opt-in alternative. One setting for both by design: materials
-     * and indexes always use the same source, so this never lets the two
-     * drift onto different providers.
+     * to "wstreet" (wallstreet-online.de) since 2026-12-19: "fnet"
+     * (finanzen.net), the original source, answers the extension with a
+     * bot-protection 403. "fnet" stays selectable. Installs that never saved
+     * this setting move to "wstreet" with the default; an explicitly saved
+     * "fnet" is kept. One setting for both by design: materials and indexes
+     * always use the same source, so this never lets the two drift onto
+     * different providers.
      */
-    MARKET_DATA_SERVICE: {key: "sMarketDataService", value: "fnet"},
+    MARKET_DATA_SERVICE: {key: "sMarketDataService", value: "wstreet"},
     /**
      * Source of meeting/quarterly-report dates — see `DatesServiceName`.
      * Defaults to "onvista": finanzen.net, the only source these dates ever
