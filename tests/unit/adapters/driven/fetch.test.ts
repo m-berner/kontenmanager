@@ -148,8 +148,9 @@ describe("FetchService", () => {
                 fetchAdapter.fetchWithRetry("https://example.test", {signal: controller.signal}, 3)
             ).rejects.toBeTruthy();
 
-            // One attempt only, no retries on abort.
-            expect(fetchMock).toHaveBeenCalledTimes(1);
+            // No attempt at all: the per-host slot is refused before the
+            // network call when the signal is already aborted.
+            expect(fetchMock).not.toHaveBeenCalled();
         });
     });
 

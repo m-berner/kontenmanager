@@ -28,6 +28,70 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
+ * At most this many requests run against one host at a time; the rest wait.
+ *
+ * A quote refresh fires one request per stock on the page, and the holding
+ * sweep walks every page, so a large depot sent dozens of parallel requests to
+ * one site — the usual trigger for bot protection like the one that now blocks
+ * finanzen.net. Four keeps a page's quotes fast while bounding the burst.
+ */
+export const MAX_CONCURRENT_PER_HOST = 4;
+
+const hostSlots = new Map<string, { active: number; waiting: Array<() => void> }>();
+
+function hostOf(url: string): string {
+    try {
+        return new URL(url).host;
+    } catch {
+        return url;
+    }
+}
+
+/**
+ * Waits for a free slot for `host` and returns its release function. Rejects
+ * with the signal's reason if aborted while waiting, without taking a slot.
+ */
+function acquireHostSlot(host: string, signal: AbortSignal): Promise<() => void> {
+    let slots = hostSlots.get(host);
+    if (!slots) {
+        slots = {active: 0, waiting: []};
+        hostSlots.set(host, slots);
+    }
+    const state = slots;
+    let released = false;
+    const release = (): void => {
+        if (released) return;
+        released = true;
+        const next = state.waiting.shift();
+        if (next) {
+            next(); // the slot passes straight to the next waiter
+        } else {
+            state.active--;
+            if (state.active === 0) hostSlots.delete(host);
+        }
+    };
+
+    if (signal.aborted) return Promise.reject(signal.reason);
+    if (state.active < MAX_CONCURRENT_PER_HOST) {
+        state.active++;
+        return Promise.resolve(release);
+    }
+    return new Promise<() => void>((resolve, reject) => {
+        const grant = (): void => {
+            signal.removeEventListener("abort", onAbort);
+            resolve(release);
+        };
+        const onAbort = (): void => {
+            const index = state.waiting.indexOf(grant);
+            if (index >= 0) state.waiting.splice(index, 1);
+            reject(signal.reason);
+        };
+        state.waiting.push(grant);
+        signal.addEventListener("abort", onAbort, {once: true});
+    });
+}
+
+/**
  * Performs a fetch request with automatic retries on failure.
  * Includes 30-second timeout and exponential backoff between attempts.
  *
@@ -91,13 +155,20 @@ async function fetchAndRead<T>(
                 // Do not pass the caller signal directly, otherwise the timeout abort above
                 // would be bypassed when a caller supplies its own signal.
                 const {signal: _ignoredSignal, ...restOptions} = options;
-                const response = await fetch(url, {
-                    ...restOptions,
-                    signal: controller.signal
-                });
-
-                if (response.ok) {
-                    return await read(response);
+                // Held for the request and the body read only, not for the
+                // backoff between attempts.
+                const release = await acquireHostSlot(hostOf(url), controller.signal);
+                let response: Response;
+                try {
+                    response = await fetch(url, {
+                        ...restOptions,
+                        signal: controller.signal
+                    });
+                    if (response.ok) {
+                        return await read(response);
+                    }
+                } finally {
+                    release();
                 }
 
                 lastStatus = response.status;

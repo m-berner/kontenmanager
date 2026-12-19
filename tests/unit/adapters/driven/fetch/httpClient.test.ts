@@ -9,6 +9,7 @@ import {
     fetchTextWithCacheFollowRedirect,
     fetchWithCache,
     fetchWithRetry,
+    MAX_CONCURRENT_PER_HOST,
     parseHTML
 } from "@/adapters/driven/fetch/httpClient";
 import {clearCache} from "@/adapters/driven/fetch/httpCache";
@@ -25,6 +26,60 @@ describe("httpClient", () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.unstubAllGlobals();
+    });
+
+    // A large depot used to send dozens of parallel requests to one site.
+    describe("per-host concurrency limit", () => {
+        function deferredFetches() {
+            const pending: Array<() => void> = [];
+            fetchMock.mockImplementation(() => new Promise<Response>((resolve) => {
+                pending.push(() => resolve({ok: true, status: 200} as Response));
+            }));
+            return pending;
+        }
+
+        it(`runs at most ${MAX_CONCURRENT_PER_HOST} requests to one host at a time`, async () => {
+            const pending = deferredFetches();
+            const calls = Array.from({length: MAX_CONCURRENT_PER_HOST + 2}, (_, i) =>
+                fetchWithRetry(`https://one.example/${i}`));
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST));
+
+            pending[0]?.();
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST + 1));
+            pending.slice(1).forEach((resolve) => resolve());
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST + 2));
+            pending.forEach((resolve) => resolve());
+
+            await Promise.all(calls);
+        });
+
+        it("does not limit one host by another host's requests", async () => {
+            const pending = deferredFetches();
+            const calls = Array.from({length: MAX_CONCURRENT_PER_HOST}, (_, i) =>
+                fetchWithRetry(`https://one.example/${i}`));
+            calls.push(fetchWithRetry("https://two.example/"));
+
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST + 1));
+            pending.forEach((resolve) => resolve());
+            await Promise.all(calls);
+        });
+
+        it("drops a waiting request on abort without ever fetching it", async () => {
+            const pending = deferredFetches();
+            const busy = Array.from({length: MAX_CONCURRENT_PER_HOST}, (_, i) =>
+                fetchWithRetry(`https://one.example/${i}`));
+            const controller = new AbortController();
+            const waiting = fetchWithRetry("https://one.example/late", {signal: controller.signal});
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST));
+
+            controller.abort(new DOMException("Aborted", "AbortError"));
+            await expect(waiting).rejects.toBeTruthy();
+
+            pending.forEach((resolve) => resolve());
+            await Promise.all(busy);
+            expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST);
+            expect(fetchMock).not.toHaveBeenCalledWith("https://one.example/late", expect.anything());
+        });
     });
 
     describe("fetchWithRetry", () => {
@@ -78,7 +133,9 @@ describe("httpClient", () => {
             await expect(
                 fetchWithRetry("https://example.com", {signal: controller.signal}, 3)
             ).rejects.toThrow();
-            expect(fetchMock).toHaveBeenCalledTimes(1);
+            // Not even one attempt: the per-host slot is refused before the
+            // network call when the signal is already aborted.
+            expect(fetchMock).not.toHaveBeenCalled();
         });
 
         it("gives up via its internal 30-second timeout when the network call never settles", async () => {
