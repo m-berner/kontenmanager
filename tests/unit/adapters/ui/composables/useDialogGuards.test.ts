@@ -76,9 +76,9 @@ describe("useDialogGuards", () => {
             }
         };
 
-        // The first argument of showSystemNotification becomes the
-        // notification's first line. It used to be the internal module name
-        // "Composables useDialogGuards", shown verbatim to the user.
+        // The first argument of showSystemNotification is shown as the title
+        // (the dialogs pass alertAdapter.feedbackInfo). It used to be the
+        // internal module name "Composables useDialogGuards", shown verbatim.
         it("notifies with localized text only, and skips the operation", async () => {
             const showSystemNotification = vi.fn().mockResolvedValue(undefined);
             const operation = vi.fn().mockResolvedValue(undefined);

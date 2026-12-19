@@ -125,9 +125,10 @@ export function useDialogGuards(
                 {error: serializeError(err)},
                 "warn"
             );
-            // The first argument becomes the notification's first line, so it
-            // must be user-facing text: it used to be the internal module name
-            // "Composables useDialogGuards", shown verbatim to the user.
+            // The first argument is shown to the user as the title (every dialog
+            // passes alertAdapter.feedbackInfo here, so it is the alert's title),
+            // so it must be user-facing text: it used to be the internal module
+            // name "Composables useDialogGuards", shown verbatim.
             await showSystemNotification(
                 resolveMessage("xx_db_connection_err"),
                 errorMessage ? [errorMessage] : []
