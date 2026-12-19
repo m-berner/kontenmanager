@@ -166,6 +166,20 @@ describe("Import/Export Validator", () => {
             expect(errors).toContain('Account 1 has 2 booking types with role "dividend"');
         });
 
+        // A pre-30 backup's legacy Credit/Debit pair is still read by
+        // normalizeSignedAmount; a malformed value there was coerced to 0.
+        it("should flag a non-numeric current or legacy tax/fee field", () => {
+            const backupWithStrings = {
+                ...validBackup,
+                bookings: [{
+                    cID: 1000, cAccountNumberID: 1, cBookingTypeID: 100, cCredit: 10, cDebit: 0,
+                    cFee: "1,50", cTaxDebit: "abc"
+                }]
+            };
+            const errors = validateDataIntegrity(backupWithStrings as never);
+            expect(errors).toContain("Booking 1000 has non-numeric values: cFee, cTaxDebit");
+        });
+
         it("should detect invalid foreign keys", () => {
             const backupWithInvalidFK = {
                 ...validBackup,

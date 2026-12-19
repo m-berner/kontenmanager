@@ -404,9 +404,16 @@ function validateBusinessRules(backup: ModernBackupData): string[] {
     // it's what a Credit/Debit pair collapses to (`formMapper.ts`) — so unlike
     // `cCredit`/`cDebit` there is no sign to reject here, only "is it a
     // finite number at all".
+    //
+    // The pre-30 Credit/Debit pairs are checked too: `normalizeSignedAmount`
+    // (validators.ts) still reads them from an older backup, so a malformed
+    // legacy value was coerced to 0 just like a malformed current one.
     const amountFields = [
         "cCredit", "cDebit",
         "cSoli", "cTax", "cFee", "cSourceTax", "cTransactionTax",
+        "cSoliDebit", "cSoliCredit", "cTaxDebit", "cTaxCredit",
+        "cFeeDebit", "cFeeCredit", "cSourceTaxDebit", "cSourceTaxCredit",
+        "cTransactionTaxDebit", "cTransactionTaxCredit",
         "cCount"
     ] as const;
 
