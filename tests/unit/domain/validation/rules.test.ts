@@ -19,6 +19,13 @@ describe("Validation Rules", () => {
             expect(validateIBAN("DE89 3704 0044 0532 0130 00")).toEqual({isValid: true});
         });
 
+        // The country table stopped at 71 of the registry's 89 countries, so
+        // these valid IBANs failed as INVALID_COUNTRY.
+        it("accepts IBANs from registry countries the table used to miss", () => {
+            expect(validateIBAN("VA59 0011 2300 0012 3456 78")).toEqual({isValid: true});
+            expect(validateIBAN("RU02 0445 2560 0407 0281 0412 3456 7890 1")).toEqual({isValid: true});
+        });
+
         it("should return invalid for incorrect length", () => {
             expect(validateIBAN("DE123")).toEqual({isValid: false, error: VALIDATION_CODES.INVALID_LENGTH});
         });
