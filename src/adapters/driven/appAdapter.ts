@@ -51,6 +51,10 @@ export type AppStores = {
         init: (_storage: StorageDataType) => void;
         activeAccountId: number;
         exchanges: string[];
+        /** The user's configured index list; read by `getStatus`. */
+        indexes?: string[];
+        /** The user's configured commodity list; read by `getStatus`. */
+        materials?: string[];
         service?: string;
         /**
          * Data source shared by commodity/material prices and market index
@@ -856,15 +860,23 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         // which was a proxy that answered the wrong question: see the flag's own
         // note. `stores` is still the argument for `db`/`fetch`.
         const dbOk = databaseAdapter.isConnected();
+        // A list the user configured EMPTY has nothing to fetch, so its empty
+        // `runtime.info*` map is not a failure. It used to count as one: remove
+        // every entry from e.g. the exchange-rate list and the "data
+        // unavailable" banner came up on every boot, with every rate fetched
+        // fine. `undefined` (a caller that does not pass the list) keeps the
+        // old, stricter reading.
+        const configuredEmpty = (list?: string[]): boolean => list !== undefined && list.length === 0;
         const derived: AppStatus = {
             storage: storageReadOk ? "ok" : "error",
             db: dbOk ? "ok" : "error",
             fetch: {
                 // `baseRatesOk` too: a failed base pair leaves its divisor at the
                 // fallback 1 even when another configured pair arrived.
-                exchanges: stores.runtime.infoExchanges.size > 0 && stores.runtime.baseRatesOk,
-                indexes: stores.runtime.infoIndexes.size > 0,
-                materials: stores.runtime.infoMaterials.size > 0
+                exchanges: stores.runtime.baseRatesOk
+                    && (configuredEmpty(stores.settings.exchanges) || stores.runtime.infoExchanges.size > 0),
+                indexes: configuredEmpty(stores.settings.indexes) || stores.runtime.infoIndexes.size > 0,
+                materials: configuredEmpty(stores.settings.materials) || stores.runtime.infoMaterials.size > 0
             }
         };
         if (!lastStatusSnapshot) {

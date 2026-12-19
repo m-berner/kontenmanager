@@ -209,6 +209,25 @@ describe("appAdapter", () => {
         expect(adapter.getStatus(stores).fetch.exchanges).toBe(true);
     });
 
+    // An info list the user configured empty has nothing to fetch; its empty
+    // runtime map used to raise the "data unavailable" banner on every boot.
+    it("getStatus() treats an info list configured empty as ok, not degraded", async () => {
+        const stores = createStores({settings: {exchanges: [], indexes: [], materials: []}});
+
+        await adapter.initializeApp(stores, {});
+
+        expect(stores.runtime.infoExchanges.size).toBe(0);
+        expect(stores.runtime.baseRatesOk).toBe(true);
+        expect(adapter.getStatus(stores).fetch).toEqual({exchanges: true, indexes: true, materials: true});
+    });
+
+    it("getStatus() still reports a configured-but-empty info list as degraded", () => {
+        const stores = createStores({settings: {exchanges: ["EURUSD"], indexes: ["DAX"], materials: ["au"]}});
+        stores.runtime.baseRatesOk = true;
+
+        expect(adapter.getStatus(stores).fetch).toEqual({exchanges: false, indexes: false, materials: false});
+    });
+
     it("throws when storage initialization fails and never reaches the database phase", async () => {
         mockGetStorage.mockRejectedValueOnce(new Error("storage unavailable"));
         const stores = createStores();
