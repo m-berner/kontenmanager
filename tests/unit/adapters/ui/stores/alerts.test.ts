@@ -41,6 +41,31 @@ describe("Alert Store", () => {
         expect(store.pendingCount).toBe(0);
     });
 
+    it("does not queue a second copy of an identical alert that stays until closed", () => {
+        const store = useAlertsStore();
+
+        store.showAlert("info", "Other", "first in line", null);
+        const firstId = store.showAlert("warning", "Quotes", "ACME failed", null);
+        const repeatId = store.showAlert("warning", "Quotes", "ACME failed", null);
+
+        expect(repeatId).toBe(firstId);
+        expect(store.pendingCount).toBe(1);
+
+        // A different message is still a separate alert.
+        store.showAlert("warning", "Quotes", "OTHER failed", null);
+        expect(store.pendingCount).toBe(2);
+    });
+
+    it("still queues every repeat of an alert that dismisses itself", () => {
+        const store = useAlertsStore();
+
+        const firstId = store.showAlert("success", "Saved", "ok", 1000);
+        const repeatId = store.showAlert("success", "Saved", "ok", 1000);
+
+        expect(repeatId).not.toBe(firstId);
+        expect(store.pendingCount).toBe(1);
+    });
+
     it("auto-dismiss should advance the queue", () => {
         const store = useAlertsStore();
 

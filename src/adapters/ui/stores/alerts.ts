@@ -137,6 +137,24 @@ export const useAlertsStore = defineStore("alerts", () => {
         message: string,
         duration: number | null = null
     ): number {
+        // A repeat of an alert that is already queued and stays until the
+        // user closes it adds nothing but another copy to close. Without this,
+        // a quote that keeps failing queued one more identical sticky alert on
+        // every page reload (paging, re-sort, FX refresh), since the adapter's
+        // rate limit only blocks repeats within ~1.5 s. Alerts that dismiss
+        // themselves are still queued every time, so a repeated "saved" keeps
+        // its full display time.
+        const sticky = alertQueue.value.find((queued) =>
+            queued.type === type &&
+            queued.title === title &&
+            queued.message === message &&
+            !pendingDurations.value.has(queued.id) &&
+            !timeouts.value.has(queued.id)
+        );
+        if (sticky !== undefined) {
+            return sticky.id;
+        }
+
         const id = generateUniqueId();
         const alert: VisibleAlertData = {id, type, title, message};
 
