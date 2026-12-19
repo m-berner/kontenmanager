@@ -18,16 +18,20 @@ import {useAdapters} from "@/adapters/context";
 import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
 import {useExportDatabaseDialogController} from "@/adapters/ui/composables/useExportDialog";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
+import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 const {t} = useI18n();
 const {isLoading, submitGuard} = useDialogGuards(t);
 const runtime = useRuntimeStore();
+const settings = useSettingsStore();
 const {browserAdapter, alertAdapter, importExportAdapter, databaseAdapter} = useAdapters();
 
 const {dialogText, run} = useExportDatabaseDialogController({
   t,
   runtime,
-  services: {browserAdapter, alertAdapter, importExportAdapter, databaseAdapter}
+  services: {browserAdapter, alertAdapter, importExportAdapter, databaseAdapter},
+  // Feeds the backup reminder (see isBackupReminderDue).
+  recordExport: () => settings.setLastExport(Date.now())
 });
 
 const onClickOk = async (): Promise<void> => {

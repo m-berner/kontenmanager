@@ -702,5 +702,12 @@ export const BROWSER_STORAGE = {
      * off, without a rebuild. Off by default, same reasoning as the env var:
      * console output can carry account/booking data, so it stays opt-in.
      */
-    DEBUG_LOGS: {key: "sDebugLogs", value: false}
+    DEBUG_LOGS: {key: "sDebugLogs", value: false},
+    /**
+     * When the database was last exported (epoch ms; 0 = never). All data
+     * lives only in the browser profile, so the app reminds the user to export
+     * when this is old — see `isBackupReminderDue`. Written after an export
+     * that was not cancelled.
+     */
+    LAST_EXPORT: {key: "sLastExport", value: 0}
 } as const;

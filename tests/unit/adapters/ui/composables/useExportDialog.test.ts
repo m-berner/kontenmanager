@@ -30,7 +30,7 @@ function makeController(overrides: {
         })
     };
 
-    const writeBufferToFile = vi.fn().mockResolvedValue(undefined);
+    const writeBufferToFile = vi.fn().mockResolvedValue(true);
     const services = {
         browserAdapter: {
             manifest: () => ({version: "1.0.0"}),
@@ -50,12 +50,14 @@ function makeController(overrides: {
         databaseAdapter
     };
 
+    const recordExport = vi.fn().mockResolvedValue(undefined);
     const controller = useExportDatabaseDialogController({
         t,
         runtime,
-        services: services as unknown as Parameters<typeof useExportDatabaseDialogController>[0]["services"]
+        services: services as unknown as Parameters<typeof useExportDatabaseDialogController>[0]["services"],
+        recordExport
     });
-    return {controller, services, writeBufferToFile, runtime};
+    return {controller, services, writeBufferToFile, runtime, recordExport};
 }
 
 describe("useExportDatabaseDialogController", () => {
@@ -109,6 +111,26 @@ describe("useExportDatabaseDialogController", () => {
         expect(services.alertAdapter.feedbackConfirm).toHaveBeenCalledTimes(1);
         expect(services.alertAdapter.feedbackInfo).not.toHaveBeenCalled();
         expect(writeBufferToFile).not.toHaveBeenCalled();
+    });
+
+    // The backup reminder reads this time; a cancelled export is no backup.
+    it("run() records the export time after a completed export, not after a cancelled one", async () => {
+        const done = makeController();
+        await done.controller.run();
+        expect(done.recordExport).toHaveBeenCalledTimes(1);
+
+        const declined = makeController({stringifyResult: "x".repeat(11_000_000)});
+        (declined.services.alertAdapter.feedbackConfirm as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+        await declined.controller.run();
+        expect(declined.recordExport).not.toHaveBeenCalled();
+    });
+
+    it("run() still succeeds when recording the export time fails", async () => {
+        const {controller, recordExport, writeBufferToFile} = makeController();
+        recordExport.mockRejectedValueOnce(new Error("quota"));
+
+        await expect(controller.run()).resolves.toBeUndefined();
+        expect(writeBufferToFile).toHaveBeenCalled();
     });
 
     it("run() throws when export integrity verification fails, without writing a file", async () => {

@@ -118,6 +118,9 @@ export const useSettingsStore = defineStore(
          */
         const datesService = ref<string>(BROWSER_STORAGE.DATES_SERVICE.value);
 
+        /** When the database was last exported (epoch ms; 0 = never). */
+        const lastExport = ref<number>(BROWSER_STORAGE.LAST_EXPORT.value);
+
         /**
          * App-level default currency — see `BROWSER_STORAGE.CURRENCY`.
          *
@@ -443,6 +446,7 @@ export const useSettingsStore = defineStore(
             syncFromStorage(indexes, storage, BROWSER_STORAGE.INDEXES.key, [...BROWSER_STORAGE.INDEXES.value]);
             syncFromStorage(exchanges, storage, BROWSER_STORAGE.EXCHANGES.key, [...BROWSER_STORAGE.EXCHANGES.value]);
             syncFromStorage(debugLogs, storage, BROWSER_STORAGE.DEBUG_LOGS.key, BROWSER_STORAGE.DEBUG_LOGS.value);
+            syncFromStorage(lastExport, storage, BROWSER_STORAGE.LAST_EXPORT.key, BROWSER_STORAGE.LAST_EXPORT.value);
 
             // Start listening for external changes (cross-context sync)
             if (removeStorageChangeListener) {
@@ -473,6 +477,7 @@ export const useSettingsStore = defineStore(
                 applyStorageChange(changes, BROWSER_STORAGE.MATERIALS.key, materials, [...BROWSER_STORAGE.MATERIALS.value]);
                 applyStorageChange(changes, BROWSER_STORAGE.EXCHANGES.key, exchanges, [...BROWSER_STORAGE.EXCHANGES.value]);
                 applyStorageChange(changes, BROWSER_STORAGE.DEBUG_LOGS.key, debugLogs, BROWSER_STORAGE.DEBUG_LOGS.value);
+                applyStorageChange(changes, BROWSER_STORAGE.LAST_EXPORT.key, lastExport, BROWSER_STORAGE.LAST_EXPORT.value);
                 applyStorageChange(
                     changes,
                     BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key,
@@ -588,6 +593,11 @@ export const useSettingsStore = defineStore(
             await updateSetting(datesService, BROWSER_STORAGE.DATES_SERVICE.key, v);
         }
 
+        /** Records when the database was last exported (epoch ms). */
+        async function setLastExport(v: number): Promise<void> {
+            await updateSetting(lastExport, BROWSER_STORAGE.LAST_EXPORT.key, v);
+        }
+
         /**
          * Updates the app-level default currency.
          *
@@ -700,6 +710,7 @@ export const useSettingsStore = defineStore(
             indexes,
             exchanges,
             debugLogs,
+            lastExport,
             load,
             init,
             setCurrency,
@@ -712,6 +723,7 @@ export const useSettingsStore = defineStore(
             setService,
             setMarketDataService,
             setDatesService,
+            setLastExport,
             setActiveAccountId,
             expectStorageEcho,
             cancelStorageEcho,

@@ -15,6 +15,7 @@ import {useI18n} from "vue-i18n";
 import {setActiveAccountIdPersisted} from "@/app/usecases/portAdapters";
 
 import {
+  BROWSER_STORAGE,
   createHomeHeaders,
   createHomeMenuItems,
   ITEMS_PER_PAGE_OPTIONS
@@ -137,8 +138,15 @@ const onResetStorage = async (): Promise<void> => {
   if (!confirmed) return;
 
   try {
+    // The last-export time records a fact about the data, not a preference:
+    // a settings reset must not make the backup reminder claim that no
+    // backup was ever made.
+    const lastExport = settings.lastExport;
     await clearStorage();
     await installStorageLocal();
+    if (lastExport > 0) {
+      await setStorage(BROWSER_STORAGE.LAST_EXPORT.key, lastExport);
+    }
 
     // Re-hydrate before reporting success. Only browser.storage.local is reset
     // here — IndexedDB is untouched — so without this the app was left

@@ -710,3 +710,28 @@ describe("DomainLogic", () => {
     });
 });
 
+
+// All data lives only in the browser profile; the app reminds the user to
+// export when there is data and no recent backup.
+describe("isBackupReminderDue", () => {
+    const day = 86_400_000;
+    const now = 1_800_000_000_000;
+    const due = DomainLogic.BACKUP_REMINDER_DAYS;
+
+    it("is due when there is data and no export was ever made", () => {
+        expect(DomainLogic.isBackupReminderDue(0, now, true)).toBe(true);
+    });
+
+    it("is not due without data", () => {
+        expect(DomainLogic.isBackupReminderDue(0, now, false)).toBe(false);
+    });
+
+    it("is due from the configured age of the last export on, not before", () => {
+        expect(DomainLogic.isBackupReminderDue(now - (due * day - 1), now, true)).toBe(false);
+        expect(DomainLogic.isBackupReminderDue(now - due * day, now, true)).toBe(true);
+    });
+
+    it("treats a corrupt stored value as never exported", () => {
+        expect(DomainLogic.isBackupReminderDue(Number.NaN, now, true)).toBe(true);
+    });
+});

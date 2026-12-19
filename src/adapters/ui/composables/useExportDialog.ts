@@ -29,6 +29,12 @@ export function useExportDatabaseDialogController(input: {
         // reads the whole database in one transaction and needs nothing else.
         databaseAdapter: Pick<DatabaseAdapter, "getAllRecords">;
     };
+    /**
+     * Called after an export that was not cancelled, to record its time for
+     * the backup reminder. A failure here is logged, not reported: the backup
+     * itself succeeded.
+     */
+    recordExport?: () => Promise<void>;
 }) {
     // Delegates to `createExportFilename` rather than re-deriving the same
     // `${date}_${dbVersion}_${dbName}.json` template inline. The helper was
@@ -64,7 +70,7 @@ export function useExportDatabaseDialogController(input: {
     async function run(): Promise<void> {
         const exportFilename = buildFilename();
 
-        await exportDatabaseUsecase(
+        const result = await exportDatabaseUsecase(
             {
                 databaseAdapter: input.services.databaseAdapter,
                 browserAdapter: input.services.browserAdapter,
@@ -116,6 +122,14 @@ export function useExportDatabaseDialogController(input: {
                 }
             }
         );
+
+        if (!result.cancelled && input.recordExport) {
+            try {
+                await input.recordExport();
+            } catch (err) {
+                log("COMPOSABLES useExportDialog: recording the export time failed", err, "warn");
+            }
+        }
     }
 
     return {filename, dialogText, run};

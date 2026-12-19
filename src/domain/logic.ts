@@ -837,3 +837,24 @@ function sumByYear(
         .reduce((acc, entry) => acc + sumFn(entry), 0);
     return round2(sum);
 }
+/** Days after the last export before the app reminds the user to export again. */
+export const BACKUP_REMINDER_DAYS = 30;
+
+/**
+ * Whether the app should remind the user to export a backup.
+ *
+ * All accounts, bookings and stocks live only in the browser profile; losing
+ * the profile or removing the extension loses them. So with data present, the
+ * app reminds when no export was ever made (`lastExport` 0) or the last one is
+ * at least {@link BACKUP_REMINDER_DAYS} days old. With no data there is nothing
+ * to protect yet.
+ *
+ * @param lastExport - Epoch ms of the last export, 0 for never.
+ * @param now - Current epoch ms.
+ * @param hasData - Whether any account exists.
+ */
+export function isBackupReminderDue(lastExport: number, now: number, hasData: boolean): boolean {
+    if (!hasData) return false;
+    if (!Number.isFinite(lastExport) || lastExport <= 0) return true;
+    return now - lastExport >= BACKUP_REMINDER_DAYS * 86_400_000;
+}

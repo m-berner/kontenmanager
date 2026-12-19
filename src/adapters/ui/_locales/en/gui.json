@@ -265,6 +265,9 @@
       "init": "Initialization failed",
       "initFailedMessage": "The application could not be started. This is often temporary — please try again.",
       "newerDatabaseMessage": "The stored data was created by a newer version of this extension. Please install the latest version; this older version cannot open it.",
+      "backupReminderTitle": "Backup",
+      "backupReminderMessage": "Your last backup is {days} days old. All data lives only in this browser profile — please create a current backup with “Export data”.",
+      "backupReminderNever": "No backup has been made yet. All data lives only in this browser profile — please create one with “Export data”. You will be reminded again when the last backup is older than {days} days.",
       "retry": "Try again",
       "fetchDegraded": "Market data unavailable",
       "fetchDegradedMessage": "Some online data could not be loaded. Stored records are unaffected; quotes and rates may be missing or out of date."

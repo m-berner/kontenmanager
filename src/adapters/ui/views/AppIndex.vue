@@ -17,7 +17,7 @@ import {useI18n} from "vue-i18n";
 import {RouterView, useRouter} from "vue-router";
 
 import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
-import {resolveDisplayCurrency} from "@/domain/logic";
+import {BACKUP_REMINDER_DAYS, isBackupReminderDue, resolveDisplayCurrency} from "@/domain/logic";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
@@ -290,6 +290,7 @@ const runInitialization = async (): Promise<void> => {
     );
 
     isInitialized.value = true;
+    void remindToBackUp();
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       log("VIEWS AppIndex: Initialization aborted");
@@ -301,6 +302,26 @@ const runInitialization = async (): Promise<void> => {
     await alertAdapter.feedbackError(t("views.appIndex.init"), err, {});
   }
 };
+
+/**
+ * Every account, booking and stock lives only in this browser profile. Once
+ * per app start, remind the user to export when no backup was ever made or
+ * the last one is old (see isBackupReminderDue). Persistent until dismissed:
+ * a toast that vanishes before it is read would defeat the point.
+ */
+async function remindToBackUp(): Promise<void> {
+  if (!isBackupReminderDue(settings.lastExport, Date.now(), records.accounts.items.length > 0)) return;
+  const message = settings.lastExport > 0
+      ? t("views.appIndex.backupReminderMessage", {
+        days: Math.floor((Date.now() - settings.lastExport) / 86_400_000)
+      })
+      : t("views.appIndex.backupReminderNever", {days: BACKUP_REMINDER_DAYS});
+  try {
+    await alertAdapter.feedbackInfo(t("views.appIndex.backupReminderTitle"), message, {duration: null});
+  } catch (err) {
+    log("VIEWS AppIndex: showing the backup reminder failed", err, "warn");
+  }
+}
 
 const onRetryInit = async (): Promise<void> => {
   if (isRetrying.value) return;
