@@ -102,6 +102,16 @@ describe("fnetFetcher", () => {
         ]);
     });
 
+    // A zero side means "no quote on that side". Averaging it in halved the
+    // price — the bug calculateMidQuote had already been fixed for.
+    it("ignores a zero bid or ask side instead of averaging it in", async () => {
+        mockHtmlResponse(labeledTbodyHtml({bidAsk: "0,00 / 100,00"}));
+
+        const result = await fnetFetcher([{key: 8, value: "https://example.com/quote"}]);
+
+        expect(result[0]?.rate).toBe("100");
+    });
+
     it("rejects when the expected table is missing entirely", async () => {
         mockHtmlResponse("<main></main>");
 

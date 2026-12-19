@@ -51,7 +51,10 @@ function extractFnetMean(s: string): string {
     const numbers = s.match(/[\d.]+,\d+/g);
     const values = numbers?.map((n: string) =>
         parseFloat(n.replace(/\./g, "").replace(",", "."))
-    ) ?? [];
+    ).filter((v) => v > 0) ?? [];
+    // A zero side means "no quote on that side", not a price of zero — the same
+    // rule as providerUtils.calculateMidQuote. Averaging it in halved the price
+    // ("0,00 / 100,00" -> 50). With one usable side, that side is the price.
     if (values.length > 0) {
         const mean = values.reduce((a: number, b: number) => a + b, 0) / values.length;
         return mean.toString().replace(".", ",");
