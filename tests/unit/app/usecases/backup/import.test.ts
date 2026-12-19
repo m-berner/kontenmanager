@@ -139,6 +139,33 @@ describe("usecases/backup/import", () => {
         expect(input.onError).not.toHaveBeenCalled();
     });
 
+    // Two ISINs that differ only in case collide on stocks_uk3 once the import
+    // uppercases them; the write would fail only after the user confirmed the wipe.
+    it("refuses identifiers that collide after normalization before any confirmation or write", async () => {
+        const backup = {
+            sm: {cVersion: "1", cDBVersion: MODERN, cEngine: "x"},
+            accounts: [makeAccountDb({cID: 1})],
+            stocks: [
+                makeStockDb({cID: 5, cAccountNumberID: 1, cISIN: "de0007164600", cSymbol: "SAP"}),
+                makeStockDb({cID: 6, cAccountNumberID: 1, cISIN: "DE0007164600", cSymbol: "SAP2"})
+            ],
+            bookingTypes: [],
+            bookings: []
+        };
+        const {deps} = makeDeps({backup, validation: {isValid: true, version: MODERN}});
+        const input = makeInput();
+
+        await importDatabaseUsecase(deps, input);
+
+        expect(input.onIntegrityErrors).toHaveBeenCalledWith(
+            ["Account 1 has duplicate stock ISIN: DE0007164600"],
+            1
+        );
+        expect(input.confirmProceed).not.toHaveBeenCalled();
+        expect(input.prepareRollback).not.toHaveBeenCalled();
+        expect(deps.atomicImport).not.toHaveBeenCalled();
+    });
+
     it("imports a backup whose sales are all covered", async () => {
         const backup = {
             sm: {cVersion: "1", cDBVersion: MODERN, cEngine: "x"},

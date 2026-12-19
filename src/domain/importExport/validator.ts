@@ -155,6 +155,56 @@ function checkDuplicateBookingTypeRoles(backup: ModernBackupData): string[] {
 }
 
 /**
+ * Finds identifiers in a NORMALIZED backup that the database's unique indexes
+ * would reject: an IBAN used by two accounts (`accounts_uk1` is global), or an
+ * ISIN/symbol used by two stocks of the same account (`stocks_uk3`/`uk4`).
+ *
+ * Runs on the normalized data because the collision only exists after
+ * normalization — `validateAccount`/`validateStock` strip spaces and
+ * uppercase, so "de12 3456…" and "DE123456…" become the same key. Without
+ * this, such a backup (hand-edited, or from a database that predates that
+ * normalization) passed every check, the user confirmed wiping the database,
+ * and only then did the write fail with an opaque ConstraintError; the
+ * rollback restored the data, but the user was asked to destroy it for a file
+ * that could never import. Blank identifiers are skipped: the import omits
+ * them, and an absent key is not indexed.
+ *
+ * @param backup - The backup after `normalizeModernBackup`.
+ * @returns One error message per colliding identifier.
+ */
+export function findDuplicateIdentifiers(backup: ModernBackupData): string[] {
+    const errors: string[] = [];
+    const collect = <T>(items: T[], keyOf: (item: T) => string | null, describe: (key: string) => string): void => {
+        const seen = new Set<string>();
+        const reported = new Set<string>();
+        for (const item of items) {
+            const key = keyOf(item);
+            if (key === null) continue;
+            if (seen.has(key) && !reported.has(key)) {
+                reported.add(key);
+                errors.push(describe(key));
+            }
+            seen.add(key);
+        }
+    };
+    const nonBlank = (value: string | undefined): string | null =>
+        value === undefined || value.trim() === "" ? null : value;
+
+    collect(backup.accounts, (a) => nonBlank(a.cIban), (iban) => `Duplicate account IBAN: ${iban}`);
+    collect(
+        backup.stocks,
+        (s) => (nonBlank(s.cISIN) === null ? null : `${s.cAccountNumberID}|${s.cISIN}`),
+        (key) => `Account ${key.split("|")[0]} has duplicate stock ISIN: ${key.split("|")[1]}`
+    );
+    collect(
+        backup.stocks,
+        (s) => (nonBlank(s.cSymbol) === null ? null : `${s.cAccountNumberID}|${s.cSymbol}`),
+        (key) => `Account ${key.split("|")[0]} has duplicate stock symbol: ${key.split("|")[1]}`
+    );
+    return errors;
+}
+
+/**
  * Identifies and collects errors for duplicate IDs found in the accounts, stocks, and bookings
  * sections of the provided backup data.
  *

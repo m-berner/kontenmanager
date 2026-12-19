@@ -9,6 +9,7 @@ import type {ImportExportPort, RecordsPort, RuntimePort, SettingsPort} from "@/a
 
 import {BROWSER_STORAGE, INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
+import {findDuplicateIdentifiers} from "@/domain/importExport/validator";
 import {findOversoldStocks} from "@/domain/logic";
 import type {BatchOperationDescriptor, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
@@ -107,6 +108,20 @@ export async function importDatabaseUsecase(
         // before both confirmations, so the user is never asked to wipe their
         // database for a file that is then rejected.
         const normalized = normalizeModernBackup(backup);
+
+        // Same reasoning, for identifiers the unique indexes would reject: the
+        // write would fail only after the user had confirmed the wipe.
+        // Reported through the integrity-error path, before any confirmation.
+        const duplicateIdentifiers = findDuplicateIdentifiers(normalized);
+        if (duplicateIdentifiers.length > 0) {
+            await input.onIntegrityErrors(
+                sliceIntegrityErrors(duplicateIdentifiers),
+                duplicateIdentifiers.length
+            );
+            deps.runtime.resetTeleport();
+            return;
+        }
+
         const oversold = findOversoldStocks(normalized);
         if (oversold.length > 0) {
             await input.onOversoldStocks(oversold.map((s) => s.cCompany || `#${s.cID}`));
