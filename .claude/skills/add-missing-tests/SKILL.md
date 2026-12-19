@@ -26,7 +26,8 @@ tests (Vitest) and/or e2e tests (Playwright) that follow this repo's existing co
 - **Unit tests**: `tests/unit/**/*.test.ts`, run via `npm run test:unit` (Vitest, `happy-dom`
   environment, globals enabled — see `vite.config.js` `test` block and `vitest-setup.js`).
 - **E2E tests**: `tests/e2e/*.spec.ts`, run via `npm run test:e2e` (builds `build:dev` first, then
-  Playwright against Firefox — see `playwright.config.js`).
+  Playwright against Firefox — see `playwright.config.js`). **This skill writes e2e specs but never
+  runs them** — see step 5.
 - Unit tests mirror `src/` 1:1: `src/adapters/ui/stores/accounts.ts` →
   `tests/unit/adapters/ui/stores/accounts.test.ts`. Always place a new test at the mirrored path.
 
@@ -235,15 +236,16 @@ await page.waitForFunction(
    that has none, following the existing two-spec pattern. Reuse `tests/e2e/fixtures/backup.modern.min.json`
    to get to a populated state instead of manually creating accounts/stocks in every spec.
 
-5. **Run the full local gate** before considering the work done:
+5. **Run the local gate** before considering the work done:
    ```powershell
    npm run test:unit
    npm run test:typescript
    npm run lint
-   npm run test:e2e
    ```
-   `test:e2e` rebuilds (`build:dev`) first, so it will catch a build break your new test's setup
-   introduced.
+   **Never run `npm run test:e2e` (or `npx playwright test`) from this skill** — not as part of
+   the gate, not to verify a new or changed spec, not even when a fix touches a user-facing flow.
+   The user runs the e2e suite themselves. Say in the final report which e2e specs were added or
+   changed, or which user-facing flows a fix touched, so they know what to run.
 
 6. **Do not weaken `tests/unit/architecture.test.ts`** to make a new test pass. If you hit one of
    its rules, mock the adapter/store boundary in the test instead of loosening the rule.
@@ -317,7 +319,7 @@ npx vitest run --coverage
 - [ ] New e2e specs reuse the static-server/browser-stub pattern and prefer `id="..."` /
       locale-agnostic role selectors over brittle text matches.
 - [ ] `npm run test:unit`, `npm run test:typescript`, `npm run lint` all pass.
-- [ ] `npm run test:e2e` passes if e2e specs were added or changed.
+- [ ] `npm run test:e2e` was NOT run; the report names any added/changed e2e specs for the user to run.
 - [ ] New/edited comments use American English spelling.
 
 ---

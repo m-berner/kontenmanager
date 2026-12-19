@@ -168,7 +168,10 @@ issues found in ... audit` commits):
    npm run lint
    npm run lint:i18n
    ```
-   Run `npm run test:e2e` too if any fix touches a user-facing flow or DB migration path.
+   **Never run `npm run test:e2e` (or `npx playwright test`) from this skill** — not as part of
+   the gate, not to verify a new or changed spec, not even when a fix touches a user-facing flow.
+   The user runs the e2e suite themselves. Say in the final report which e2e specs were added or
+   changed, or which user-facing flows a fix touched, so they know what to run.
 
 7. **Commit with severity buckets.** Group the commit message by High/Medium/Low, one bullet per
    fix, each stating the symptom and the mechanism of the fix (not just "fixed bug in X") — follow
@@ -191,7 +194,8 @@ issues found in ... audit` commits):
 - [ ] No fix silently loosens `tests/unit/architecture.test.ts` or adds a disallowed cross-layer
       import.
 - [ ] `npm run test:unit`, `npm run test:typescript`, `npm run lint`, `npm run lint:i18n` all pass.
-- [ ] `npm run test:e2e` passes if a DB migration, transaction, or user-facing flow changed.
+- [ ] `npm run test:e2e` was NOT run; the report names fixes touching a DB migration, transaction, or
+      user-facing flow, so the user knows to run it.
 - [ ] Commit message buckets fixes by High/Medium/Low severity.
 - [ ] Uncertain findings (no concrete failure scenario) are called out separately, not silently
       fixed or silently dropped.
