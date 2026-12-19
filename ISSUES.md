@@ -100,5 +100,9 @@ No High or Medium findings this round.
 
 ## Coverage gaps / caveats
 - Static reading only; `test:e2e` not run.
-- `i18n-lint.mjs` checks a template-literal key exactly only if its `${expression}` is declared
-  in `DYNAMIC_KEY_VALUES`, and can't see a key held in a plain variable.
+- ~~`i18n-lint.mjs` checks a template-literal key exactly only if its `${expression}` is declared
+  in `DYNAMIC_KEY_VALUES`, and can't see a key held in a plain variable.~~ Closed: the lint now
+  resolves each `${expression}` with the TypeScript type checker (`scripts/i18n-key-sources.mjs`),
+  expands union-typed key arguments, and checks every key-shaped string literal wherever it is
+  stored. Remaining blind spot: an expression typed as a plain `string` is checked as a pattern
+  only (with a notice), and a key assembled by concatenation is not seen.
