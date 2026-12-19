@@ -87,7 +87,11 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
             // A bare `\b52\b` also matched a VALUE token, so a day-range row
             // such as "Tageshoch 52,30" (the comma is a word boundary) passed
             // as yearish and its day high/low was stored as the 52-week range.
-            const isYearish = /\b52[\s-]*w|\b(jahr|1\s*j)\b/i.test(text);
+            //
+            // "jahr" with no trailing boundary, so the compound labels
+            // "Jahreshoch"/"Jahrestief" count as well; `\bjahr\b` matched
+            // only a standalone "Jahr".
+            const isYearish = /\b52[\s-]*w|\bjahr|\b1\s*j\b/i.test(text);
             if (!isYearish) continue;
 
             if (lower.includes("hoch")) {

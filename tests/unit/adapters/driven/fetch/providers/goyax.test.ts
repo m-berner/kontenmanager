@@ -71,6 +71,28 @@ describe("goyaxFetcher", () => {
         expect(result[0]).toMatchObject({min: "40.00", max: "60.00"});
     });
 
+    // `\bjahr\b` matched only a standalone "Jahr", not the compound labels.
+    it("takes Jahreshoch/Jahrestief rows as the yearly range", async () => {
+        mockHtmlResponse(`
+            <div id="instrument-ueberblick">
+                <div>
+                    <ul>
+                        <li>Jahreshoch 120,50</li>
+                        <li>Jahrestief 80,10</li>
+                        <li>Tageshoch 101,00</li>
+                    </ul>
+                </div>
+                <div>
+                    <ul><li>Kurs 100,00</li></ul>
+                </div>
+            </div>
+        `);
+
+        const result = await goyaxFetcher([{key: 3, value: "https://example.com/quote"}]);
+
+        expect(result[0]).toMatchObject({min: "80.10", max: "120.50"});
+    });
+
     it("falls back to fixed list/table structure on older markup", async () => {
         mockHtmlResponse(`
             <div id="instrument-ueberblick">
