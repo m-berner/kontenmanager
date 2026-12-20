@@ -407,19 +407,6 @@ export const useSettingsStore = defineStore(
         }
 
         /**
-         * Updates the active account id, with rollback and alert on failure.
-         *
-         * Not for TitleBar's account switcher: its `v-model` has already set
-         * the ref when its handler runs, so this rollback would restore the new
-         * id, and a failed switch must also revert the record stores. It writes
-         * by hand through `useAccountSwitch`. The app layer uses
-         * `portAdapters.setActiveAccountIdPersisted` instead.
-         */
-        async function setActiveAccountId(v: number): Promise<void> {
-            await updateSetting(activeAccountId, BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, v);
-        }
-
-        /**
          * The four list settings edited on the options page. `CheckboxGrid` and
          * `DynamicList` pass `{rethrow: true}`: each reports failures in its own
          * surface, so the global alert would be a duplicate.
@@ -472,7 +459,6 @@ export const useSettingsStore = defineStore(
             setStocksPerPage,
             setService,
             setLastExport,
-            setActiveAccountId,
             expectStorageEcho,
             cancelStorageEcho,
             setIndexes,

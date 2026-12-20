@@ -249,7 +249,7 @@ User submits form
                 │   └─ inserts Buy / Sell / Dividend types, each stamped with its
                 │      explicit cRole (see §4 — roles, not ids, drive portfolio logic)
                 ├─ accountsStore.add(newAccount)          [updates UI state]
-                ├─ settingsStore.setActiveAccountId(newAccountId)
+                ├─ setActiveAccountIdPersisted(newAccountId)   [portAdapters.ts]
                 │   └─ storageAdapter.setStorage(ACTIVE_ACCOUNT_ID, id)
                 └─ runtimeStore.resetTeleport()
 ```
@@ -318,11 +318,11 @@ deleteActiveAccountUsecase(deps, input)
     │                                                      booking types, stocks from IndexedDB]
     ├─ recordsStore.accounts.remove(accountId)
     ├─ if another account remains:
-    │   ├─ settingsStore.setActiveAccountId(nextAccountId)   [first remaining account]
+    │   ├─ setActiveAccountIdPersisted(nextAccountId)        [first remaining account]
     │   │   └─ storageAdapter.setStorage(ACTIVE_ACCOUNT_ID, nextId)
     │   └─ recordsStore.init(...)                            [load the new active account's data]
     └─ else (this was the last account):
-        ├─ settingsStore.setActiveAccountId(-1)
+        ├─ setActiveAccountIdPersisted(-1)
         │   └─ storageAdapter.setStorage(ACTIVE_ACCOUNT_ID, -1)
         └─ recordsStore.clean(false)                         [clear all sub-stores]
 ```
@@ -367,11 +367,10 @@ so the new id is applied OPTIMISTICALLY before the handler runs
                                                        again only if the result moved a divisor]
 ```
 
-Note this does **not** go through `settingsStore.setActiveAccountId`, despite that setter existing for this key.
-It cannot: the `v-select` has already written the ref, so `updateSetting`'s rollback would read the *new* id as the
-"previous" one and revert to it — `lastConfirmedAccountId` is what actually knows the pre-switch account. A failed
-switch must also revert the **record stores**, which the setter knows nothing about. See the note on
-`setActiveAccountId` in `stores/settings.ts`.
+Note this writes the setting by hand rather than through a rollback-on-failure setter: the `v-select` has already
+written the ref, so such a rollback would read the *new* id as the "previous" one. `lastConfirmedAccountId` is what
+knows the pre-switch account, and a failed switch must also revert the **record stores**. See `onAccountSelected` in
+`composables/useAccountSwitch.ts`.
 
 **What the user sees:**
 

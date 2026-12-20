@@ -94,13 +94,11 @@ export function useAccountSwitch(deps: AccountSwitchDeps) {
     /**
      * Loads records for the account the switcher has just selected.
      *
-     * Persists with a bare `setStorage` rather than `settings.setActiveAccountId`,
-     * deliberately — see that setter's own note. The switcher is `v-model`-bound
-     * directly to `settings.activeAccountId`, so the optimistic write has already
-     * happened before this runs; the setter's rollback would read that new value as
-     * the "previous" one and revert to it. `lastConfirmedAccountId` above is what
-     * actually knows the pre-switch account, and the catch has to revert the record
-     * stores as well, which the setter knows nothing about.
+     * Persists with a bare `setStorage`, not a rollback-on-failure setter: the
+     * switcher is `v-model`-bound to `settings.activeAccountId`, so the ref
+     * already holds the new id when this runs. `lastConfirmedAccountId` above is
+     * what knows the pre-switch account, and the catch has to revert the record
+     * stores as well.
      */
     const onAccountSelected = async (): Promise<void> => {
         log("COMPOSABLES useAccountSwitch: onAccountSelected");
