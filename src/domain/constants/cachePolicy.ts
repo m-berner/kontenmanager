@@ -27,6 +27,13 @@ export const CACHE_POLICY = {
      * backoff at all.
      */
     DATE_LOOKUP_FAILURE_TTL_MS: 10 * 60 * 1000,
+    /**
+     * How old a remembered FX rate (`BROWSER_STORAGE.LAST_FX_RATES`) may be and
+     * still stand in for a failed fetch. EUR/USD rarely moves more than a few
+     * percent in a week, against the 10-20% error of converting with 1; an
+     * older rate is not used, and the quote is shown unconverted as before.
+     */
+    FX_LAST_GOOD_MAX_AGE_MS: 7 * 24 * 60 * 60 * 1000,
     /** Max age for considering a stock's quote "fresh", so CompanyContent's holding sweep skips it. */
     ONLINE_RATES_MAX_AGE_MS: 60_000,
     /** Hard cap on the in-memory HTTP cache size; oldest entries are evicted once exceeded. */

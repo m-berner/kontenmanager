@@ -712,9 +712,21 @@ the conversion target and the printed symbol cannot drift apart. Three details a
 - **Both** divisors reset to `1` on every resolve, not just the self-pair. A failed fetch must not leave the previous
   currency's rate converting; `1` shows the quote unconverted, the fallback `useOnlineStockData` and `InfoBar` already
   use.
+- A pair fx-rate.net did not deliver falls back, in this order, to:
+  1. the **ECB's daily euro reference rates** (`providers/ecb.ts`: one XML file, rates per 1 EUR, other pairs
+     derived through EUR). Requested only after an fx-rate.net failure, and awaited *before* the divisor write, so
+     the write stays one synchronous step. Daily, published on working days around 16:00 CET; not saved.
+  2. the rate last fetched from fx-rate.net for **that same pair**, if at most `CACHE_POLICY.FX_LAST_GOOD_MAX_AGE_MS`
+     (7 days) old. Each successful base-rate fetch is saved with its time in `storage.local`
+     (`BROWSER_STORAGE.LAST_FX_RATES`, key `sLastFxRates`; pure helpers `readLastFxRates` / `rememberFxRates` /
+     `fallbackFxRates` in `domain/logic.ts`). Only an exact pair match counts, so the previous currency's rate is
+     never borrowed.
+
+  `baseRatesOk` stays `false` either way, so the degraded-fetch banner still shows, and `runtime.baseRatesFallback`
+  (`{source: "ecb" | "saved", asOf}`) gives it the source and date of the rate in use.
 - `clearStocksPages()` runs **inside `refreshExchangeRates`, in the same synchronous step as each divisor write** (the
-  reset to `1`, and the fetched result — the latter only when a divisor actually moved: after a failed fetch the
-  divisors stay at `1`, the watcher does not fire again, and a second clear would discard the re-fetch it started after
+  reset to `1`, and the fetched or remembered result — the latter only when a divisor actually moved: after a failed
+  fetch with no usable remembered rate the divisors stay at `1`, the watcher does not fire again, and a second clear would discard the re-fetch it started after
   the reset). Not after the caller's `await`: by the time an `await` resumes, Vue's pre-flush
   has already run `CompanyContent`'s divisor watcher (below), whose re-fetch claimed its stocks — a later clear
   wiped those claims, the re-fetch's write-back was discarded, and the visible rows never repainted. Clearing first means

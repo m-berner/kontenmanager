@@ -4,13 +4,15 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {CURRENCIES, ERROR_CATEGORY} from "@/domain/constants";
+import {BROWSER_STORAGE, CACHE_POLICY, CURRENCIES, ERROR_CATEGORY} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS, isAppError, serializeError} from "@/domain/errors";
-import {resolveDisplayCurrency} from "@/domain/logic";
+import {fallbackFxRates, readLastFxRates, rememberFxRates, resolveDisplayCurrency} from "@/domain/logic";
 import type {
     AccountDb,
     AppStatus,
+    BaseRatesFallback,
     ExchangeData,
+    LastFxRate,
     RecordsDbData,
     StorageDataType
 } from "@/domain/types";
@@ -66,6 +68,11 @@ export type AppStores = {
          * display currency converts with; see `applyBaseExchangeResult`.
          */
         baseRatesOk: boolean;
+        /**
+         * What stands in for a failed base pair, with its date, or `null`;
+         * see `applyBaseExchangeResult`.
+         */
+        baseRatesFallback: BaseRatesFallback | null;
         infoExchanges: Map<string, number>;
         infoIndexes: Map<string, number>;
         infoMaterials: Map<string, number>;
@@ -98,6 +105,14 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      * storage working perfectly and was reported as `storage: "error"`.
      */
     let storageReadOk = false;
+
+    /**
+     * The base FX rates from the last successful fetches, loaded from
+     * `BROWSER_STORAGE.LAST_FX_RATES` in Phase 1 and written back after each
+     * success. Kept in memory so a fallback is applied in the same tick as the
+     * divisor write (see `refreshExchangeRates`), not after a storage read.
+     */
+    let lastFxRates: Record<string, LastFxRate> = {};
 
     /**
      * Creates a default status object with error states
@@ -324,6 +339,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             const storageData = await storage.getStorage();
             if (signal?.aborted) return;
             stores.settings.init(storageData);
+            lastFxRates = readLastFxRates(storageData[BROWSER_STORAGE.LAST_FX_RATES.key]);
             // Set only after init() returns, so it means "the settings store
             // holds what storage actually contained", not merely "the read
             // resolved". Not set on the aborted path above — an aborted phase
@@ -460,8 +476,39 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         // `useOnlineStockData` and `InfoBar` already make for a missing rate.
         stores.runtime.curUsd = 1;
         stores.runtime.curEur = 1;
+        stores.runtime.baseRatesFallback = null;
 
         return {currency, basePairs};
+    }
+
+    /** The pairs a settled base-rate fetch did not deliver. */
+    function missingPairs(result: PromiseSettledResult<ExchangeData[]>, requested: string[]): string[] {
+        const delivered = new Set(result.status === "fulfilled" ? result.value.map((entry) => entry.key) : []);
+        return requested.filter((pair) => !delivered.has(pair));
+    }
+
+    /**
+     * Asks the ECB for the base pairs fx-rate.net did not deliver (W8). Its
+     * reference rates are daily, so they only ever stand in for a failure.
+     * Never throws: a failed fallback just leaves the next one to try.
+     *
+     * Awaited before `applyBaseExchangeResult`, so every divisor is still
+     * written in one synchronous step — see `refreshExchangeRates`.
+     */
+    async function fetchEcbFallback(
+        result: PromiseSettledResult<ExchangeData[]>,
+        requested: string[],
+        signal?: AbortSignal
+    ): Promise<{ date: number; rates: ExchangeData[] } | null> {
+        const missing = missingPairs(result, requested);
+        if (missing.length === 0) return null;
+        try {
+            const ecb = await fetch.fetchEcbExchangeRates(missing, {signal});
+            return ecb.rates.length > 0 ? ecb : null;
+        } catch (err) {
+            log("SERVICES app", {phase: "fetchEcbFallback", error: serializeError(err)}, "warn");
+            return null;
+        }
     }
 
     /**
@@ -470,14 +517,21 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      *
      * Shared by {@link fetchExternalData} and {@link refreshExchangeRates}.
      *
+     * A pair fx-rate.net did not deliver falls back, in this order, to the
+     * ECB's reference rate (`ecb`, fetched by {@link fetchEcbFallback}) and to
+     * the rate saved from an earlier fetch of the same pair (W8).
+     *
      * @param stores - App store instances whose runtime state is updated.
      * @param result - The settled `fetchExchangesData` result for the base pairs.
-     * @returns Whether the fetch succeeded.
+     * @param requested - The base pairs that were asked for.
+     * @param ecb - ECB rates for the pairs that failed, or `null`.
+     * @returns Whether the fx-rate.net fetch delivered every pair.
      */
     function applyBaseExchangeResult(
         stores: AppStores,
         result: PromiseSettledResult<ExchangeData[]>,
-        requested: string[]
+        requested: string[],
+        ecb: { date: number; rates: ExchangeData[] } | null = null
     ): boolean {
         // A fulfilled result is not enough: `fetchExchangesData` settles its
         // pairs internally and simply leaves a failed one out. With
@@ -489,28 +543,69 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         // flashes while a refresh is still running nor misses the result.
         const fulfilled = processFetchResult(
             result,
-            (data) => {
-                processExchangeBase(stores.runtime, data);
-                // A base pair the user also has configured (the default
-                // ["EURUSD"] IS the EUR-account base USD pair) is excluded from
-                // the info fetch to avoid a duplicate request. So its
-                // already-fetched value has to land in infoExchanges here or
-                // InfoBar would render it blank. Written directly rather than
-                // via processExchangeInfo, which logs a "no data" warning for
-                // the (normal) empty case.
-                const configured = new Set(stores.settings.exchanges);
-                for (const entry of data) {
-                    if (configured.has(entry.key)) {
-                        stores.runtime.infoExchanges.set(entry.key, entry.value);
-                    }
-                }
-            },
+            (data) => applyBaseRates(stores, data),
             "baseExchanges"
         );
-        const delivered = new Set(result.status === "fulfilled" ? result.value.map((entry) => entry.key) : []);
-        const ok = fulfilled && requested.every((pair) => delivered.has(pair));
+        const fresh = result.status === "fulfilled" ? result.value : [];
+        let missing = missingPairs(result, requested);
+        const ok = fulfilled && missing.length === 0;
         stores.runtime.baseRatesOk = ok;
+
+        const now = Date.now();
+        if (fresh.length > 0) {
+            lastFxRates = rememberFxRates(lastFxRates, fresh, now);
+            void storage.setStorage(BROWSER_STORAGE.LAST_FX_RATES.key, lastFxRates).catch((err: unknown) => {
+                log("SERVICES app", {phase: "applyBaseExchangeResult", error: serializeError(err)}, "warn");
+            });
+        }
+
+        // W8: a failed pair used to leave its divisor at 1, showing every quote
+        // in that currency unconverted: 10-20% off at today's EUR/USD. `ok`
+        // stays false either way: the banner still reports the failure, and
+        // names the source and date of the rate in use.
+        //
+        // First the ECB's reference rate (at most a working day old). It is not
+        // saved: the saved rates are fx-rate.net's, each with its fetch time.
+        let fallback: BaseRatesFallback | null = null;
+        const ecbRates = (ecb?.rates ?? []).filter((entry) => missing.includes(entry.key));
+        if (ecb && ecbRates.length > 0) {
+            applyBaseRates(stores, ecbRates);
+            fallback = {source: "ecb", asOf: ecb.date};
+            missing = missing.filter((pair) => !ecbRates.some((entry) => entry.key === pair));
+            log("SERVICES app", {phase: "applyBaseExchangeResult", ecb: ecbRates}, "warn");
+        }
+
+        // Then the rate saved from an earlier fetch of the same pair, if
+        // recent enough. Same pair only, so it is always the right currency.
+        const saved = fallbackFxRates(lastFxRates, missing, now, CACHE_POLICY.FX_LAST_GOOD_MAX_AGE_MS);
+        if (saved.length > 0) {
+            processExchangeBase(stores.runtime, saved.map(({key, value}) => ({key, value})));
+            // The older of the two, so the banner never understates the age.
+            fallback = {source: "saved", asOf: Math.min(...saved.map((entry) => entry.at))};
+            log("SERVICES app", {phase: "applyBaseExchangeResult", saved}, "warn");
+        }
+        stores.runtime.baseRatesFallback = fallback;
         return ok;
+    }
+
+    /**
+     * Writes base rates into the divisors, and a pair the user also has
+     * configured into `infoExchanges`.
+     */
+    function applyBaseRates(stores: AppStores, data: ExchangeData[]): void {
+        processExchangeBase(stores.runtime, data);
+        // A base pair the user also has configured (the default ["EURUSD"] IS
+        // the EUR-account base USD pair) is excluded from the info fetch to
+        // avoid a duplicate request. So its already-fetched value has to land
+        // in infoExchanges here or InfoBar would render it blank. Written
+        // directly rather than via processExchangeInfo, which logs a "no data"
+        // warning for the (normal) empty case.
+        const configured = new Set(stores.settings.exchanges);
+        for (const entry of data) {
+            if (configured.has(entry.key)) {
+                stores.runtime.infoExchanges.set(entry.key, entry.value);
+            }
+        }
     }
 
     /**
@@ -579,6 +674,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         if (base.basePairs.length === 0) {
             log("SERVICES app", {phase: "refreshExchangeRates", info: "self-pair only"});
             stores.runtime.baseRatesOk = true;
+            stores.runtime.baseRatesFallback = null;
             return true;
         }
 
@@ -588,9 +684,12 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         if (signal?.aborted) return false;
 
+        const ecb = await fetchEcbFallback(settled, base.basePairs, signal);
+        if (signal?.aborted) return false;
+
         const usdBefore = stores.runtime.curUsd;
         const eurBefore = stores.runtime.curEur;
-        const ok = applyBaseExchangeResult(stores, settled, base.basePairs);
+        const ok = applyBaseExchangeResult(stores, settled, base.basePairs, ecb);
         // Same tick as the divisor write, before the watcher runs — but only
         // when a divisor actually moved. If the fetch failed (or delivered the
         // reset value 1 again), the watcher does not fire a second time, and
@@ -668,9 +767,15 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             return {exchanges: false, indexes: false, materials: false};
         }
 
+        // Only when fx-rate.net failed for a base pair; see fetchEcbFallback.
+        const ecb = await fetchEcbFallback(exchangesBase, basePairs, signal);
+        if (signal?.aborted) {
+            return {exchanges: false, indexes: false, materials: false};
+        }
+
         const runtime = stores.runtime;
 
-        const baseExchangesOk = applyBaseExchangeResult(stores, exchangesBase, basePairs);
+        const baseExchangesOk = applyBaseExchangeResult(stores, exchangesBase, basePairs, ecb);
 
         const infoExchangesOk = processFetchResult(
             exchangesInfo,

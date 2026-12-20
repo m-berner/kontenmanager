@@ -328,7 +328,9 @@
       "backupReminderNever": "Es wurde noch keine Sicherung angelegt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Daten exportieren“ eine Sicherung anlegen. Die Erinnerung kommt wieder, wenn die letzte Sicherung älter als {days} Tage ist.",
       "retry": "Erneut versuchen",
       "fetchDegraded": "Marktdaten nicht verfügbar",
-      "fetchDegradedMessage": "Einige Online-Daten konnten nicht geladen werden. Gespeicherte Datensätze sind nicht betroffen; Kurse und Raten können fehlen oder veraltet sein."
+      "fetchDegradedMessage": "Einige Online-Daten konnten nicht geladen werden. Gespeicherte Datensätze sind nicht betroffen; Kurse und Raten können fehlen oder veraltet sein.",
+      "fxRatesFrom": "Umgerechnet wird mit dem zuletzt geladenen Wechselkurs vom {date}.",
+      "fxRatesEcb": "Umgerechnet wird mit dem Referenzkurs der EZB vom {date}."
     },
     "titleBar": {
       "title": "KontenManager",

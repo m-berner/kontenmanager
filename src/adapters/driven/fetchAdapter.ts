@@ -28,6 +28,7 @@ import {
     parseHTML
 } from "@/adapters/driven/fetch/httpClient";
 import {ardFetcher, sanitizeArdDetailUrlFromOnclick} from "@/adapters/driven/fetch/providers/ard";
+import {fetchEcbExchangeRates} from "@/adapters/driven/fetch/providers/ecb";
 import {goyaxFetcher} from "@/adapters/driven/fetch/providers/goyax";
 import {tgateFetcher} from "@/adapters/driven/fetch/providers/tgate";
 import {wstreetFetcher} from "@/adapters/driven/fetch/providers/wstreet";
@@ -77,6 +78,7 @@ export function createFetchAdapter() {
         fetchMinRateMaxData,
         fetchDateData,
         fetchExchangesData,
+        fetchEcbExchangeRates,
         fetchIndexData,
         fetchMaterialData,
         fetchIsOk,

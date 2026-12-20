@@ -13,6 +13,8 @@ import type {
     BookingStoreContract,
     BookingTypeDb,
     BookingTypeStoreContract,
+    ExchangeData,
+    LastFxRate,
     NumberStringPair,
     RecordsDbData,
     SettingsStoreContract,
@@ -856,4 +858,84 @@ export function isBackupReminderDue(lastExport: number, now: number, hasData: bo
     if (!hasData) return false;
     if (!Number.isFinite(lastExport) || lastExport <= 0) return true;
     return now - lastExport >= BACKUP_REMINDER_DAYS * 86_400_000;
+}
+
+/** A currency pair code as the FX fetch uses it, e.g. "EURUSD". */
+const FX_PAIR = /^[A-Z]{6}$/;
+
+function isUsableRate(value: unknown): value is number {
+    return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * Reads remembered FX rates from storage, dropping anything malformed.
+ *
+ * The value comes from `browser.storage.local`, which the user or an old
+ * version may have left in any shape; a bad entry must not become a divisor.
+ *
+ * @param raw - The stored value of `BROWSER_STORAGE.LAST_FX_RATES`.
+ * @returns Valid entries only, keyed by pair.
+ */
+export function readLastFxRates(raw: unknown): Record<string, LastFxRate> {
+    const result: Record<string, LastFxRate> = {};
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return result;
+    for (const [pair, entry] of Object.entries(raw)) {
+        if (!FX_PAIR.test(pair) || typeof entry !== "object" || entry === null) continue;
+        const {rate, at} = entry as Record<string, unknown>;
+        if (isUsableRate(rate) && typeof at === "number" && Number.isFinite(at)) {
+            result[pair] = {rate, at};
+        }
+    }
+    return result;
+}
+
+/**
+ * Adds freshly fetched rates to the remembered ones.
+ *
+ * @param cache - The rates remembered so far; not modified.
+ * @param fetched - Rates that just arrived.
+ * @param now - Current epoch ms, recorded as their fetch time.
+ * @returns A new map; unusable fetched values are ignored.
+ */
+export function rememberFxRates(
+    cache: Readonly<Record<string, LastFxRate>>,
+    fetched: readonly ExchangeData[],
+    now: number
+): Record<string, LastFxRate> {
+    const next = {...cache};
+    for (const {key, value} of fetched) {
+        if (FX_PAIR.test(key) && isUsableRate(value)) {
+            next[key] = {rate: value, at: now};
+        }
+    }
+    return next;
+}
+
+/**
+ * Picks remembered rates to stand in for pairs whose fetch failed.
+ *
+ * Only exact pair matches are used: a rate is never borrowed from another
+ * pair, so it is always the right currency for the display currency that
+ * asked for it. A rate older than `maxAgeMs` is not used.
+ *
+ * @param cache - The remembered rates.
+ * @param pairs - The pairs that are missing.
+ * @param now - Current epoch ms.
+ * @param maxAgeMs - The oldest a rate may be.
+ * @returns The usable rates, with their fetch times.
+ */
+export function fallbackFxRates(
+    cache: Readonly<Record<string, LastFxRate>>,
+    pairs: readonly string[],
+    now: number,
+    maxAgeMs: number
+): Array<ExchangeData & { at: number }> {
+    const result: Array<ExchangeData & { at: number }> = [];
+    for (const pair of pairs) {
+        const entry = cache[pair];
+        if (entry && now - entry.at <= maxAgeMs) {
+            result.push({key: pair, value: entry.rate, at: entry.at});
+        }
+    }
+    return result;
 }

@@ -29,7 +29,7 @@ import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
-const {t} = useI18n();
+const {t, d} = useI18n();
 const settings = useSettingsStore();
 const records = useRecordsStore();
 const runtime = useRuntimeStore();
@@ -127,6 +127,15 @@ const degradedFetch = computed((): string[] => {
   return Object.entries(status.fetch)
       .filter(([, ok]) => !ok)
       .map(([name]) => name);
+});
+// With a fallback FX rate standing in for a failed fetch (W8), the banner says
+// where that rate comes from and how old it is.
+const degradedText = computed((): string => {
+  const message = t("views.appIndex.fetchDegradedMessage");
+  const fallback = runtime.baseRatesFallback;
+  if (fallback === null) return message;
+  const key = fallback.source === "ecb" ? "views.appIndex.fxRatesEcb" : "views.appIndex.fxRatesFrom";
+  return `${message} ${t(key, {date: d(new Date(fallback.asOf), "short")})}`;
 });
 // Explicit dismissal state, because `degradedFetch` is a computed. Vuetify's
 // bare `closable` manages its own internal visibility, which a `v-if` bound to a
@@ -396,7 +405,7 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
       -->
       <v-alert
           v-if="degradedFetch.length > 0 && !degradedDismissed"
-          :text="t('views.appIndex.fetchDegradedMessage')"
+          :text="degradedText"
           :title="t('views.appIndex.fetchDegraded')"
           closable
           density="compact"

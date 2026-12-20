@@ -55,7 +55,8 @@ Thin orchestrator for all external network requests. Provider-specific scraping 
   Each exports a single fetcher function that scrapes and normalizes quote data (rate, min, max, currency) for that
   portal. `wstreetMaterials.ts` and `wstreetIndexes.ts` are a separate pair: the only source of commodity prices and
   index levels (see `/src/README.md`'s "Fetch Adapter & Online Data" section), a different shape (name/value pairs,
-  no currency conversion) than the four quote fetchers.
+  no currency conversion) than the four quote fetchers. `ecb.ts` reads the ECB's daily euro reference rates, the
+  fallback FX source when fx-rate.net fails (see `/src/README.md`'s currency section).
 - **HTTP utilities** (`fetch/httpClient.ts`): `fetchWithRetry` (timeout + exponential backoff), `fetchWithCache`,
   `fetchTextWithCacheFollowRedirect`, `parseHTML`.
 - **Cache** (`fetch/httpCache.ts`): In-memory TTL cache shared across all providers.

@@ -7,7 +7,7 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {createAppAdapter} from "@/adapters/driven/appAdapter";
 import type {AppStores} from "@/adapters/driven/appAdapter";
-import {ERROR_CATEGORY} from "@/domain/constants";
+import {BROWSER_STORAGE, CACHE_POLICY, ERROR_CATEGORY} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 
 function createStores(overrides: {
@@ -38,6 +38,7 @@ function createStores(overrides: {
             curUsd: 0,
             curEur: 0,
             baseRatesOk: true,
+            baseRatesFallback: null as {source: "ecb" | "saved"; asOf: number} | null,
             infoExchanges: new Map<string, number>(),
             infoIndexes: new Map<string, number>(),
             infoMaterials: new Map<string, number>(),
@@ -49,6 +50,7 @@ function createStores(overrides: {
 
 describe("appAdapter", () => {
     let mockGetStorage: ReturnType<typeof vi.fn>;
+    let mockSetStorage: ReturnType<typeof vi.fn>;
     let storageAdapterDep: ReturnType<typeof vi.fn>;
     let browserAdapterDep: { getUserLocale: ReturnType<typeof vi.fn> };
     let databaseAdapterDep: {
@@ -58,6 +60,7 @@ describe("appAdapter", () => {
     };
     let fetchAdapterDep: {
         fetchExchangesData: ReturnType<typeof vi.fn>;
+        fetchEcbExchangeRates: ReturnType<typeof vi.fn>;
         fetchIndexData: ReturnType<typeof vi.fn>;
         fetchMaterialData: ReturnType<typeof vi.fn>;
     };
@@ -65,7 +68,8 @@ describe("appAdapter", () => {
 
     beforeEach(() => {
         mockGetStorage = vi.fn().mockResolvedValue({});
-        storageAdapterDep = vi.fn(() => ({getStorage: mockGetStorage}));
+        mockSetStorage = vi.fn().mockResolvedValue(undefined);
+        storageAdapterDep = vi.fn(() => ({getStorage: mockGetStorage, setStorage: mockSetStorage}));
         browserAdapterDep = {getUserLocale: vi.fn().mockReturnValue("de-DE")};
         databaseAdapterDep = {
             connect: vi.fn().mockResolvedValue(undefined),
@@ -87,6 +91,8 @@ describe("appAdapter", () => {
             fetchExchangesData: vi.fn(async (codes: string[]) =>
                 codes.map((key) => ({key, value: key === "EURUSD" ? 1.1 : 1.0}))
             ),
+            // The ECB fallback is unreachable unless a test says otherwise.
+            fetchEcbExchangeRates: vi.fn().mockRejectedValue(new Error("offline")),
             fetchIndexData: vi.fn().mockResolvedValue([{key: "dax", value: 15000}]),
             fetchMaterialData: vi.fn().mockResolvedValue([{key: "au", value: 2000}])
         };
@@ -263,6 +269,154 @@ describe("appAdapter", () => {
     // switching to an account with the other cCurrency left one divisor a stale
     // rate and the other a 1 that was no longer correct, and a EUR-quoted stock
     // displayed its EUR price verbatim as USD (or the mirror image), silently.
+    // W8: a failed base-rate fetch used to leave the divisor at 1, showing
+    // every quote in that currency unconverted.
+    describe("remembered FX rates", () => {
+        const DAY = 24 * 60 * 60 * 1000;
+        const failEurUsd = () => fetchAdapterDep.fetchExchangesData.mockImplementation(async (codes: string[]) =>
+            codes.filter((key) => key !== "EURUSD").map((key) => ({key, value: 0.95})));
+
+        it("saves each successfully fetched base rate with its fetch time", async () => {
+            const before = Date.now();
+            await adapter.initializeApp(createStores(), {});
+
+            expect(mockSetStorage).toHaveBeenCalledTimes(1);
+            const [key, saved] = mockSetStorage.mock.calls[0];
+            expect(key).toBe(BROWSER_STORAGE.LAST_FX_RATES.key);
+            expect(saved.EURUSD.rate).toBe(1.1);
+            expect(saved.EURUSD.at).toBeGreaterThanOrEqual(before);
+        });
+
+        it("uses a stored rate for a failed pair and reports its date", async () => {
+            const at = Date.now() - DAY;
+            mockGetStorage.mockResolvedValue({[BROWSER_STORAGE.LAST_FX_RATES.key]: {EURUSD: {rate: 1.08, at}}});
+            failEurUsd();
+            const stores = createStores();
+
+            await adapter.initializeApp(stores, {});
+
+            expect(stores.runtime.curUsd).toBe(1.08);
+            expect(stores.runtime.baseRatesFallback).toEqual({source: "saved", asOf: at});
+            // Still a failed fetch: the banner reports it, with the date.
+            expect(stores.runtime.baseRatesOk).toBe(false);
+            expect(adapter.getStatus(stores).fetch.exchanges).toBe(false);
+        });
+
+        it("does not use a stored rate older than the limit", async () => {
+            const at = Date.now() - CACHE_POLICY.FX_LAST_GOOD_MAX_AGE_MS - DAY;
+            mockGetStorage.mockResolvedValue({[BROWSER_STORAGE.LAST_FX_RATES.key]: {EURUSD: {rate: 1.08, at}}});
+            failEurUsd();
+            const stores = createStores();
+
+            await adapter.initializeApp(stores, {});
+
+            expect(stores.runtime.curUsd).toBe(1);
+            expect(stores.runtime.baseRatesFallback).toBeNull();
+        });
+
+        it("ignores a malformed stored value", async () => {
+            mockGetStorage.mockResolvedValue({[BROWSER_STORAGE.LAST_FX_RATES.key]: {EURUSD: {rate: "1.08", at: Date.now()}}});
+            failEurUsd();
+            const stores = createStores();
+
+            await adapter.initializeApp(stores, {});
+
+            expect(stores.runtime.curUsd).toBe(1);
+        });
+
+        it("falls back to a rate fetched earlier in the same session, and clears the date once a fetch succeeds", async () => {
+            const stores = createStores();
+            await adapter.initializeApp(stores, {});
+            expect(stores.runtime.curUsd).toBe(1.1);
+
+            fetchAdapterDep.fetchExchangesData.mockRejectedValueOnce(new Error("offline"));
+            await adapter.refreshExchangeRates(stores);
+            expect(stores.runtime.curUsd).toBe(1.1);
+            expect(stores.runtime.baseRatesFallback?.source).toBe("saved");
+
+            await adapter.refreshExchangeRates(stores);
+            expect(stores.runtime.baseRatesFallback).toBeNull();
+            expect(stores.runtime.baseRatesOk).toBe(true);
+        });
+
+        describe("ECB reference rates", () => {
+            const ECB_DATE = Date.UTC(2026, 11, 18);
+
+            it("are not requested when fx-rate.net delivered every base pair", async () => {
+                await adapter.initializeApp(createStores(), {});
+
+                expect(fetchAdapterDep.fetchEcbExchangeRates).not.toHaveBeenCalled();
+            });
+
+            it("stand in for a failed pair, ahead of a saved rate", async () => {
+                mockGetStorage.mockResolvedValue({
+                    [BROWSER_STORAGE.LAST_FX_RATES.key]: {EURUSD: {rate: 1.08, at: Date.now() - DAY}}
+                });
+                failEurUsd();
+                fetchAdapterDep.fetchEcbExchangeRates.mockResolvedValue({
+                    date: ECB_DATE,
+                    rates: [{key: "EURUSD", value: 1.0704}]
+                });
+                const stores = createStores();
+
+                await adapter.initializeApp(stores, {});
+
+                expect(fetchAdapterDep.fetchEcbExchangeRates).toHaveBeenCalledWith(["EURUSD"], expect.anything());
+                expect(stores.runtime.curUsd).toBe(1.0704);
+                expect(stores.runtime.infoExchanges.get("EURUSD")).toBe(1.0704);
+                expect(stores.runtime.baseRatesFallback).toEqual({source: "ecb", asOf: ECB_DATE});
+                expect(stores.runtime.baseRatesOk).toBe(false);
+                // Not saved: the saved rates are fx-rate.net's, with their fetch time.
+                expect(mockSetStorage).not.toHaveBeenCalled();
+            });
+
+            it("leave the saved rate as the next fallback when the ECB fails too", async () => {
+                const at = Date.now() - DAY;
+                mockGetStorage.mockResolvedValue({[BROWSER_STORAGE.LAST_FX_RATES.key]: {EURUSD: {rate: 1.08, at}}});
+                failEurUsd();
+                const stores = createStores();
+
+                await adapter.initializeApp(stores, {});
+
+                expect(fetchAdapterDep.fetchEcbExchangeRates).toHaveBeenCalledTimes(1);
+                expect(stores.runtime.curUsd).toBe(1.08);
+                expect(stores.runtime.baseRatesFallback).toEqual({source: "saved", asOf: at});
+            });
+
+            it("are used on a refresh, with the divisors written before the quote cache is cleared", async () => {
+                const stores = createStores();
+                await adapter.initializeApp(stores, {});
+                stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
+                stores.settings.activeAccountId = 2;
+                fetchAdapterDep.fetchExchangesData.mockRejectedValueOnce(new Error("offline"));
+                fetchAdapterDep.fetchEcbExchangeRates.mockResolvedValue({
+                    date: ECB_DATE,
+                    rates: [{key: "USDEUR", value: 0.934}]
+                });
+                const divisorsAtClear: number[] = [];
+                stores.runtime.clearStocksPages = vi.fn(() => {
+                    divisorsAtClear.push(stores.runtime.curEur);
+                });
+
+                await adapter.refreshExchangeRates(stores);
+
+                expect(stores.runtime.curEur).toBe(0.934);
+                // Once after the reset to 1, once after the ECB rate moved it.
+                expect(divisorsAtClear).toEqual([1, 0.934]);
+            });
+        });
+
+        it("still boots when saving the rates fails", async () => {
+            mockSetStorage.mockRejectedValue(new Error("quota exceeded"));
+            const stores = createStores();
+
+            const status = await adapter.initializeApp(stores, {});
+
+            expect(status.fetch.exchanges).toBe(true);
+            expect(stores.runtime.curUsd).toBe(1.1);
+        });
+    });
+
     describe("refreshExchangeRates", () => {
         it("re-fetches the pairs for the CURRENT display currency, not the boot one", async () => {
             const stores = createStores();
@@ -305,6 +459,8 @@ describe("appAdapter", () => {
             // convert USD prices by the old EUR account's rate.
             expect(stores.runtime.curUsd).toBe(1);
             expect(stores.runtime.curEur).toBe(1);
+            // The EURUSD rate remembered from boot is not borrowed for USDEUR.
+            expect(stores.runtime.baseRatesFallback).toBeNull();
         });
 
         // The cache must be cleared in the same synchronous step as the divisor

@@ -42,6 +42,25 @@ export interface ExchangeData {
 }
 
 /**
+ * A base FX rate kept from the last successful fetch, so a failed fetch can
+ * fall back to it instead of converting with 1. See `fallbackFxRates`.
+ */
+export interface LastFxRate {
+    rate: number;
+    /** When it was fetched (epoch ms). */
+    at: number;
+}
+
+/**
+ * What stands in for a failed base-rate fetch: the ECB's daily reference rate,
+ * or a rate saved from an earlier fetch. `asOf` is that rate's date (epoch ms).
+ */
+export interface BaseRatesFallback {
+    source: "ecb" | "saved";
+    asOf: number;
+}
+
+/**
  * Data structure used for exporting user data.
  */
 export interface ExportData {

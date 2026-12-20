@@ -735,3 +735,71 @@ describe("isBackupReminderDue", () => {
         expect(DomainLogic.isBackupReminderDue(Number.NaN, now, true)).toBe(true);
     });
 });
+
+describe("remembered FX rates", () => {
+    const NOW = Date.UTC(2026, 11, 20);
+    const DAY = 86_400_000;
+
+    describe("readLastFxRates", () => {
+        it("keeps valid entries", () => {
+            expect(DomainLogic.readLastFxRates({EURUSD: {rate: 1.08, at: NOW}})).toEqual({EURUSD: {rate: 1.08, at: NOW}});
+        });
+
+        it.each([
+            ["not an object", "x"],
+            ["null", null],
+            ["an array", [{rate: 1, at: NOW}]]
+        ])("returns nothing for %s", (_label, raw) => {
+            expect(DomainLogic.readLastFxRates(raw)).toEqual({});
+        });
+
+        it("drops malformed entries and keeps the rest", () => {
+            expect(DomainLogic.readLastFxRates({
+                EURUSD: {rate: 1.08, at: NOW},
+                eurchf: {rate: 0.95, at: NOW},
+                EURGBP: {rate: "0.85", at: NOW},
+                EURJPY: {rate: 0, at: NOW},
+                EURCAD: {rate: Number.NaN, at: NOW},
+                EURAUD: {rate: 1.6},
+                EURSEK: null
+            })).toEqual({EURUSD: {rate: 1.08, at: NOW}});
+        });
+    });
+
+    describe("rememberFxRates", () => {
+        it("adds fetched rates with the given time and keeps the others, without changing the input", () => {
+            const cache = {EURCHF: {rate: 0.95, at: NOW - DAY}};
+
+            const next = DomainLogic.rememberFxRates(cache, [{key: "EURUSD", value: 1.1}], NOW);
+
+            expect(next).toEqual({EURCHF: {rate: 0.95, at: NOW - DAY}, EURUSD: {rate: 1.1, at: NOW}});
+            expect(cache).toEqual({EURCHF: {rate: 0.95, at: NOW - DAY}});
+        });
+
+        it("ignores an unusable fetched value instead of overwriting a good one", () => {
+            const cache = {EURUSD: {rate: 1.08, at: NOW - DAY}};
+
+            expect(DomainLogic.rememberFxRates(cache, [{key: "EURUSD", value: Number.NaN}], NOW)).toEqual(cache);
+        });
+    });
+
+    describe("fallbackFxRates", () => {
+        const cache = {
+            EURUSD: {rate: 1.08, at: NOW - DAY},
+            USDEUR: {rate: 0.92, at: NOW - 30 * DAY}
+        };
+
+        it("returns the remembered rate for a missing pair within the age limit", () => {
+            expect(DomainLogic.fallbackFxRates(cache, ["EURUSD"], NOW, 7 * DAY))
+                .toEqual([{key: "EURUSD", value: 1.08, at: NOW - DAY}]);
+        });
+
+        it("skips a rate older than the limit", () => {
+            expect(DomainLogic.fallbackFxRates(cache, ["USDEUR"], NOW, 7 * DAY)).toEqual([]);
+        });
+
+        it("never borrows another pair's rate", () => {
+            expect(DomainLogic.fallbackFxRates(cache, ["EURCHF"], NOW, 7 * DAY)).toEqual([]);
+        });
+    });
+});

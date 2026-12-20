@@ -7,7 +7,7 @@
 import {defineStore} from "pinia";
 import {computed, ref} from "vue";
 
-import type {DialogNameType, TeleportState, ViewTypeSelectionType} from "@/domain/types";
+import type {BaseRatesFallback, DialogNameType, TeleportState, ViewTypeSelectionType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 /**
@@ -67,6 +67,14 @@ export const useRuntimeStore = defineStore("runtime", function () {
      * means a divisor fell back to 1, which the degraded-fetch banner reports.
      */
     const baseRatesOk = ref<boolean>(true);
+
+    /**
+     * When a base-rate fetch failed, what stands in for it: the ECB's daily
+     * reference rate or a rate saved from an earlier fetch, with the date of
+     * that rate (epoch ms). `null` when no fallback is in use. Written by the
+     * app adapter; the degraded-fetch banner names the source and date.
+     */
+    const baseRatesFallback = ref<BaseRatesFallback | null>(null);
 
     /** Current page index for stocks pagination. */
     const stocksPage = ref<number>(1);
@@ -232,6 +240,7 @@ export const useRuntimeStore = defineStore("runtime", function () {
         curUsd,
         curEur,
         baseRatesOk,
+        baseRatesFallback,
         dialogName,
         dialogOk,
         dialogVisibility,

@@ -691,5 +691,12 @@ export const BROWSER_STORAGE = {
      * when this is old — see `isBackupReminderDue`. Written after an export
      * that was not cancelled.
      */
-    LAST_EXPORT: {key: "sLastExport", value: 0}
+    LAST_EXPORT: {key: "sLastExport", value: 0},
+    /**
+     * The base FX rates (e.g. "EURUSD") from the last successful fetch, each
+     * with its fetch time. Not a setting: the app adapter writes it after every
+     * successful base-rate fetch and reads it when a fetch fails — see
+     * `fallbackFxRates` and `CACHE_POLICY.FX_LAST_GOOD_MAX_AGE_MS`.
+     */
+    LAST_FX_RATES: {key: "sLastFxRates", value: {} as Record<string, { rate: number; at: number }>}
 } as const;
