@@ -18,7 +18,7 @@ import ValidationMessage from "@/adapters/ui/components/ValidationMessage.vue";
 import {creditDebitPair, useBookingForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
-import {amountRules, bookingTypeRules, countRules, isoDateRules, stockRules} from "@/adapters/ui/validationAdapter";
+import {bookingTypeRules, countRules, isoDateRules, stockRules} from "@/adapters/ui/validationAdapter";
 
 const {t} = useI18n();
 const {bookingFormData} = useBookingForm();
@@ -32,7 +32,6 @@ const DATE_RULES = [
 const BOOKING_TYPE_RULES = [t("validators.bookingTypeRules.required")];
 const STOCK_RULES = [t("validators.stockRules.required")];
 const COUNT_RULES = [t("validators.countRules.required")];
-const RULES = [t("validators.creditDebitFieldset.onlyOnePositive")];
 
 const creditDebitModel = creditDebitPair(bookingFormData, "");
 const taxModel = creditDebitPair(bookingFormData, "tax");
@@ -175,56 +174,32 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
     <v-row dense justify="center">
       <CreditDebitFieldset
           v-model="creditDebitModel"
-          :legend="t('components.dialogs.forms.bookingForm.bookingLabel')"
-          :rules="[
-          (v: number) => amountRules(v, RULES),
-          (v: number) => amountRules(v, RULES)
-        ]"/>
+          :legend="t('components.dialogs.forms.bookingForm.bookingLabel')"/>
     </v-row>
     <v-row v-if="fields.tax" dense justify="center">
       <CreditDebitFieldset
           v-model="taxModel"
-          :legend="t('components.dialogs.forms.bookingForm.taxLabel')"
-          :rules="[
-          (v: number) => amountRules(v, RULES),
-          (v: number) => amountRules(v, RULES)
-        ]"/>
+          :legend="t('components.dialogs.forms.bookingForm.taxLabel')"/>
     </v-row>
     <v-row v-if="fields.soli" dense justify="center">
       <CreditDebitFieldset
           v-model="soliModel"
-          :legend="t('components.dialogs.forms.bookingForm.soliLabel')"
-          :rules="[
-          (v: number) => amountRules(v, RULES),
-          (v: number) => amountRules(v, RULES)
-        ]"/>
+          :legend="t('components.dialogs.forms.bookingForm.soliLabel')"/>
     </v-row>
     <v-row v-if="fields.sourceTax" dense justify="center">
       <CreditDebitFieldset
           v-model="sourceTaxModel"
-          :legend="t('components.dialogs.forms.bookingForm.sourceTaxLabel')"
-          :rules="[
-          (v: number) => amountRules(v, RULES),
-          (v: number) => amountRules(v, RULES)
-        ]"/>
+          :legend="t('components.dialogs.forms.bookingForm.sourceTaxLabel')"/>
     </v-row>
     <v-row v-if="fields.fee" dense justify="center">
       <CreditDebitFieldset
           v-model="feeModel"
-          :legend="t('components.dialogs.forms.bookingForm.feeLabel')"
-          :rules="[
-          (v: number) => amountRules(v, RULES),
-          (v: number) => amountRules(v, RULES)
-        ]"/>
+          :legend="t('components.dialogs.forms.bookingForm.feeLabel')"/>
     </v-row>
     <v-row v-if="fields.transactionTax" dense justify="center">
       <CreditDebitFieldset
           v-model="transactionTaxModel"
-          :legend="t('components.dialogs.forms.bookingForm.transactionTaxLabel')"
-          :rules="[
-          (v: number) => amountRules(v, RULES),
-          (v: number) => amountRules(v, RULES)
-        ]"/>
+          :legend="t('components.dialogs.forms.bookingForm.transactionTaxLabel')"/>
     </v-row>
     <v-row dense justify="center">
       <v-col cols="12">

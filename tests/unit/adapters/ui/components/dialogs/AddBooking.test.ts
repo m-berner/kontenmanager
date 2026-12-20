@@ -120,6 +120,18 @@ describe("AddBooking (mounted with real Vuetify)", () => {
         wrapper.unmount();
     });
 
+    it("blocks the save when an amount has both a credit and a debit, and shows the rule's message", async () => {
+        const {wrapper, save, ok} = await setup();
+        await fillBuy(wrapper);
+        await typeAmount(wrapper, L.bookingLabel, 0, "50");
+
+        await ok();
+
+        expect(save).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain(en.validators.creditDebitFieldset.onlyOnePositive);
+        wrapper.unmount();
+    });
+
     it("blocks the save without a booking date", async () => {
         const {wrapper, save, ok} = await setup();
         await fillBuy(wrapper);

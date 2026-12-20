@@ -4,8 +4,6 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import type {ValidationRuleType} from "@/domain/types/uiLayer/forms";
-
 /**
  * Props for the CheckboxGrid component.
  */
@@ -48,11 +46,6 @@ export interface CreditDebitFieldsetProps {
     disabled?: boolean;
     /** Label/Legend for the fieldset. */
     legend: string;
-    /** Validation rules for credit and debit respectively. */
-    rules: [
-        (_v: number) => ValidationRuleType[],
-        (_v: number) => ValidationRuleType[]
-    ];
 }
 
 /**
