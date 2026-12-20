@@ -67,7 +67,7 @@ normal use, **Medium** hurts a common workflow, **Low** is a real but limited we
 Scope chosen by the user: the concrete fixes only. Multi-day features and the user's earlier
 decisions stay as they are. All fixes are committed on `dev-809` (`1c82c0d`..`dce9032`). `npm run check` passes
 (1167/1167 unit tests after the L1 removal took the Aktien-Check tests with it; 1182 before), and `npm run test:coverage` passes its thresholds. `test:e2e` was not
-run locally, and the new CI e2e job has not run yet: `dev-809` has not been pushed.
+run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` was pushed.
 
 ### Fixed
 
@@ -77,7 +77,7 @@ run locally, and the new CI e2e job has not run yet: `dev-809` has not been push
 | W5 | A `VersionError` on open gets its own code (`#dcv`), passes through `appAdapter` unwrapped, and AppIndex shows "data created by a newer version" without the Retry button. | connectionManager and appAdapter tests |
 | W6, W7 | Privacy page: states that the quote provider learns which securities are held and how to avoid it, and that data and backups are not encrypted. | text only |
 | W12 | The bookings store groups bookings by stock once per bookings change; the per-stock getters read only that stock's group. | bookings store test (adds, moves, removals) |
-| W13 | CI gets an `e2e` job (Playwright Firefox, artifacts on failure). | **not yet run**: `dev-809` is not pushed; the first push will tell |
+| W13 | CI gets an `e2e` job (Playwright Firefox, artifacts on failure). | first CI run (50605664593, 2026-12-20): 34/34 e2e passed, coverage thresholds met |
 | W15 | `npm run test:coverage` (v8, `.ts` files), thresholds just below today's 87.1% / 80.9% / 87.6% / 88.0%; CI runs the unit tests under it. | local run |
 | W23 | At most 4 concurrent requests per host; a slot is held for the request and body read only, and a waiting request can be aborted. | httpClient tests (cap, host independence, abort while waiting) |
 | W30 | The help text already documented Ctrl+Alt+R but said it resets "all the extension's data"; it resets settings only (accounts, bookings and stocks stay). Corrected in de/en. | e2e test `keyboardShortcut` documents the real scope |
