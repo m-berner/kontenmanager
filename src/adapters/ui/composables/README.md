@@ -76,7 +76,7 @@ convention the code did not follow.
   to the last *confirmed* account (which follows other writers of the setting). Also `accountSwitcherLabel`.
   Extracted so the rollback and stale-selection paths can be tested (W14).
 - `useResetStorage.ts`: the "reset settings" action behind `HomeContent`'s Ctrl+Alt+R — its open-dialog and
-  busy-confirmation guards, keeping the last-export time, re-adopting the first account when the reset leaves
+  busy-confirmation guards, keeping the last-export time and the remembered FX rates, re-adopting the first account when the reset leaves
   none selected, and keeping settings and record stores consistent when that fails. Extracted so it can be
   tested (W14).
 - `useDynamicList.ts`: adding to and removing from the options page's stock-exchange and currency-pair lists

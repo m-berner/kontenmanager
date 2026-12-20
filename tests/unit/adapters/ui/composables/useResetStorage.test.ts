@@ -13,6 +13,7 @@ import {useResetStorage} from "@/adapters/ui/composables/useResetStorage";
 
 const ACTIVE = BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key;
 const LAST_EXPORT = BROWSER_STORAGE.LAST_EXPORT.key;
+const LAST_FX = BROWSER_STORAGE.LAST_FX_RATES.key;
 
 /** Records as getAccountRecords returns them: every account, plus the asked account's rows. */
 const recordsFor = (accountId: number, accountIds = [4, 9]) => ({
@@ -24,6 +25,8 @@ function setup(opts: {
     dialogOpen?: boolean;
     confirm?: () => Promise<boolean | void>;
     lastExport?: number;
+    /** What storage holds under `sLastFxRates` before the reset. */
+    lastFxRates?: Record<string, { rate: number; at: number }>;
     /** activeAccountId after `settings.load()` re-reads the freshly seeded storage. */
     loadedAccountId?: number;
     accountIds?: number[];
@@ -51,6 +54,7 @@ function setup(opts: {
     };
     const storage = {
         clearStorage: vi.fn(async () => void order.push("clear")),
+        getStorage: vi.fn(async () => (opts.lastFxRates === undefined ? {} : {[LAST_FX]: opts.lastFxRates})),
         installStorageLocal: vi.fn(async () => void order.push("install")),
         setStorage: vi.fn().mockResolvedValue(undefined)
     };
@@ -129,6 +133,25 @@ describe("useResetStorage", () => {
         await onResetStorage();
 
         expect(storage.setStorage).not.toHaveBeenCalledWith(LAST_EXPORT, expect.anything());
+    });
+
+    // The remembered rates are the last stage of the FX fallback (W8): a
+    // settings reset must not leave a later failed rate fetch without them.
+    it("keeps the remembered FX rates across the reset", async () => {
+        const saved = {EURUSD: {rate: 1.1, at: 1700000000000}};
+        const {onResetStorage, storage} = setup({lastFxRates: saved});
+
+        await onResetStorage();
+
+        expect(storage.setStorage).toHaveBeenCalledWith(LAST_FX, saved);
+    });
+
+    it("does not write FX rates that were never remembered", async () => {
+        const {onResetStorage, storage} = setup();
+
+        await onResetStorage();
+
+        expect(storage.setStorage).not.toHaveBeenCalledWith(LAST_FX, expect.anything());
     });
 
     it("keeps a still-valid account without adopting one", async () => {

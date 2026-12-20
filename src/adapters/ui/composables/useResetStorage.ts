@@ -16,7 +16,7 @@ import type {SettingsPort} from "@/app/usecases/ports";
 
 import {BROWSER_STORAGE} from "@/domain/constants";
 import {isConfirmDialogBusyError} from "@/domain/errors";
-import type {RecordsDbData, StorageValueType} from "@/domain/types";
+import type {RecordsDbData, StorageDataType, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import type {AlertAdapter, DatabaseAdapter} from "@/adapters/driven/types";
@@ -32,6 +32,7 @@ export type ResetStorageDeps = {
     databaseAdapter: Pick<DatabaseAdapter, "getAccountRecords">;
     storage: {
         clearStorage: () => Promise<void>;
+        getStorage: (_keys: string[]) => Promise<StorageDataType>;
         installStorageLocal: () => Promise<void>;
         setStorage: (_key: string, _value: StorageValueType) => Promise<void>;
     };
@@ -105,12 +106,18 @@ export function useResetStorage(deps: ResetStorageDeps) {
         try {
             // The last-export time records a fact about the data, not a preference:
             // a settings reset must not make the backup reminder claim that no
-            // backup was ever made.
+            // backup was ever made. The remembered FX rates are the same kind of
+            // fact — the last stage of the rate fallback (W8) — and are kept too.
             const lastExport = settings.lastExport;
+            const fxKey = BROWSER_STORAGE.LAST_FX_RATES.key;
+            const lastFxRates = (await deps.storage.getStorage([fxKey]))[fxKey];
             await deps.storage.clearStorage();
             await deps.storage.installStorageLocal();
             if (lastExport > 0) {
                 await deps.storage.setStorage(BROWSER_STORAGE.LAST_EXPORT.key, lastExport);
+            }
+            if (lastFxRates !== undefined) {
+                await deps.storage.setStorage(fxKey, lastFxRates);
             }
 
             // Re-hydrate before reporting success. Only browser.storage.local is reset

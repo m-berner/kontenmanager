@@ -26,7 +26,7 @@ import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 const {d, n, t} = useI18n();
 const {alertAdapter, databaseAdapter, storageAdapter} = useAdapters();
-const {clearStorage, installStorageLocal, setStorage} = storageAdapter();
+const {clearStorage, getStorage, installStorageLocal, setStorage} = storageAdapter();
 const records = useRecordsStore();
 const settings = useSettingsStore();
 const runtime = useRuntimeStore();
@@ -77,7 +77,7 @@ const {onResetStorage} = useResetStorage({
   records,
   alertAdapter,
   databaseAdapter,
-  storage: {clearStorage, installStorageLocal, setStorage}
+  storage: {clearStorage, getStorage, installStorageLocal, setStorage}
 });
 
 // The `beforeunload` database disconnect used to live here. It has moved to
