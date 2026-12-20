@@ -33,7 +33,6 @@ export type AppAdapterDeps = {
 export type AppStores = {
     records: {
         init: (_storesDB: RecordsDbData, _messages: Record<string, string>, _removeAccounts?: boolean) => Promise<void>;
-        clean: (_withAccounts?: boolean) => void;
         /**
          * Read by Phase 3 to resolve the display currency, which decides which
          * FX pairs are worth fetching. Safe to read there: Phase 2 has already
@@ -69,7 +68,6 @@ export type AppStores = {
         infoExchanges: Map<string, number>;
         infoIndexes: Map<string, number>;
         infoMaterials: Map<string, number>;
-        resetTeleport: () => void;
         clearStocksPages: () => void;
     };
 };
@@ -100,6 +98,11 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      */
     let lastFxRates: Record<string, LastFxRate> = {};
 
+    /** The fetch status when nothing was fetched. A fresh object each time. */
+    function noFetch(): AppStatus["fetch"] {
+        return {exchanges: false, indexes: false, materials: false};
+    }
+
     /**
      * Creates a default status object with error states
      */
@@ -107,7 +110,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         return {
             storage: "error",
             db: "error",
-            fetch: {exchanges: false, indexes: false, materials: false}
+            fetch: noFetch()
         };
     }
 
@@ -219,72 +222,18 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     }
 
     /**
-     * Process exchange rate information
+     * Copies fetched index, commodity or exchange-rate values into their
+     * `runtime.info*` map, warning when a fetch delivered nothing.
      */
-    function processExchangeInfo(runtime: AppStores["runtime"], infoData: ExchangeData[]): void {
-        if (!infoData.length) {
-            log(
-                "SERVICES app",
-                {phase: "processExchangeInfo", warning: "no data"},
-                "warn"
-            );
+    function fillInfoMap(target: Map<string, number>, data: ExchangeData[], section: string): void {
+        if (!data.length) {
+            log("SERVICES app", {phase: "fillInfoMap", section, warning: "no data"}, "warn");
             return;
         }
-
-        infoData.forEach((data) => {
-            runtime.infoExchanges.set(data.key, data.value);
-        });
-
-        log("SERVICES app", {
-            phase: "processExchangeInfo",
-            count: infoData.length
-        });
-    }
-
-    /**
-     * Process stock index information
-     */
-    function processIndexesInfo(runtime: AppStores["runtime"], indexesData: ExchangeData[]): void {
-        if (!indexesData.length) {
-            log(
-                "SERVICES app",
-                {phase: "processIndexesInfo", warning: "no data"},
-                "warn"
-            );
-            return;
+        for (const entry of data) {
+            target.set(entry.key, entry.value);
         }
-
-        indexesData.forEach((data) => {
-            runtime.infoIndexes.set(data.key, data.value);
-        });
-
-        log("SERVICES app", {
-            phase: "processIndexesInfo",
-            count: indexesData.length
-        });
-    }
-
-    /**
-     * Process raw materials information
-     */
-    function processMaterialsInfo(runtime: AppStores["runtime"], materialsData: ExchangeData[]): void {
-        if (!materialsData.length) {
-            log(
-                "SERVICES app",
-                {phase: "processMaterialsInfo", warning: "no data"},
-                "warn"
-            );
-            return;
-        }
-
-        materialsData.forEach((data) => {
-            runtime.infoMaterials.set(data.key, data.value);
-        });
-
-        log("SERVICES app", {
-            phase: "processMaterialsInfo",
-            count: materialsData.length
-        });
+        log("SERVICES app", {phase: "fillInfoMap", section, count: data.length});
     }
 
     /**
@@ -635,7 +584,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     async function fetchExternalData(
         stores: AppStores,
         signal?: AbortSignal
-    ): Promise<{ exchanges: boolean; indexes: boolean; materials: boolean }> {
+    ): Promise<AppStatus["fetch"]> {
         log("SERVICES app", {
             phase: "fetchExternalData",
             event: "start"
@@ -646,12 +595,12 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         // gracefully to avoid noisy alerts and CORS errors in CI.
         if (stores.settings.service === "none") {
             log("SERVICES app", {phase: "fetchExternalData", info: "service=none; skipping"});
-            return {exchanges: false, indexes: false, materials: false};
+            return noFetch();
         }
 
         const base = resolveBaseExchangePairs(stores);
         if (!base) {
-            return {exchanges: false, indexes: false, materials: false};
+            return noFetch();
         }
         const {basePairs} = base;
 
@@ -663,7 +612,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         const infoPairs = [...stores.settings.exchanges].filter((code) => !baseSet.has(code));
 
         if (signal?.aborted) {
-            return {exchanges: false, indexes: false, materials: false};
+            return noFetch();
         }
 
         // Forward the signal, so an aborted startup also stops these requests.
@@ -678,13 +627,13 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             ]);
 
         if (signal?.aborted) {
-            return {exchanges: false, indexes: false, materials: false};
+            return noFetch();
         }
 
         // Only when fx-rate.net failed for a base pair; see fetchEcbFallback.
         const ecb = await fetchEcbFallback(exchangesBase, basePairs, signal);
         if (signal?.aborted) {
-            return {exchanges: false, indexes: false, materials: false};
+            return noFetch();
         }
 
         const runtime = stores.runtime;
@@ -697,7 +646,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
                 // Nothing was requested when the base pairs cover every
                 // configured exchange (the default); that is not "no data".
                 if (infoPairs.length === 0) return;
-                processExchangeInfo(runtime, data);
+                fillInfoMap(runtime.infoExchanges, data, "exchanges");
             },
             "exchanges"
         );
@@ -706,13 +655,13 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         const indexesOk = processFetchResult(
             indexesInfo,
-            (data) => processIndexesInfo(runtime, data),
+            (data) => fillInfoMap(runtime.infoIndexes, data, "indexes"),
             "indexes"
         );
 
         const materialsOk = processFetchResult(
             materialsInfo,
-            (data) => processMaterialsInfo(runtime, data),
+            (data) => fillInfoMap(runtime.infoMaterials, data, "materials"),
             "materials"
         );
 
@@ -815,22 +764,6 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     }
 
     /**
-     * Resets the application state (useful for testing or logout).
-     *
-     * @param stores - App store instances to reset.
-     */
-    async function reset(stores: AppStores): Promise<void> {
-        log("SERVICES app", {phase: "reset", event: "start"});
-
-        stores.runtime.resetTeleport();
-        stores.runtime.clearStocksPages();
-        // `records.clean()`, not `$reset()`: Pinia setup stores have no $reset().
-        stores.records.clean();
-
-        log("SERVICES app", {phase: "reset", event: "done"});
-    }
-
-    /**
      * Returns the application's current status, derived live from store and
      * connection state, so a later DB disconnect (`connectionManager` closes on
      * `onversionchange`) shows up.
@@ -880,7 +813,6 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     return {
         getStatus,
         initializeApp,
-        refreshExchangeRates,
-        reset
+        refreshExchangeRates
     };
 }

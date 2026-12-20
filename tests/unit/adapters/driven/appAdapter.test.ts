@@ -17,9 +17,6 @@ function createStores(overrides: {
     return {
         records: {
             init: vi.fn().mockResolvedValue(undefined),
-            // `clean`, not `$reset`: useRecordsStore is a Pinia setup store and
-            // setup stores do not implement $reset() — calling it throws.
-            clean: vi.fn(),
             // Phase 3 reads this to resolve the display currency, which decides
             // which FX pairs it asks for. Defaults to a EUR account so the
             // existing expectations (base pair "EURUSD") still describe the
@@ -42,7 +39,6 @@ function createStores(overrides: {
             infoExchanges: new Map<string, number>(),
             infoIndexes: new Map<string, number>(),
             infoMaterials: new Map<string, number>(),
-            resetTeleport: vi.fn(),
             clearStocksPages: vi.fn()
         }
     };
@@ -584,18 +580,6 @@ describe("appAdapter", () => {
         expect(status.fetch.materials).toBe(false);
         expect(status.fetch.indexes).toBe(true);
         expect(status.fetch.exchanges).toBe(true);
-    });
-
-    it("reset() resets teleport, clears stocks pages, and clears the records store", async () => {
-        const stores = createStores();
-
-        await adapter.reset(stores);
-
-        expect(stores.runtime.resetTeleport).toHaveBeenCalled();
-        expect(stores.runtime.clearStocksPages).toHaveBeenCalled();
-        // Calls clean(), not $reset(): the records store is a Pinia setup store,
-        // which does not implement $reset() — the old call would have thrown.
-        expect(stores.records.clean).toHaveBeenCalled();
     });
 
     // Derived live, NOT returned from the boot-time snapshot. The old body
