@@ -21,53 +21,73 @@ normal use, **Medium** hurts a common workflow, **Low** is a real but limited we
 
 ## Summary
 
-| # | Severity | Tag | Area | Weakness |
-|---|----------|-----|------|----------|
-| W1 | High | Reasoned | data safety | The only copy of all data lives in the browser profile, with no automatic backup or backup reminder |
-| W2 | Medium | Verified | data safety | Import replaces the whole database; there is no merge and no per-account restore |
-| W3 | Medium | Verified | market data | Every quote, date, index, commodity and FX rate comes from scraping HTML on 9 sites |
-| W4 | Low | Verified | data safety | Deleting an account, booking or stock is permanent: no undo, no trash |
-| W5 | Low | Verified | data safety | Opening the database after downgrading the extension fails with a generic error and a Retry that can never work |
-| W6 | Low | Verified | privacy | Each quote and date lookup tells a third-party site which ISINs you hold |
-| W7 | Low | Verified | privacy | Data is not encrypted at rest, and the backup file is plain JSON |
-| W8 | Low | Verified | market data | One FX source (fx-rate.net); if it fails, quotes are shown unconverted |
-| W9 | Low | Verified | market data | finanzen.net is still offered everywhere though it blocks the extension |
-| W10 | Low | Verified | currency | Accounts can only be in EUR or USD |
-| W11 | Low | Verified | market data | A quote's currency is guessed from page text; an undetected currency is not converted |
-| W12 | Low | Verified | performance | `portfolio.active` costs O(stocks × bookings) and is recomputed after every quote write |
-| W13 | Low | Verified | testing | `test:e2e` is not part of CI |
-| W14 | Low | Verified | testing | Almost no Vue component is unit-tested |
-| W15 | Low | Verified | testing | No test-coverage measurement |
-| W16 | Low | Verified | features | No CSV or tax-year export; the only export is the full JSON backup |
-| W17 | Low | Verified | maintainability | Very large modules, inflated by long history comments |
-| W18 | Info | Verified | data safety | Money is held as floating-point numbers rounded with `round2`, not as integer cents |
-| W19 | Info | Verified | data model | Holdings below 0.1 shares count as sold out |
-| W20 | Info | Verified | data safety | No sync between devices or browser profiles |
-| W21 | Info | Verified | privacy | All 9 host permissions are required up front; none is optional |
-| W22 | Info | Verified | privacy | The `tabs` permission is held only for the single-tab guard |
-| W23 | Info | Reasoned | market data | Quote requests have no global concurrency limit or per-host pacing |
-| W24 | Info | Verified | performance | The HTTP cache is in memory only, so every app start refetches everything |
-| W25 | Info | Reasoned | performance | The whole active account is held in memory |
-| W26 | Info | Verified | market data | Dates come from only two sources |
-| W27 | Info | Verified | UX | Adding a currency pair now needs a working connection |
-| W28 | Info | Verified | UX | Switching a depot off hides that account's remaining stocks |
-| W29 | Info | Verified | UX | Only one app tab: two accounts cannot be viewed side by side |
-| W30 | Info | Verified | UX | A hidden shortcut (Ctrl+Alt+R) resets all settings |
-| W31 | Info | Verified | platform | Firefox only, and Firefox 150 or newer |
-| W32 | Info | Verified | i18n | Only German and English |
-| W33 | Info | Reasoned | testing | Scraper tests use saved HTML; nothing notices when a live site changes |
-| W34 | Info | Verified | testing | The single-tab guard is never tested with two real tabs |
-| W35 | Info | Verified | testing | Plugins and entrypoints have no unit tests |
-| W36 | Info | Verified | tooling | ESLint does not check `tests/` |
-| W37 | Info | Verified | tooling | Two unused dev dependencies, and Chrome typings in a Firefox-only build |
-| W38 | Info | Verified | maintainability | Settings and data have two persistence layers with different rules |
+| # | Severity | Tag | Area | Weakness | Status |
+|---|----------|-----|------|----------|--------|
+| W1 | High | Reasoned | data safety | The only copy of all data lives in the browser profile, with no automatic backup or backup reminder | Fixed |
+| W2 | Medium | Verified | data safety | Import replaces the whole database; there is no merge and no per-account restore | Deferred (feature) |
+| W3 | Medium | Verified | market data | Every quote, date, index, commodity and FX rate comes from scraping HTML on 9 sites | Accepted |
+| W4 | Low | Verified | data safety | Deleting an account, booking or stock is permanent: no undo, no trash | Fixed |
+| W5 | Low | Verified | data safety | Opening the database after downgrading the extension fails with a generic error and a Retry that can never work | Fixed |
+| W6 | Low | Verified | privacy | Each quote and date lookup tells a third-party site which ISINs you hold | Fixed (disclosed on the privacy page) |
+| W7 | Low | Verified | privacy | Data is not encrypted at rest, and the backup file is plain JSON | Partly fixed (privacy note); encryption deferred |
+| W8 | Low | Verified | market data | One FX source (fx-rate.net); if it fails, quotes are shown unconverted | Accepted |
+| W9 | Low | Verified | market data | finanzen.net is still offered everywhere though it blocks the extension | Accepted |
+| W10 | Low | Verified | currency | Accounts can only be in EUR or USD | Deferred (feature) |
+| W11 | Low | Verified | market data | A quote's currency is guessed from page text; an undetected currency is not converted | Accepted |
+| W12 | Low | Verified | performance | `portfolio.active` costs O(stocks × bookings) and is recomputed after every quote write | Fixed |
+| W13 | Low | Verified | testing | `test:e2e` is not part of CI | Fixed |
+| W14 | Low | Verified | testing | Almost no Vue component is unit-tested | **Open** (in progress) |
+| W15 | Low | Verified | testing | No test-coverage measurement | Fixed |
+| W16 | Low | Verified | features | No CSV or tax-year export; the only export is the full JSON backup | Deferred (feature) |
+| W17 | Low | Verified | maintainability | Very large modules, inflated by long history comments | Deferred (feature) |
+| W18 | Info | Verified | data safety | Money is held as floating-point numbers rounded with `round2`, not as integer cents | Deferred (feature) |
+| W19 | Info | Verified | data model | Holdings below 0.1 shares count as sold out | Kept (earlier decision) |
+| W20 | Info | Verified | data safety | No sync between devices or browser profiles | Deferred (feature) |
+| W21 | Info | Verified | privacy | All 9 host permissions are required up front; none is optional | Deferred (feature) |
+| W22 | Info | Verified | privacy | The `tabs` permission is held only for the single-tab guard | Accepted |
+| W23 | Info | Reasoned | market data | Quote requests have no global concurrency limit or per-host pacing | Fixed |
+| W24 | Info | Verified | performance | The HTTP cache is in memory only, so every app start refetches everything | Accepted |
+| W25 | Info | Reasoned | performance | The whole active account is held in memory | Accepted |
+| W26 | Info | Verified | market data | Dates come from only two sources | Accepted |
+| W27 | Info | Verified | UX | Adding a currency pair now needs a working connection | Kept (earlier decision) |
+| W28 | Info | Verified | UX | Switching a depot off hides that account's remaining stocks | Kept (earlier decision) |
+| W29 | Info | Verified | UX | Only one app tab: two accounts cannot be viewed side by side | Kept (earlier decision) |
+| W30 | Info | Verified | UX | A hidden shortcut (Ctrl+Alt+R) resets all settings | Fixed |
+| W31 | Info | Verified | platform | Firefox only, and Firefox 150 or newer | Deferred (feature) |
+| W32 | Info | Verified | i18n | Only German and English | Deferred (feature) |
+| W33 | Info | Reasoned | testing | Scraper tests use saved HTML; nothing notices when a live site changes | Fixed |
+| W34 | Info | Verified | testing | The single-tab guard is never tested with two real tabs | Accepted |
+| W35 | Info | Verified | testing | Plugins and entrypoints have no unit tests | Fixed |
+| W36 | Info | Verified | tooling | ESLint does not check `tests/` | Fixed |
+| W37 | Info | Verified | tooling | Two unused dev dependencies, and Chrome typings in a Firefox-only build | Fixed |
+| W38 | Info | Verified | maintainability | Settings and data have two persistence layers with different rules | Accepted |
+
+## Still to do
+
+Everything else in the table is fixed, deferred by the user's choice, kept as an earlier
+decision, or accepted (see *Fix status* below). Open work:
+
+- [ ] **W14, rest of step 1:** mounted contract tests with real Vuetify (`@test/mount`, as in
+  `AddBooking.test.ts`) for the remaining three forms and their dialogs:
+  - [ ] `AccountForm` with `AddAccount` and `UpdateAccount` (IBAN/SWIFT rules, the blank-IBAN
+    lock-out from 2026-08, the depot switch)
+  - [ ] `BookingTypeForm` with `AddBookingType`, `UpdateBookingType` and `DeleteBookingType`
+    (case-insensitive duplicate name, role conflicts)
+  - [ ] `StockForm` with `AddStock` and `UpdateStock` (ISIN/symbol rules, the update-only fields)
+  - [ ] Then raise the `.vue` coverage threshold in `vite.config.js` to just below the new value.
+- [ ] **Small cleanup:** `tests/unit/adapters/ui/components/dialogs/ShowAccounting.test.ts` never
+  touches the component; it sums bookings inside the test itself. Replace it with a mounted
+  test or delete it (the dialog's logic is tested in `accountingRows.test.ts`).
+
+Optional, not planned: moving the remaining script logic out of `UpdateBookingType.vue` (a
+status-to-message switch) and `AppIndex.vue` (app-shell wiring).
 
 ## Fix status (2026-12-20)
 
 Scope chosen by the user: the concrete fixes only. Multi-day features and the user's earlier
-decisions stay as they are. All fixes are committed on `dev-809` (`1c82c0d`..`dce9032`). `npm run check` passes
-(1167/1167 unit tests after the L1 removal took the Aktien-Check tests with it; 1182 before), and `npm run test:coverage` passes its thresholds. `test:e2e` was not
-run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` was pushed.
+decisions stay as they are. All fixes are committed and pushed on `dev-809`. Latest state (2026-12-20, `de660ac`):
+`npm run check` passes with 1304 unit tests, `npm run test:coverage` passes its thresholds,
+and CI (run 50618366569) passed with 36/36 e2e tests. `test:e2e` was not run locally.
 
 ### Fixed
 
@@ -79,7 +99,7 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 | W6, W7 | Privacy page: states that the quote provider learns which securities are held, and that data and backups are not encrypted. **Corrected 2026-12-20 (W6):** the first note offered "switch the quote service off" as the way to avoid it, but date lookups send the same ISINs to the dates provider (onvista or finanzen.net) and keep running with the quote service on "Disabled" (`useOnlineStockData.ts`: the date request is not gated; only quotes, FX, indexes and commodities check for `none`). The note now names the dates provider and the IP address, says that "Disabled" stops only the quote requests, and the "Internet connections" paragraph lists the date downloads. | text only; gate read in code |
 | W12 | The bookings store groups bookings by stock once per bookings change; the per-stock getters read only that stock's group. | bookings store test (adds, moves, removals) |
 | W13 | CI gets an `e2e` job (Playwright Firefox, artifacts on failure). | first CI run (50605664593, 2026-12-20): 34/34 e2e passed, coverage thresholds met |
-| W15 | `npm run test:coverage` (v8, `.ts` files), thresholds just below today's 87.1% / 80.9% / 87.6% / 88.0%; CI runs the unit tests under it. | local run |
+| W15 | `npm run test:coverage` (v8), thresholds just below the measured values; CI runs the unit tests under it. Since W14, `.vue` files are measured too, under their own lower threshold. | local run |
 | W23 | At most 4 concurrent requests per host; a slot is held for the request and body read only, and a waiting request can be aborted. | httpClient tests (cap, host independence, abort while waiting) |
 | W30 | The help text already documented Ctrl+Alt+R but said it resets "all the extension's data"; it resets settings only (accounts, bookings and stocks stay). Corrected in de/en. | e2e test `keyboardShortcut` documents the real scope |
 | W33 | `npm run test:live`: opt-in check of every scraper against the real sites (not in `check`, not in CI). | run once, see new findings below |
@@ -96,8 +116,8 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 - **Earlier decisions kept:** W19 (0.1-share threshold), W27 (offline pair refusal), W28
   (hidden former-depot stocks), W29 (single app tab).
 - **Not fixable in code / accepted:** W3 and W8 (scraping and a single FX source are the data
-  model; W33 now detects breakage), W9, W11, W14 (e2e in CI covers the dialogs), W22, W24, W25,
-  W26, W34, W38.
+  model; W33 now detects breakage), W9, W11, W22, W24, W25, W26, W34, W38.
+- **In progress:** W14 — steps 2–4 done, step 1 partly (see *Still to do* and the W14 section).
 
 ### Findings from the `test:live` runs
 
