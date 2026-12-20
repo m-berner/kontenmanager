@@ -68,41 +68,47 @@ export const useSettingsStore = defineStore(
             return t ? t("stores.settings.errorTitle") : "Settings error";
         }
 
-        /** Currently active UI skin or theme name. */
-        const skin = ref<string>(BROWSER_STORAGE.SKIN.value);
-
-        /** Number of booking records displayed per table page. */
-        const bookingsPerPage = ref<number>(
-            BROWSER_STORAGE.BOOKINGS_PER_PAGE.value
-        );
-
-        /** Number of stock records displayed per table page. */
-        const stocksPerPage = ref<number>(BROWSER_STORAGE.STOCKS_PER_PAGE.value);
-
-        /** Number of dividend records displayed per table page. */
-        const dividendsPerPage = ref<number>(
-            BROWSER_STORAGE.DIVIDENDS_PER_PAGE.value
-        );
-
-        /** Number of win/loss records displayed per table page. */
-        const winLossPerPage = ref<number>(
-            BROWSER_STORAGE.WIN_LOSS_PER_PAGE.value
-        );
-
-        /** Number of summary/total records displayed per table page. */
-        const sumsPerPage = ref<number>(BROWSER_STORAGE.SUMS_PER_PAGE.value);
-
         /**
-         * Identifier of the currently selected bank account.
-         * A value of -1 indicates no account is selected.
+         * Every setting persisted in `browser.storage.local`, with its storage
+         * key and default. `init` and the `storage.onChanged` listener both
+         * loop over this one list, so a setting declared with `persistedRef`
+         * is always loaded and always kept in sync — there is no second list
+         * to forget it in.
          */
-        const activeAccountId = ref<number>(-1);
+        const persisted: Array<{
+            target: Ref<StorageValueType>;
+            key: string;
+            fallback: () => StorageValueType;
+        }> = [];
+
+        /** A ref holding one persisted setting, registered in `persisted`. */
+        function persistedRef<T extends StorageValueType>(
+            def: { readonly key: string; readonly value: unknown }
+        ): Ref<T> {
+            const fallback = (): T => cloneStorageValue(def.value as T);
+            const target = ref(fallback()) as Ref<T>;
+            persisted.push({target: target as Ref<StorageValueType>, key: def.key, fallback});
+            return target;
+        }
+
+        /** Currently active UI skin or theme name. */
+        const skin = persistedRef<string>(BROWSER_STORAGE.SKIN);
+
+        /** Rows per table page, one setting per table. */
+        const bookingsPerPage = persistedRef<number>(BROWSER_STORAGE.BOOKINGS_PER_PAGE);
+        const stocksPerPage = persistedRef<number>(BROWSER_STORAGE.STOCKS_PER_PAGE);
+        const dividendsPerPage = persistedRef<number>(BROWSER_STORAGE.DIVIDENDS_PER_PAGE);
+        const winLossPerPage = persistedRef<number>(BROWSER_STORAGE.WIN_LOSS_PER_PAGE);
+        const sumsPerPage = persistedRef<number>(BROWSER_STORAGE.SUMS_PER_PAGE);
+
+        /** The selected account's id; -1 (the default) means none. */
+        const activeAccountId = persistedRef<number>(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID);
 
         /** Key of the external financial service used for data fetching. */
-        const service = ref<string>(BROWSER_STORAGE.SERVICE.value);
+        const service = persistedRef<string>(BROWSER_STORAGE.SERVICE);
 
         /** When the database was last exported (epoch ms; 0 = never). */
-        const lastExport = ref<number>(BROWSER_STORAGE.LAST_EXPORT.value);
+        const lastExport = persistedRef<number>(BROWSER_STORAGE.LAST_EXPORT);
 
         /**
          * App-level default currency — see `BROWSER_STORAGE.CURRENCY`.
@@ -111,33 +117,23 @@ export const useSettingsStore = defineStore(
          * `cCurrency`, with this as the fallback. `resolveDisplayCurrency`
          * (`domain/logic.ts`) is the single place those two are combined.
          */
-        const currency = ref<string>(BROWSER_STORAGE.CURRENCY.value);
+        const currency = persistedRef<string>(BROWSER_STORAGE.CURRENCY);
 
-        /** List of enabled/visible material categories. */
-        const materials = ref<string[]>([...BROWSER_STORAGE.MATERIALS.value]);
-
-        /** List of enabled/visible stock market identifiers. */
-        const markets = ref<string[]>([...BROWSER_STORAGE.MARKETS.value]);
-
-        /** List of enabled/visible financial indexes. */
-        const indexes = ref<string[]>([...BROWSER_STORAGE.INDEXES.value]);
-
-        /** List of enabled/visible stock exchange identifiers. */
-        const exchanges = ref<string[]>([...BROWSER_STORAGE.EXCHANGES.value]);
+        /** The materials, markets, indexes and exchange rates the user selected. */
+        const materials = persistedRef<string[]>(BROWSER_STORAGE.MATERIALS);
+        const markets = persistedRef<string[]>(BROWSER_STORAGE.MARKETS);
+        const indexes = persistedRef<string[]>(BROWSER_STORAGE.INDEXES);
+        const exchanges = persistedRef<string[]>(BROWSER_STORAGE.EXCHANGES);
 
         /**
          * Whether `log()` emits structured logs in this (production) build
          * regardless of build mode — see `BROWSER_STORAGE.DEBUG_LOGS` and
          * `domain/utils/utils.ts`'s `setRuntimeDebugLogs`.
          */
-        const debugLogs = ref<boolean>(BROWSER_STORAGE.DEBUG_LOGS.value);
+        const debugLogs = persistedRef<boolean>(BROWSER_STORAGE.DEBUG_LOGS);
 
-        // Keeps `log()`'s runtime gate in sync with this ref, however it changes:
-        // the initial default above, `init()` hydrating from storage, a genuine
-        // cross-context change applied through `applyStorageChange`, or this
-        // context's own `setDebugLogs`. A watcher is one seam for all four
-        // instead of a call at each site — a call site added later that forgets
-        // it would silently keep the previous context's build-mode gate.
+        // Keeps `log()`'s runtime gate in sync with this ref, whatever changes
+        // it: one watcher instead of a call at every write site.
         watch(debugLogs, (enabled) => {
             setRuntimeDebugLogs(enabled);
         }, {immediate: true});
@@ -157,32 +153,6 @@ export const useSettingsStore = defineStore(
             return value;
         }
 
-        /**
-         * Synchronizes a specified reactive reference with a value from a storage object.
-         *
-         * @param target - The reactive reference to synchronize.
-         * @param storage - The storage object containing the values.
-         * @param key - The key in the storage object whose value should be synchronized.
-         * @param fallback
-         */
-        function syncFromStorage<T extends StorageValueType>(
-            target: Ref<T>,
-            storage: StorageDataType,
-            key: string,
-            fallback: T
-        ): void {
-            const raw = storage[key as keyof StorageDataType] as T | undefined;
-            target.value = cloneStorageValue(raw ?? fallback);
-        }
-
-        /**
-         * Compares two storage values for equality.
-         *
-         * Every settings value is a primitive or a flat array of primitives, so
-         * a length-plus-element scan is a complete comparison here — there is no
-         * nested structure to miss. See {@link applyStorageChange} for why the
-         * array case is the one that matters.
-         */
         /**
          * Values `updateSetting` has written, per key, whose
          * `storage.onChanged` echo has not arrived yet — oldest first, because
@@ -208,13 +178,10 @@ export const useSettingsStore = defineStore(
 
         /**
          * For writers that persist a setting with `setStorage` themselves
-         * instead of through `updateSetting`: announces the write, so its late
-         * echo is consumed rather than applied (see `applyStorageChange`).
-         * Every `activeAccountId` writer is one of these — the switch in
-         * TitleBar, `setActiveAccountIdPersisted` and the import rollback — so
-         * without this the echo filter never covered the setting whose
-         * flip-back fires the most side effects (page-cache clear, FX refresh).
-         * Call `cancelStorageEcho` with the same value if the write fails.
+         * instead of through `updateSetting` (every `activeAccountId` writer):
+         * announces the write, so its late echo is consumed rather than applied
+         * (see `applyStorageChange`). Call `cancelStorageEcho` with the same
+         * value if the write fails.
          */
         function expectStorageEcho(key: string, value: StorageValueType): void {
             addPendingEcho(key, value);
@@ -235,6 +202,11 @@ export const useSettingsStore = defineStore(
             return true;
         }
 
+        /**
+         * Compares two storage values for equality. Every setting is a
+         * primitive or a flat array of primitives, so a length-plus-element
+         * scan is a complete comparison.
+         */
         function isSameStorageValue<T extends StorageValueType>(a: T, b: T): boolean {
             if (Array.isArray(a) && Array.isArray(b)) {
                 return a.length === b.length && a.every((entry, i) => entry === b[i]);
@@ -245,54 +217,29 @@ export const useSettingsStore = defineStore(
         /**
          * Applies changes from a storage event to a specific key in the target reference and executes an optional callback.
          *
-         * **Ignores a change that carries the value this context already holds.**
-         * `browser.storage.onChanged` fires in *every* extension context,
-         * including the one that performed the write — so each
-         * `updateSetting()` → `setStorage()` round trip came straight back here
-         * and re-applied its own value locally.
+         * `browser.storage.onChanged` also fires in the context that wrote, so
+         * two kinds of change are ignored:
          *
-         * The re-assignment was idempotent for primitives, but not free:
-         *
-         * - For the four array settings, `cloneStorageValue` hands back a **new
-         *   array**, so the ref's identity changed and any watcher on it fired
-         *   again for a value that had not changed.
-         * - `activeAccountId` is watched in `AppIndex.vue`, which clears the
-         *   stocks page cache — correct either way, but done twice per switch.
-         * - `onChange` (the parameter below) would fire twice for one user
-         *   action, which is a trap for the first side-effecting callback added.
-         *
-         * Value equality rather than an origin marker on write, deliberately:
-         * a marker has to be applied by *every* writer, and a missed writer is a
-         * silent regression. This needs no cooperation from the write side, and
-         * a genuine cross-context change necessarily differs from what this
-         * context holds.
-         *
-         * **Also ignores a late echo of this context's own earlier write.**
-         * Value equality alone missed one case: two writes to the same key in
-         * quick succession (A, then B). A's echo arrives when memory already
-         * holds B, differs from it, and was applied — flipping the setting back
-         * to A until B's echo restored it, firing every watcher twice more
-         * (for `activeAccountId`: AppIndex's page-cache clear and FX refresh
-         * for an account that was never selected). `updateSetting` therefore
-         * records each value it writes in `pendingEchoes`, and an echo matching
-         * the oldest pending value of its key is consumed here instead of
-         * applied. This is an addition to the equality check, not a
-         * replacement for it: a writer that bypasses `updateSetting` records
-         * nothing and simply gets the previous behavior, so a missed writer
-         * cannot regress anything.
+         * - **One carrying the value this context already holds.** Re-applying
+         *   it would hand an array setting a new identity and re-fire every
+         *   watcher on it. Compared by value, not by an origin marker, so no
+         *   writer has to cooperate.
+         * - **A late echo of this context's own earlier write.** With two quick
+         *   writes A then B, A's echo arrives while memory holds B and would
+         *   flip the setting back to A. `updateSetting` records each value in
+         *   `pendingEchoes`, and a matching echo is consumed here. A writer that
+         *   records nothing just gets the equality check.
          *
          * @param changes - A record of storage changes keyed by storage keys.
          * @param key - The specific key whose value needs to be updated in the target reference.
          * @param target - A reference that will be updated with the new value from storage.
-         * @param fallback
-         * @param onChange - An optional callback to be executed with the new value after applying the change.
+         * @param fallback - The value when the key was removed from storage.
          */
         function applyStorageChange<T extends StorageValueType>(
             changes: Record<string, browser.storage.StorageChange>,
             key: string,
             target: Ref<T>,
-            fallback: T,
-            onChange?: (_value: T) => void
+            fallback: T
         ): void {
             const change = changes[key];
             if (!change) return;
@@ -303,7 +250,6 @@ export const useSettingsStore = defineStore(
             if (ownWrite || isSameStorageValue(target.value, nextValue)) return;
 
             target.value = nextValue;
-            onChange?.(nextValue);
         }
 
         /**
@@ -341,19 +287,10 @@ export const useSettingsStore = defineStore(
                 // A failed write fires no onChanged event, so no echo will come
                 // to consume the entry just recorded.
                 if (recorded) consumePendingEcho(key, value);
-                // Only roll back if this call's optimistic value is still current: an
-                // overlapping later call may have already applied and persisted a
-                // different value while this one was in flight, and rolling back
-                // unconditionally would clobber that newer, already-successful write.
-                //
-                // Compared through `toRaw`. A bare `refVar.value === value` is
-                // correct only for a primitive: `ref()` stores an object through
-                // `toReactive`, so reading `.value` on one of the four ARRAY
-                // settings hands back a reactive proxy, never the array that was
-                // assigned — the identity test was therefore always false and
-                // those settings would never have rolled back at all. Latent
-                // until now only because every setter that existed held a
-                // primitive; the list setters below are the first that do not.
+                // Roll back only if this call's optimistic value is still current;
+                // a later overlapping call may already have persisted a newer one.
+                // Compared through `toRaw`: an array ref's `.value` is a reactive
+                // proxy, never the array that was assigned.
                 if (toRaw(refVar.value) === toRaw(value)) {
                     refVar.value = prev;
                 }
@@ -383,41 +320,10 @@ export const useSettingsStore = defineStore(
         function init(storage: StorageDataType): void {
             log("STORES settings: init");
 
-            syncFromStorage(skin, storage, BROWSER_STORAGE.SKIN.key, BROWSER_STORAGE.SKIN.value);
-            syncFromStorage(
-                bookingsPerPage,
-                storage,
-                BROWSER_STORAGE.BOOKINGS_PER_PAGE.key,
-                BROWSER_STORAGE.BOOKINGS_PER_PAGE.value
-            );
-            syncFromStorage(stocksPerPage, storage, BROWSER_STORAGE.STOCKS_PER_PAGE.key, BROWSER_STORAGE.STOCKS_PER_PAGE.value);
-            syncFromStorage(
-                dividendsPerPage,
-                storage,
-                BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key,
-                BROWSER_STORAGE.DIVIDENDS_PER_PAGE.value
-            );
-            syncFromStorage(
-                winLossPerPage,
-                storage,
-                BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key,
-                BROWSER_STORAGE.WIN_LOSS_PER_PAGE.value
-            );
-            syncFromStorage(sumsPerPage, storage, BROWSER_STORAGE.SUMS_PER_PAGE.key, BROWSER_STORAGE.SUMS_PER_PAGE.value);
-            syncFromStorage(
-                activeAccountId,
-                storage,
-                BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key,
-                BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.value
-            );
-            syncFromStorage(service, storage, BROWSER_STORAGE.SERVICE.key, BROWSER_STORAGE.SERVICE.value);
-            syncFromStorage(currency, storage, BROWSER_STORAGE.CURRENCY.key, BROWSER_STORAGE.CURRENCY.value);
-            syncFromStorage(materials, storage, BROWSER_STORAGE.MATERIALS.key, [...BROWSER_STORAGE.MATERIALS.value]);
-            syncFromStorage(markets, storage, BROWSER_STORAGE.MARKETS.key, [...BROWSER_STORAGE.MARKETS.value]);
-            syncFromStorage(indexes, storage, BROWSER_STORAGE.INDEXES.key, [...BROWSER_STORAGE.INDEXES.value]);
-            syncFromStorage(exchanges, storage, BROWSER_STORAGE.EXCHANGES.key, [...BROWSER_STORAGE.EXCHANGES.value]);
-            syncFromStorage(debugLogs, storage, BROWSER_STORAGE.DEBUG_LOGS.key, BROWSER_STORAGE.DEBUG_LOGS.value);
-            syncFromStorage(lastExport, storage, BROWSER_STORAGE.LAST_EXPORT.key, BROWSER_STORAGE.LAST_EXPORT.value);
+            for (const setting of persisted) {
+                const raw = storage[setting.key as keyof StorageDataType] as StorageValueType | undefined;
+                setting.target.value = cloneStorageValue(raw ?? setting.fallback());
+            }
 
             // Start listening for external changes (cross-context sync)
             if (removeStorageChangeListener) {
@@ -427,52 +333,9 @@ export const useSettingsStore = defineStore(
 
             removeStorageChangeListener = addStorageChangedListener((changes) => {
                 log("STORES settings: cross-context sync");
-
-                applyStorageChange(changes, BROWSER_STORAGE.SKIN.key, skin, BROWSER_STORAGE.SKIN.value);
-                applyStorageChange(changes, BROWSER_STORAGE.SERVICE.key, service, BROWSER_STORAGE.SERVICE.value);
-                applyStorageChange(changes, BROWSER_STORAGE.CURRENCY.key, currency, BROWSER_STORAGE.CURRENCY.value);
-                applyStorageChange(changes, BROWSER_STORAGE.INDEXES.key, indexes, [...BROWSER_STORAGE.INDEXES.value]);
-                applyStorageChange(changes, BROWSER_STORAGE.MARKETS.key, markets, [...BROWSER_STORAGE.MARKETS.value]);
-                applyStorageChange(changes, BROWSER_STORAGE.MATERIALS.key, materials, [...BROWSER_STORAGE.MATERIALS.value]);
-                applyStorageChange(changes, BROWSER_STORAGE.EXCHANGES.key, exchanges, [...BROWSER_STORAGE.EXCHANGES.value]);
-                applyStorageChange(changes, BROWSER_STORAGE.DEBUG_LOGS.key, debugLogs, BROWSER_STORAGE.DEBUG_LOGS.value);
-                applyStorageChange(changes, BROWSER_STORAGE.LAST_EXPORT.key, lastExport, BROWSER_STORAGE.LAST_EXPORT.value);
-                applyStorageChange(
-                    changes,
-                    BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key,
-                    activeAccountId,
-                    BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.value
-                );
-                applyStorageChange(
-                    changes,
-                    BROWSER_STORAGE.BOOKINGS_PER_PAGE.key,
-                    bookingsPerPage,
-                    BROWSER_STORAGE.BOOKINGS_PER_PAGE.value
-                );
-                applyStorageChange(
-                    changes,
-                    BROWSER_STORAGE.STOCKS_PER_PAGE.key,
-                    stocksPerPage,
-                    BROWSER_STORAGE.STOCKS_PER_PAGE.value
-                );
-                applyStorageChange(
-                    changes,
-                    BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key,
-                    dividendsPerPage,
-                    BROWSER_STORAGE.DIVIDENDS_PER_PAGE.value
-                );
-                applyStorageChange(
-                    changes,
-                    BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key,
-                    winLossPerPage,
-                    BROWSER_STORAGE.WIN_LOSS_PER_PAGE.value
-                );
-                applyStorageChange(
-                    changes,
-                    BROWSER_STORAGE.SUMS_PER_PAGE.key,
-                    sumsPerPage,
-                    BROWSER_STORAGE.SUMS_PER_PAGE.value
-                );
+                for (const setting of persisted) {
+                    applyStorageChange(changes, setting.key, setting.target, setting.fallback());
+                }
             });
         }
 
@@ -489,11 +352,7 @@ export const useSettingsStore = defineStore(
          * @param v - New items per page limit.
          */
         async function setBookingsPerPage(v: number): Promise<void> {
-            await updateSetting(
-                bookingsPerPage,
-                BROWSER_STORAGE.BOOKINGS_PER_PAGE.key,
-                v
-            );
+            await updateSetting(bookingsPerPage, BROWSER_STORAGE.BOOKINGS_PER_PAGE.key, v);
         }
 
         /**
@@ -501,11 +360,7 @@ export const useSettingsStore = defineStore(
          * @param v - New items per page limit.
          */
         async function setStocksPerPage(v: number): Promise<void> {
-            await updateSetting(
-                stocksPerPage,
-                BROWSER_STORAGE.STOCKS_PER_PAGE.key,
-                v
-            );
+            await updateSetting(stocksPerPage, BROWSER_STORAGE.STOCKS_PER_PAGE.key, v);
         }
 
         /**
@@ -513,11 +368,7 @@ export const useSettingsStore = defineStore(
          * @param v - New items per page limit.
          */
         async function setDividendsPerPage(v: number): Promise<void> {
-            await updateSetting(
-                dividendsPerPage,
-                BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key,
-                v
-            );
+            await updateSetting(dividendsPerPage, BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key, v);
         }
 
         /**
@@ -525,11 +376,7 @@ export const useSettingsStore = defineStore(
          * @param v - New items per page limit.
          */
         async function setWinLossPerPage(v: number): Promise<void> {
-            await updateSetting(
-                winLossPerPage,
-                BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key,
-                v
-            );
+            await updateSetting(winLossPerPage, BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key, v);
         }
 
         /** Updates the active UI skin/theme. */
@@ -560,59 +407,22 @@ export const useSettingsStore = defineStore(
         }
 
         /**
-         * Updates the active account id.
+         * Updates the active account id, with rollback and alert on failure.
          *
-         * `activeAccountId` was the one persisted setting with no paired setter,
-         * so callers assigned the ref and called `setStorage` separately — and
-         * lost everything `updateSetting` provides: if that write rejected, the
-         * in-memory active account and the persisted one disagreed until the
-         * next reload, with no rollback and no alert. That is precisely the case
-         * `updateSetting` exists to prevent, and the most consequential setting
-         * to get it wrong on, since a mismatched active account makes a later
-         * add persist under one account while displaying under another.
-         *
-         * **`TitleBar` is a deliberate exception and still writes by hand**, so
-         * do not "finish the migration" by pointing its account switcher here —
-         * it would be a regression. Two reasons, both structural:
-         *
-         * - Its `v-select` is `v-model`-bound straight to `activeAccountId`, so
-         *   by the time its handler runs the ref ALREADY holds the new id. This
-         *   setter's rollback reads `refVar.value` at call time, which would be
-         *   that same new id, so the revert would restore the value it was meant
-         *   to undo. `useAccountSwitch`'s `lastConfirmedAccountId` is what actually knows the
-         *   pre-switch account.
-         * - A failed switch there has to revert the record stores too — the
-         *   handler has already re-hydrated bookings/stocks/booking types for the
-         *   new account — and `updateSetting` knows nothing about those.
-         *
-         * So this setter has no caller today. It is kept because it is the
-         * correct seam for any *non-optimistic* writer of this setting, and
-         * because leaving the store's most consequential value as the only one
-         * without a setter is what produced the original defect.
-         *
-         * Note this is *not* the same seam as
-         * `portAdapters.setActiveAccountIdPersisted`, which the app layer uses:
-         * that one writes through a `SettingsPort` (a plain
-         * `{activeAccountId}` object, no store) and does its own revert. This is
-         * the store-side equivalent for UI code that holds the store directly.
+         * Not for TitleBar's account switcher: its `v-model` has already set
+         * the ref when its handler runs, so this rollback would restore the new
+         * id, and a failed switch must also revert the record stores. It writes
+         * by hand through `useAccountSwitch`. The app layer uses
+         * `portAdapters.setActiveAccountIdPersisted` instead.
          */
         async function setActiveAccountId(v: number): Promise<void> {
             await updateSetting(activeAccountId, BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, v);
         }
 
         /**
-         * The four list settings edited on the options page.
-         *
-         * These were the last settings with no setter, so `CheckboxGrid` and
-         * `DynamicList` each read their key straight from `browser.storage.local`
-         * on mount into a private ref and wrote back from that copy. A second
-         * source of truth for state this store already holds, and a second,
-         * hand-rolled copy of the optimistic-update-and-roll-back logic
-         * `updateSetting` exists to provide.
-         *
-         * Both take `{rethrow: true}`: each component reports failures in its own
-         * surface (see the option's own note), so the global alert would be a
-         * duplicate.
+         * The four list settings edited on the options page. `CheckboxGrid` and
+         * `DynamicList` pass `{rethrow: true}`: each reports failures in its own
+         * surface, so the global alert would be a duplicate.
          */
         async function setIndexes(v: string[], options: { rethrow?: boolean } = {}): Promise<void> {
             await updateSetting(indexes, BROWSER_STORAGE.INDEXES.key, v, options);
@@ -630,14 +440,7 @@ export const useSettingsStore = defineStore(
             await updateSetting(exchanges, BROWSER_STORAGE.EXCHANGES.key, v, options);
         }
 
-        /**
-         * Updates the debug-logging toggle (see `debugLogs`).
-         *
-         * The `watch` set up above applies `setRuntimeDebugLogs` for this and
-         * every other path that changes `debugLogs.value`, including this
-         * setter's own optimistic write and its rollback on a failed persist —
-         * no separate call needed here.
-         */
+        /** Updates the debug-logging toggle; the `debugLogs` watcher applies it. */
         async function setDebugLogs(v: boolean): Promise<void> {
             await updateSetting(debugLogs, BROWSER_STORAGE.DEBUG_LOGS.key, v);
         }

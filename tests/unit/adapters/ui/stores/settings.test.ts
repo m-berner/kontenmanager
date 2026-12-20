@@ -189,6 +189,64 @@ describe("Settings Store", () => {
             expect(store.exchanges).toEqual(["EURUSD"]);
         });
 
+        it("applies an external change to every persisted setting", () => {
+            // init() and the listener loop over the same list; a setting that
+            // is loaded but not kept in sync would fail here.
+            const {store, fire} = initWithCapturedListener();
+
+            fire({
+                [BROWSER_STORAGE.SKIN.key]: {newValue: "forest"},
+                [BROWSER_STORAGE.BOOKINGS_PER_PAGE.key]: {newValue: 15},
+                [BROWSER_STORAGE.STOCKS_PER_PAGE.key]: {newValue: 20},
+                [BROWSER_STORAGE.DIVIDENDS_PER_PAGE.key]: {newValue: 25},
+                [BROWSER_STORAGE.WIN_LOSS_PER_PAGE.key]: {newValue: 27},
+                [BROWSER_STORAGE.SUMS_PER_PAGE.key]: {newValue: 30},
+                [BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key]: {newValue: 7},
+                [BROWSER_STORAGE.SERVICE.key]: {newValue: "none"},
+                [BROWSER_STORAGE.LAST_EXPORT.key]: {newValue: 1234},
+                [BROWSER_STORAGE.CURRENCY.key]: {newValue: "USD"},
+                [BROWSER_STORAGE.MATERIALS.key]: {newValue: ["cu"]},
+                [BROWSER_STORAGE.MARKETS.key]: {newValue: ["XETRA"]},
+                [BROWSER_STORAGE.INDEXES.key]: {newValue: ["dow"]},
+                [BROWSER_STORAGE.EXCHANGES.key]: {newValue: ["EURCHF"]},
+                [BROWSER_STORAGE.DEBUG_LOGS.key]: {newValue: true}
+            });
+
+            expect({
+                skin: store.skin,
+                bookingsPerPage: store.bookingsPerPage,
+                stocksPerPage: store.stocksPerPage,
+                dividendsPerPage: store.dividendsPerPage,
+                winLossPerPage: store.winLossPerPage,
+                sumsPerPage: store.sumsPerPage,
+                activeAccountId: store.activeAccountId,
+                service: store.service,
+                lastExport: store.lastExport,
+                currency: store.currency,
+                materials: store.materials,
+                markets: store.markets,
+                indexes: store.indexes,
+                exchanges: store.exchanges,
+                debugLogs: store.debugLogs
+            }).toEqual({
+                skin: "forest",
+                bookingsPerPage: 15,
+                stocksPerPage: 20,
+                dividendsPerPage: 25,
+                winLossPerPage: 27,
+                sumsPerPage: 30,
+                activeAccountId: 7,
+                service: "none",
+                lastExport: 1234,
+                currency: "USD",
+                materials: ["cu"],
+                markets: ["XETRA"],
+                indexes: ["dow"],
+                exchanges: ["EURCHF"],
+                debugLogs: true
+            });
+        });
+
         it("treats a same-length array with different contents as a change", () => {
             // Guards the element-wise half of isSameStorageValue: a length-only
             // comparison would swallow this.
