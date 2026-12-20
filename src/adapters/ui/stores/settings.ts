@@ -630,7 +630,7 @@ export const useSettingsStore = defineStore(
          *   by the time its handler runs the ref ALREADY holds the new id. This
          *   setter's rollback reads `refVar.value` at call time, which would be
          *   that same new id, so the revert would restore the value it was meant
-         *   to undo. Its own `lastConfirmedAccountId` is what actually knows the
+         *   to undo. `useAccountSwitch`'s `lastConfirmedAccountId` is what actually knows the
          *   pre-switch account.
          * - A failed switch there has to revert the record stores too — the
          *   handler has already re-hydrated bookings/stocks/booking types for the

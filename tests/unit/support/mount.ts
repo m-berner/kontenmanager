@@ -23,10 +23,10 @@
  */
 
 import {type DOMWrapper, flushPromises, mount, type VueWrapper} from "@vue/test-utils";
-import type {Component} from "vue";
+import {type Component, defineComponent, h} from "vue";
 import {vi} from "vitest";
 import {createVuetify} from "vuetify";
-import {VSelect, VTextField} from "vuetify/components";
+import {VLayout, VSelect, VTextField} from "vuetify/components";
 
 import type {Adapters} from "@/adapters/driven/types";
 import {provideAdapters} from "@/adapters/context";
@@ -116,6 +116,12 @@ export async function mountWithApp<C extends Component>(
         props?: Record<string, unknown>;
         /** Runs after Pinia is active and before the component mounts: seed stores here. */
         beforeMount?: () => void;
+        /**
+         * Mount inside a `v-layout`, which layout parts such as `v-app-bar`
+         * require. The returned wrapper is then the layout's: find the
+         * component in it with `findComponent` if its `vm` is needed.
+         */
+        inLayout?: boolean;
     } = {}
 ): Promise<VueWrapper> {
     stubMissingBrowserApis();
@@ -126,8 +132,12 @@ export async function mountWithApp<C extends Component>(
     const i18n = createI18nPlugin({getUserLocale: () => "en-US"});
     const vuetify = createVuetify();
 
-    const wrapper = mount(component as Component, {
-        props: options.props,
+    const root: Component = options.inLayout
+        ? defineComponent({render: () => h(VLayout, () => h(component as Component, options.props))})
+        : component;
+
+    const wrapper = mount(root, {
+        props: options.inLayout ? undefined : options.props,
         attachTo: document.body,
         global: {
             plugins: [

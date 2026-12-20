@@ -67,6 +67,13 @@ convention the code did not follow.
 - `stockQuoteRefresh.ts`: `refreshStockQuote`, the post-save quote refresh shared by `AddStock` and
   `UpdateStock` (both loading flags, never throws), and `refreshQuoteIfIsinChanged`, `UpdateStock`'s refresh
   after an ISIN correction. Extracted so it can be tested and so the two dialogs cannot drift apart.
+- `useAccountSwitch.ts`: `TitleBar`'s account switcher — loading the selected account's records, persisting the
+  choice with its storage-echo announcement, and reverting both the setting and the records when a step fails,
+  to the last *confirmed* account (which follows other writers of the setting). Also `accountSwitcherLabel`.
+  Extracted so the rollback and stale-selection paths can be tested (W14).
+- `useConnectionStatus.ts`: `TitleBar`'s connectivity indicator — the probe, its stale-answer guard, and the
+  browser's `online`/`offline` events; exposes the state with its icon, color and label. Extracted for the
+  same reason.
 
 ## Conventions
 
@@ -95,6 +102,8 @@ convention the code did not follow.
 - `currencyParsing.ts`: getSeparators, parseCurrency
 - `holdingSweep.ts`: planHoldingSweep, HoldingSweepRequest
 - `stockQuoteRefresh.ts`: refreshStockQuote, refreshQuoteIfIsinChanged, QuoteRefreshDeps, QuoteRefreshRuntime
+- `useAccountSwitch.ts`: useAccountSwitch, accountSwitcherLabel, AccountSwitchDeps
+- `useConnectionStatus.ts`: useConnectionStatus, ConnectionState, ConnectionStatusDeps
 - `useDialogGuards.ts`: useDialogGuards
 - `useExportDialog.ts`: useExportDatabaseDialogController
 - `useFavicon.ts`: useFavicon

@@ -347,7 +347,7 @@ rather than being blocked.
 ```
 TitleBar's v-select is v-model-bound to settings.activeAccountId,
 so the new id is applied OPTIMISTICALLY before the handler runs
-    └─ TitleBar.onUpdateTitleBar()
+    └─ useAccountSwitch().onAccountSelected()   [composables/useAccountSwitch.ts]
         ├─ databaseAdapter.getAccountRecords(selectedId)
         ├─ recordsStore.init(newData, translations)   [all sub-stores updated reactively]
         ├─ storageAdapter.setStorage(ACTIVE_ACCOUNT_ID, selectedId)
