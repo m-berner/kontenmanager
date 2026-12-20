@@ -32,13 +32,9 @@ export function getCache(key: string, ttl: number = DEFAULT_TTL): string | null 
     const entry = cache.get(key);
     if (!entry) return null;
 
-    // Honor the STRICTER of the reader's TTL and the one the writer recorded.
-    // Using the reader's alone let the same cached body have different expiry
-    // semantics depending on who looked it up: quote endpoints write with the
-    // short CACHE_POLICY.QUOTE_TTL_MS, but fetchWithCache's default is the much
-    // longer DEFAULT_HTTP_TTL_MS — so a reader using the default could serve a
-    // quote body long past the age its writer intended. The recorded ttl was
-    // previously consulted only by the eviction sweep.
+    // Honor the STRICTER of the reader's TTL and the one the writer recorded,
+    // so a reader with the long default never serves a quote past the short
+    // TTL its writer intended.
     const effectiveTtl = Math.min(entry.ttl, ttl);
     const isExpired = Date.now() - entry.timestamp > effectiveTtl;
     if (isExpired) {

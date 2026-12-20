@@ -35,16 +35,10 @@ export async function goyaxFetcher(
                 rate: normalizeNumber(rate, "de"),
                 min: normalizeNumber(min, "de"),
                 max: normalizeNumber(max, "de"),
-                // The currency extractGoyaxRate actually detected, NOT a hardcoded
-                // DEFAULT_CURRENCY. This used to drop the detected value on the
-                // floor and always report EUR — re-introducing the exact bug
-                // extractGoyaxRate's own doc comment says it was written to fix.
-                // A truthy `cur` suppresses useOnlineStockData's ISIN-based USD
-                // fallback AND makes `stockCur === uiCur` yield a divisor of 1, so
-                // a USD-quoted instrument was carried into mValue/mChange and
-                // the depot total with no FX conversion at all. `withCurrency`
-                // already falls back to EUR when the page carries no marker, so
-                // the common German-market case is unchanged.
+                // The currency extractGoyaxRate detected, not a hardcoded EUR: a
+                // truthy `cur` decides the FX divisor in useOnlineStockData, so a
+                // wrong one leaves a USD quote unconverted. `withCurrency` falls
+                // back to EUR when the page carries no marker.
                 cur: currency
             };
         })
@@ -111,14 +105,11 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
             return {min, max};
         }
 
-        // Preferred, tier 2: goyax's current real page layout no longer has a
-        // single row/li combining a yearish label with "hoch"/"tief" (tier 1
-        // above) - the 52-week range is now the "1 Jahr" column of a
+        // Preferred, tier 2: the 52-week range is the "1 Jahr" column of a
         // "Statistiken" comparison table, with the period header ("1 Jahr")
-        // and the row label ("Hoch"/"Tief") in different cells entirely. Match
-        // by label text on both axes (not a fixed row/column index) so this
-        // stays resilient if goyax adds/reorders a metric row or a period
-        // column.
+        // and the row label ("Hoch"/"Tief") in different cells. Match by label
+        // text on both axes (not a fixed row/column index) so this stays
+        // resilient if goyax adds or reorders a row or a column.
         for (const table of Array.from(context.querySelectorAll("table"))) {
             const headerCells = Array.from(table.querySelectorAll("thead th"));
             const yearColIdx = headerCells.findIndex((th) => /1\s*jahr/i.test(th.textContent ?? ""));
@@ -205,14 +196,10 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
 }
 
 /**
- * Extracts the current rate and the currency it is quoted in.
- *
- * The currency used to be hardcoded to EUR, which made useOnlineStockData skip
- * FX conversion for a non-EUR instrument (a truthy `cur` suppresses the
- * ISIN-based USD fallback, and `stockCur === uiCur` then yields a divisor of 1).
- * The same wrong-currency class round 30 fixed for acheck. Detect it from the
- * same text the rate came from, falling back to EUR when no marker is present
- * so the common German-market case behaves exactly as before.
+ * Extracts the current rate and the currency it is quoted in, detected from
+ * the same text the rate came from. Falls back to EUR when no marker is
+ * present (the common German-market case). The currency matters: a truthy
+ * `cur` decides useOnlineStockData's FX divisor.
  */
 function extractGoyaxRate(doc: Document): { rate: string; currency: string } {
     const OVERVIEW_SELECTOR = "div#instrument-ueberblick > div";
@@ -265,9 +252,8 @@ function extractGoyaxRate(doc: Document): { rate: string; currency: string } {
         const parts = rateText ? rateText.split(")") : [];
         if (parts.length > 1) {
             // extractFirstNumber, like every other branch: the raw text after
-            // ")" used to be returned as the rate, so "Geld/Brief) 33,30 / 33,40"
-            // reached the consumer as a whole string, and an empty remainder
-            // ("") slipped past the fetcher's DEFAULT_VALUE check as a price of 0.
+            // ")" would carry both prices ("33,30 / 33,40"), and an empty
+            // remainder would pass as a price of 0.
             return withCurrency(extractFirstNumber(parts[1] ?? ""), rateText);
         }
         return withCurrency(extractFirstNumber(rateText), rateText);

@@ -18,7 +18,7 @@ import {fetchWithCache} from "@/adapters/driven/fetch/httpClient";
  * published data feed rather than a page to scrape, and its format has not
  * changed in many years.
  *
- * Used only as a fallback when fx-rate.net fails for a base pair (W8): its
+ * Used only as a fallback when fx-rate.net fails for a base pair: its
  * rates are daily, not intraday.
  */
 export const ECB_DAILY_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";

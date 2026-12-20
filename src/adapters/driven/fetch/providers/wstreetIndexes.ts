@@ -91,8 +91,7 @@ export async function fetchIndexDataWstreet(
     const entries = Object.keys(SETTINGS.INDEXES)
         .map((key) => ({key, slug: WSTREET_INDEX_SLUGS[key]}))
         .filter((entry): entry is { key: string; slug: string } => Boolean(entry.slug))
-        // One page per index, so only the selected ones. Every index used to be
-        // fetched on every boot (15 requests with 2 selected by default).
+        // One page per index, so only the selected ones.
         .filter((entry) => options?.keys === undefined || options.keys.includes(entry.key));
 
     const settled = await Promise.allSettled(

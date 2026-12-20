@@ -174,8 +174,7 @@ function extractArdStockData(doc: Document): FetchResult | null {
     // Matches the label as a whole (after trimming a trailing ":"), not as a
     // substring: `label.includes("kurs")` also matched "Kursziel" (price
     // target) and "Vortageskurs" (previous close), and the first such row in
-    // document order won — the same failure mode round 30 found on acheck,
-    // where previous close was silently returned as the current price.
+    // document order would be returned as the current price.
     const matchesLabel = (label: string, terms: string[]): boolean => {
         const normalized = label.replace(/:$/, "").trim();
         return terms.some((term) => normalized === term.toLowerCase());

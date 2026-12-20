@@ -241,12 +241,8 @@ export function parseOnvistaDates(
 }
 
 /**
- * Fetches upcoming company event dates (general meetings, quarterly reports).
- *
- * @param obj - Array of company identifiers (`key`) and ISINs (`value`)
- * Read from onvista.de's stock pages (see `parseOnvistaDates`). finanzen.net,
- * the original source, was removed in 2026-12: its bot protection answered the
- * extension with a flat 403.
+ * Fetches upcoming company event dates (general meetings, quarterly reports),
+ * read from onvista.de's stock pages (see `parseOnvistaDates`).
  *
  * @param obj - Array of company identifiers (`key`) and ISINs (`value`)
  * @param options
@@ -259,26 +255,18 @@ export async function fetchDateData(
     if (obj.length === 0) return [];
 
     // A per-entry `null` means "the lookup FAILED", which callers must treat
-    // differently from a successful lookup that simply found no dates
-    // ({gm: 0, qf: 0}). Previously every failure was swallowed here and still
-    // returned a well-formed {gm: 0, qf: 0}, so useOnlineStockData could not
-    // tell the two apart: it overwrote the stock's stored cMeetingDay/
-    // cQuarterDay with DATE.ISO ("1970-01-01"), persisted that, and pushed
-    // cAskDates 7 days out — destroying correct stored dates on a transient
-    // network blip and then refusing to retry for a week. Failed entries are
-    // dropped from the result so `dateResponse.find(...)` misses them and the
-    // consumer leaves the stock untouched.
+    // differently from a successful lookup that found no dates ({gm: 0, qf: 0}):
+    // a failure must not overwrite the stock's stored dates or push its
+    // cAskDates re-fetch a week out. Failed entries are dropped from the result,
+    // so `dateResponse.find(...)` misses them and the stock is left untouched.
     const settled = await Promise.all(
         obj.map(async (entry: NumberStringPair): Promise<DateData | null> => {
             const searchUrl = `${ONVISTA.STOCK}${encodeURIComponent(entry.value)}`;
             // Prefixed, like `resultCacheKey` below, to keep this bare-flag
             // cache entry out of the shared HTTP-text cache's key namespace.
-            // Remembers a failed lookup for CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS
-            // so a host-level failure (e.g. bot protection answering the
-            // extension with a 403) does not cost a fresh network
-            // request for every affected stock on every page load/reload —
-            // there was previously no backoff at all, only the (correct, but
-            // separate) refusal to overwrite stored dates with a failure.
+            // Remembers a failed lookup for CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS,
+            // so a host-level failure (e.g. a 403) does not cost a request for
+            // every affected stock on every page load.
             const failureCacheKey = `datefail:${searchUrl}`;
             if (getCache(failureCacheKey, CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS)) {
                 return null;
@@ -441,7 +429,7 @@ export async function fetchExchangesData(
 /**
  * Fetches current values for major stock market indices, from
  * wallstreet-online.de (one page per index; see `fetchIndexDataWstreet` for
- * its caveats). finanzen.net, the original source, was removed in 2026-12.
+ * its caveats).
  *
  * @param options - `keys` limits the request to the selected indexes.
  * @returns Array of index names and current values
@@ -511,8 +499,7 @@ export async function fetchIsOk(options?: { signal?: AbortSignal }): Promise<boo
 /**
  * Fetches current commodity and material prices, from wallstreet-online.de
  * (one page per material; see `fetchMaterialDataWstreet` for its caveats,
- * notably two commodities it cannot supply a USD price for). finanzen.net, the
- * original source, was removed in 2026-12.
+ * notably two commodities it cannot supply a USD price for).
  *
  * @param options - `keys` limits the request to the selected materials.
  * @returns Array of material names and prices

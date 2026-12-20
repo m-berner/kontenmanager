@@ -19,9 +19,8 @@ import type {TransactionManagerContract} from "@/adapters/driven/database/transa
  * builder below (and `batchService.createBuilder`, `databaseAdapter.batch()`,
  * `databaseAdapter.batchOperations()`) is reached only from tests.
  *
- * Recorded here for the same reason `healthChecker` documents itself: it is a
- * deliberately complete surface, not dead code left by a refactor, and saying so
- * stops it being re-derived as a finding on every audit pass. `execute()`'s
+ * Like `healthChecker`, a deliberately complete surface, not dead code left by
+ * a refactor. `execute()`'s
  * concurrent-queue/`reset()` analysis is likewise deliberate — it is what the
  * class would need the day something outside a test instantiates it, and it is
  * cheaper to keep correct than to re-establish later.

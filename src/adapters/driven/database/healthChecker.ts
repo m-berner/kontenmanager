@@ -29,8 +29,7 @@ import type {TransactionManagerContract} from "@/adapters/driven/database/transa
  * **Intentionally not wired into any app flow.** `databaseAdapter` exposes
  * `healthCheck()` and `repairDatabase()` and `database/README.md` documents
  * both, but nothing in `src/` calls them — this is a maintenance/diagnostic
- * surface, not dead code left behind by a refactor. Recorded here so it stops
- * being re-flagged as unreachable on each audit pass.
+ * surface, not dead code left behind by a refactor.
  *
  * Two things to know before wiring either of them to a UI control:
  * - `repairDatabase()` **deletes orphaned records without confirmation**. It
@@ -65,11 +64,8 @@ export function createDatabaseHealthService(
                 ]);
 
                 // Surveyed with the shared `findReferentialIssues`, the same
-                // function the import validator and the export path use. This
-                // check used to derive orphans from a single criterion —
-                // `!accountIds.has(record.cAccountNumberID)` — and so reported
-                // `healthy: true` for a database the import would refuse to take
-                // back. See `domain/validation/referentialIntegrity`.
+                // function the import validator and the export path use, so
+                // "healthy" means the import would take the data back.
                 const issues = findReferentialIssues({
                     accounts,
                     bookings,
@@ -172,13 +168,10 @@ export function createDatabaseHealthService(
                 const validAccountIds = new Set(accounts.map((a) => a.cID));
 
                 // A stock or booking type whose account is gone may still be
-                // referenced by a booking that stays (one of another account:
-                // booking-type ids are global, and nothing stops a cross-account
-                // cStockID in a hand-edited import). Deleting it turned an
-                // orphan into a dangling reference — a booking pointing at a
-                // record that no longer exists, which is worse, and which this
-                // service deliberately does not repair (see fixIssues). Such
-                // records are kept.
+                // referenced by a booking that stays (booking-type ids are
+                // global, and an import can carry a cross-account cStockID).
+                // Deleting it would leave a dangling reference, which this
+                // service does not repair (see fixIssues), so it is kept.
                 const stillReferenced = new Set<number>();
                 if (storeName !== INDEXED_DB.STORE.BOOKINGS.NAME) {
                     const bookings: BookingDb[] = await repos.bookings.findAll({tx});

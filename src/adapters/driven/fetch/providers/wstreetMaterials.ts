@@ -100,8 +100,7 @@ export async function fetchMaterialDataWstreet(
         .map(([key, label]) => ({key, label, slug: WSTREET_MATERIAL_SLUGS[key]}))
         .filter((entry): entry is { key: string; label: string; slug: string } => Boolean(entry.slug))
         // One page per material, so only the selected ones (by settings key,
-        // e.g. "au"; results stay keyed by label). Every material used to be
-        // fetched on every boot (10 requests with 2 selected by default).
+        // e.g. "au"; results stay keyed by label).
         .filter((entry) => options?.keys === undefined || options.keys.includes(entry.key));
 
     const settled = await Promise.allSettled(

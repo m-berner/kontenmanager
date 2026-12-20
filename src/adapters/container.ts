@@ -71,14 +71,8 @@ export function createAdapters(overrides: AdaptersOverrides = {}) {
     const importExportAdapter =
         overrides.importExportAdapter ?? createImportExportAdapter();
     const taskAdapter = overrides.taskAdapter ?? createTaskAdapter();
-    // Bound to a local, like every other adapter here. `storageAdapter` used to
-    // be referenced bare in both places below, so `createAdapters({storageAdapter:
-    // fake})` type-checked, was accepted, and handed back the real
-    // `browser.storage.local` wrapper — in the container *and* inside
-    // `appAdapter`, whose Phase 1 (`initializeStorage`) is the one thing a
-    // storage double exists to control. `containerBackground.ts` already did
-    // this correctly, which is what made the omission an omission rather than a
-    // decision.
+    // Bound to a local like every other adapter, so an override reaches both
+    // the container and `appAdapter`'s Phase 1.
     const storage = overrides.storageAdapter ?? storageAdapter;
     const appAdapter =
         overrides.appAdapter ??

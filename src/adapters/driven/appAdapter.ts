@@ -391,7 +391,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     }
 
     /**
-     * Asks the ECB for the base pairs fx-rate.net did not deliver (W8). Its
+     * Asks the ECB for the base pairs fx-rate.net did not deliver. Its
      * reference rates are daily, so they only ever stand in for a failure.
      * Never throws: a failed fallback just leaves the next one to try.
      *
@@ -422,7 +422,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      *
      * A pair fx-rate.net did not deliver falls back, in this order, to the
      * ECB's reference rate (`ecb`, fetched by {@link fetchEcbFallback}) and to
-     * the rate saved from an earlier fetch of the same pair (W8).
+     * the rate saved from an earlier fetch of the same pair.
      *
      * @param stores - App store instances whose runtime state is updated.
      * @param result - The settled `fetchExchangesData` result for the base pairs.

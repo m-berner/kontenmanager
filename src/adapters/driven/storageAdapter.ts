@@ -100,10 +100,9 @@ export function storageAdapter() {
      * (`RETIRED_STORAGE_KEYS`).
      *
      * Runs on install and on every extension update (background `onInstall`).
-     * A provider removed from `FETCH.PROVIDERS` (Aktien-Check, 2026-12) would
-     * otherwise stay selected, and every quote refresh would fail with a
-     * non-recoverable "unknown service" error; the default takes its place.
-     * The same applies to finanzen.net (removed 2026-12).
+     * A provider removed from `FETCH.PROVIDERS` would otherwise stay selected,
+     * and every quote refresh would fail with a non-recoverable "unknown
+     * service" error; the default takes its place.
      */
     async function installStorageLocal(): Promise<void> {
         try {

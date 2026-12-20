@@ -94,19 +94,10 @@ export function createAlertAdapter() {
     /**
      * Resolves the sink for a confirmation, throwing when it cannot be had.
      *
-     * A confirmation is a *question*. "Could not ask" is not an answer, and it
-     * is certainly not "the user said no" — but that is what the previous
-     * `return undefined` amounted to, because every call site coerces with
-     * `!!(await feedbackConfirm(...))`, which collapses `undefined` to `false`.
-     * An import, an export or a delete then silently did nothing, with no dialog
-     * and no explanation. This function's sibling `feedbackConfirm` already
-     * carries that exact reasoning about a *different* branch (the rate limiter,
-     * which was removed for it); the no-sink path had the same consequence and
-     * was left as-is.
-     *
-     * `AlertPort.feedbackConfirm` is typed `Promise<boolean | void>`, so the
-     * third state is already in the contract — it was the consumers that erased
-     * it. Throwing makes it one they cannot silently absorb.
+     * "Could not ask" is not "the user said no": every call site coerces with
+     * `!!(await feedbackConfirm(...))`, so returning `undefined` would make an
+     * import, export or delete silently do nothing. Throwing makes the failure
+     * one the caller cannot absorb.
      */
     function getAlertSinkOrThrow(): AlertSink {
         let sink: AlertSink | undefined;

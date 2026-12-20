@@ -13,22 +13,10 @@ const APP_URL = "adapters/ui/entrypoints/app.html";
 const APP_TITLE = "KontenManager";
 /**
  * Extension-root-relative path to the notification icon, resolved through
- * `browser.runtime.getURL` at every use.
- *
- * It used to be the bare string `"assets/icon64.png"`, and a relative
- * `iconUrl` resolves against the *calling document's* URL, not the extension
- * root. The only production caller (`useImportDialog`) runs in `app.html`,
- * which lives at `adapters/ui/entrypoints/`, so the icon resolved to
- * `adapters/ui/entrypoints/assets/icon64.png` — a path that does not exist in
- * the build. `manifest.json` references this icon three times and always with
- * the full `adapters/ui/assets/` prefix; the build has no `assets/` directory
- * at its root at all.
- *
- * That mattered because Firefox may reject `notifications.create` outright on
- * an unresolvable `iconUrl`, and the surrounding `try/catch` logs and swallows
- * the failure — while this notification is the *only* feedback the import
- * dialog gives for a rejected file (empty, over 64 MB, or not `.json`). The
- * file would vanish from the picker with nothing said.
+ * `browser.runtime.getURL` at every use: a relative `iconUrl` resolves against
+ * the calling document (`adapters/ui/entrypoints/`), where it does not exist,
+ * and Firefox may then reject the notification — the import dialog's only
+ * feedback for a rejected file.
  */
 const NOTIFICATION_ICON_PATH = "adapters/ui/assets/icon64.png";
 const COMPLETE: EventTypes = "complete";
@@ -134,18 +122,9 @@ function locale5() {
  * Maps the browser locale onto one of the two shipped UI locales
  * ("de-DE", "en-US"), falling back to "en-US".
  *
- * Matches on the **language subtag**, not the full tag. Matching the full tag
- * meant only the two exact strings survived, so every German locale that is not
- * Germany — `de-AT`, `de-CH` — fell through to `en-US`. That is not merely an
- * English UI: this value is also what selects the i18n `numberFormats` entry, so
- * `n(value, "currency")` resolved to USD and an Austrian user's euro balance
- * rendered as `$1,234.56` across the title bar, the bookings table and the
- * accounting dialog. The stored data and the arithmetic were never affected —
- * only every money label in a banking extension.
- *
- * The old behavior was also self-contradictory: `locale5` expands a bare `de`
- * to `de-DE`, so a browser reporting plain `de` got the German UI while `de-AT`
- * — strictly more information about the same language — did not.
+ * Matches on the **language subtag**, so `de-AT` and `de-CH` get the German UI.
+ * This value also selects the i18n `numberFormats`, so a full-tag match would
+ * render an Austrian user's euro amounts as dollars.
  */
 function getUserLocale(): "de-DE" | "en-US" {
     try {
@@ -164,19 +143,10 @@ function getUserLocale(): "de-DE" | "en-US" {
  * tell an app tab apart from any other tab (e.g. the options page, or an
  * unrelated site) without exposing the raw `APP_URL` constant itself.
  *
- * The `#fragment` is stripped before comparing. The router uses
- * `createWebHashHistory()` (plugins/router.ts), so an app tab's URL becomes
- * `…/app.html#/company` as soon as the user navigates anywhere — a strict
- * equality check against the bare URL then failed for every app tab except a
- * freshly-loaded one. That silently disabled `background.ts`'s
- * `tabs.onCreated` fast path, whose whole purpose is to close a native
- * "Duplicate Tab" result immediately instead of waiting for the duplicate to
- * boot and run `ensureSingleAppTab()`.
- *
- * This also aligns the two checks: `tabsQuery()` passes the same URL to
- * `browser.tabs.query({url})`, where it is treated as a *match pattern* and
- * the fragment is ignored — so that path already matched navigated app tabs
- * while this one did not.
+ * The `#fragment` is stripped before comparing: the router uses hash history,
+ * so a navigated app tab's URL is `…/app.html#/company`. This matches what
+ * `browser.tabs.query({url})` does in `tabsQuery()`, and keeps
+ * `background.ts`'s `tabs.onCreated` duplicate-tab fast path working.
  *
  * @param url - The tab URL to check, if known (maybe `undefined` for a
  *   brand-new tab whose navigation hasn't committed yet).
@@ -414,17 +384,15 @@ async function windowsUpdate(
 }
 
 /**
- * Downloads a string buffer as a JSON file via the browser downloads API.
- * Revokes the object URL automatically once the download completes.
+ * Downloads a string buffer as a JSON file via the browser downloads API,
+ * and revokes the object URL once the download ends.
+ *
+ * Resolves only when the download has finished, not when it starts, so a
+ * download that fails (disk full, folder not writable) is never recorded as
+ * a backup.
  *
  * @param buffer - The string content to save.
  * @param filename - The target filename.
- * Resolves only when the download has finished. `downloads.download()`
- * resolves as soon as the download has *started*, and a download that then
- * fails (disk full, folder not writable, file locked) used to be reported as
- * a written backup: the export date was recorded, so the backup reminder
- * stayed silent for 30 days although no backup existed.
- *
  * @returns `true` once the file has been written; `false` if the user canceled
  *   the "Save as" dialog or the download, or if the download never finished
  *   within {@link MAX_DOWNLOAD_LIFETIME_MS} (not known to be written).

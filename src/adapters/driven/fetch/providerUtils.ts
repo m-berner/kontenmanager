@@ -44,16 +44,9 @@ function parseQuoteSide(raw: string, locale?: "de" | "en"): number | null {
 /**
  * Computes the mid-quote from bid and ask strings.
  *
- * A side that is zero is treated the same as one that fails to parse: it means
- * "there is no quote on that side", not "the price is zero". Averaging a zero
- * side in would halve the real price — e.g. an illiquid stock rendered as
- * bid "0,00" / ask "100,00" produced a mid-quote of 50, which then flowed
- * straight into mValue, mChange and the depot total. When only one side has
- * a price, that side *is* the best available price.
- *
- * (Round 23 made a missing/blank side distinguishable from a parsed zero, which
- * was necessary but not sufficient: a provider rendering a literal "0" still
- * produced the halving.)
+ * A side that is zero or fails to parse means "no quote on that side", not
+ * "the price is zero": averaging it in would halve the price. When only one
+ * side has a price, that side is the best available price.
  *
  * Returns DEFAULT_VALUE when neither side yields a usable price, which callers
  * such as tgateFetcher already treat as "failed to parse rate" and reject.
@@ -61,8 +54,7 @@ function parseQuoteSide(raw: string, locale?: "de" | "en"): number | null {
  * @param bid - Bid price string.
  * @param ask - Ask price string.
  * @param locale - Forwarded to `parseQuoteSide` for both sides; see its doc
- *   comment. Omitted (the default, and every existing caller before this
- *   parameter existed) preserves auto-detection.
+ *   comment. Omitted, auto-detection is used.
  * @returns Mid-quote as a string, or DEFAULT_VALUE on error.
  */
 export function calculateMidQuote(bid: string, ask: string, locale?: "de" | "en"): string {
@@ -116,25 +108,13 @@ export function detectCurrency(value: string): string {
 /**
  * Non-USD currencies whose name/symbol also contains the word "Dollar" or a
  * bare "$". Checked after the explicit US markers but before the bare-"$"
- * fallback, most specific first.
+ * fallback, most specific first, so "CA$" or "Kanadischer Dollar" is not
+ * read as USD and converted with the USD rate.
  *
- * Currency detection used to classify every one of these as USD, via two
- * far-too-broad alternatives: `/\bDOLLAR\b/` (matches "Kanadischer Dollar",
- * "Australischer Dollar", …) and a bare `includes("$")` (matches "CA$", "A$",
- * "HK$", "S$"). (The `/\bDOLLAR\b/` form lived in `parseCurrency`, which read
- * raw "Währung"-cell text for the Aktien-Check provider; both were removed in
- * 2026-12 when m.aktiencheck.de went offline. The spelled-out names in the
- * patterns below come from it.) The misread then reached useOnlineStockData,
- * which divides a "USD" price by the USD/EUR rate: a CAD-quoted stock was silently
- * converted with the wrong rate, corrupting mValue, mChange and the depot
- * total with a plausible-looking number and no error.
- *
- * Returning the true ISO code instead means useOnlineStockData's divisor chain
- * falls through to 1 (no FX applied) rather than applying the WRONG FX. That is
- * still not a converted price — supporting these currencies properly needs a
- * rate fetched for each, which is a separate change. But it is honest, and a
- * truthy `cur` correctly suppresses the ISIN-prefix USD inference for a
- * non-US-domiciled stock.
+ * Returning the true ISO code lets useOnlineStockData's divisor chain use that
+ * currency's own rate, or 1 when it has none — unconverted, but never wrongly
+ * converted. A truthy `cur` also suppresses the ISIN-prefix USD inference for
+ * a non-US-domiciled stock.
  *
  * Order within the list matters too: "CA$" contains "A$", so CAD must be tested
  * before AUD.

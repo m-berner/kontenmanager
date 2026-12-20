@@ -44,16 +44,10 @@ export function createStockRepository(transactionManager: TransactionManagerCont
     async function save(data: StockDb | Omit<StockDb, "cID">, options: QueryOptions = {}): Promise<number> {
         // Validate first to apply domain normalizations
         const validated = validateStock(data);
-        // Important: Avoid unique index collisions on blank identifiers.
-        // IndexedDB will index empty strings. With unique composite indexes
-        // (accountId + ISIN) and (accountId + SYMBOL), multiple stocks with blank
-        // identifiers for the same account would violate uniqueness on insert.
-        // By omitting blank fields, no index entry is created for them.
-        //
-        // `StockDb` declares both identifiers optional precisely so this can be
-        // said in the type system; it used to need an `as unknown as StockDb`
-        // double cast, which also meant every raw row read back was typed as
-        // though the fields were always present.
+        // Avoid unique index collisions on blank identifiers: IndexedDB indexes
+        // empty strings, so with the unique composite indexes (account + ISIN,
+        // account + symbol) two stocks with a blank identifier would collide.
+        // An omitted field gets no index entry; `StockDb` declares both optional.
         const toPersist: StockDb = {...validated};
         if (toPersist.cISIN?.trim() === "") {
             delete toPersist.cISIN;
@@ -69,21 +63,14 @@ export function createStockRepository(transactionManager: TransactionManagerCont
      * a single readwrite transaction. Returns false when the stock no longer
      * exists.
      *
-     * The quote refresh used to persist these with `save()` of its whole
-     * in-memory copy, a `put` (upsert): if an UpdateStock save or a stock
-     * delete committed while the refresh was in flight, that stale copy was
-     * written after it, reverting the edit in the database or bringing the
-     * deleted stock back. Merging into the row as it is when this transaction
-     * runs (IndexedDB serializes readwrite transactions on a store) keeps every
-     * other column, and skips a row that is gone.
+     * Merges into the row as it is when the transaction runs, rather than
+     * `save()`-ing a whole in-memory copy: an edit or delete that committed
+     * while the quote refresh was running must not be reverted.
      *
      * `isin` is the ISIN the dates were fetched for; a row with that cID but a
-     * different ISIN is skipped too. An import restores rows with their
-     * original cIDs, and the per-stock claim that guards the caller is cleared
-     * only after the import finishes, so a date lookup that resolved while the
-     * import transaction was open queued this write behind it, onto the
-     * backup's stock with that cID — possibly another company, which then got
-     * the old stock's dates and a 7-day `cAskDates` re-fetch block.
+     * different ISIN is skipped. An import restores rows with their original
+     * cIDs, so a lookup that resolved during an import could otherwise write
+     * one company's dates onto another.
      */
     async function updateDates(
         id: number,

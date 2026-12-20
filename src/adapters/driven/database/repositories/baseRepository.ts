@@ -247,14 +247,8 @@ export function createBaseRepository<T extends BaseEntity>(
     }
 
     /**
-     * Counts records matching a field value using an index.
-     *
-     * The index-level counterpart to {@link count}, and the reason it exists:
-     * every `countByAccount` used to run `findBy(...)` and read `.length`, which
-     * makes IndexedDB deserialize every matching record only to discard them all.
-     * `IDBIndex.count(key)` returns the same number from the index alone, so an
-     * account with a long booking history no longer reads and allocates its
-     * entire booking set per call.
+     * Counts records matching a field value using an index. `IDBIndex.count`
+     * answers from the index alone, without deserializing the records.
      */
     async function countBy(
         field: keyof T,
