@@ -181,7 +181,12 @@ export function stubBrowser(): void {
         downloads: {
             download: async (opts: { url: string; filename: string }) => {
                 downloadCalls.push({url: opts.url, filename: opts.filename});
-                return downloadCalls.length;
+                const id = downloadCalls.length;
+                // writeBufferToFile resolves only once onChanged reports the
+                // download complete (N1), as a real browser does after the
+                // download() call resolves.
+                queueMicrotask(() => downloadsChanged._emit({id, state: {current: "complete"}}));
+                return id;
             },
             onChanged: downloadsChanged
         },
