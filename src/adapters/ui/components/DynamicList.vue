@@ -10,7 +10,7 @@
  * markets or exchanges. Provides add/remove actions and emits updated arrays.
  */
 import {storeToRefs} from "pinia";
-import {computed, ref} from "vue";
+import {computed} from "vue";
 import {useI18n} from "vue-i18n";
 
 import {COMPONENTS} from "@/domain/constants";
@@ -18,6 +18,7 @@ import type {DynamicListProps} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
+import {useDynamicList} from "@/adapters/ui/composables/useDynamicList";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 const props = defineProps<DynamicListProps>();
@@ -26,17 +27,6 @@ const {t} = useI18n();
 const {fetchAdapter, alertAdapter} = useAdapters();
 const settings = useSettingsStore();
 const {exchanges, markets} = storeToRefs(settings);
-
-// `string | null`, not `string`: the input below is `clearable`, and Vuetify's
-// clear button does not write "" - VTextField wires it to useValidation()'s
-// `reset()`, which assigns `model.value = null`. TypeScript cannot catch the
-// mismatch because the v-model prop is typed `any`, so a `ref<string>` was
-// never contradicted; the first `newItem.trim()` after a clear then threw
-// "Cannot read properties of null" inside the render function and took the
-// whole card down. Same root cause as the `clearable` v-select findings, on
-// the tree's only `clearable` v-text-field.
-const newItem = ref<string | null>("");
-const isAdding = ref<boolean>(false);
 
 const fallbackLabel = computed(() => t("components.dynamicList.fallbackLabel"));
 const label = computed(() => {
@@ -84,7 +74,8 @@ const currentList = computed<string[]>(() => {
 });
 
 /**
- * Persists a whole new list through the store.
+ * Persists a whole new list through the store. Adding, removing and their
+ * checks are in `composables/useDynamicList.ts`.
  *
  * `{rethrow: true}` because this component reports failures itself, which it
  * cannot do if the store has already swallowed the error. The store reverts
@@ -102,95 +93,14 @@ const persist = async (next: string[]): Promise<void> => {
   }
 };
 
-/** Two different ISO-4217-shaped codes, e.g. "EURCHF". */
-const isCurrencyPair = (code: string): boolean =>
-    /^[A-Z]{6}$/.test(code) && code.substring(0, 3) !== code.substring(3, 6);
-
-const addItem = async (item: string | null): Promise<void> => {
-  log("COMPONENTS DynamicList: addItem");
-  const trimmedItem = item?.trim() ?? "";
-  if (!trimmedItem) return; // Validate input (also covers the cleared `null`)
-
-  // Normalize before the duplicate check, not after: EXCHANGES entries are
-  // stored uppercased, so checking the raw (possibly lowercase) input against
-  // an already-uppercased list let case variants of the same entry through.
-  const normalizedItem = props.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES
-      ? trimmedItem.toUpperCase()
-      : trimmedItem;
-
-  // Re-adding an existing entry used to fall through the whole function
-  // silently: no message, and `newItem` was not even cleared (that only
-  // happened on the success path), so the button looked broken. Tell the user
-  // instead of doing nothing.
-  if (currentList.value.includes(normalizedItem)) {
-    await alertAdapter.feedbackInfo(
-        t("components.dynamicList.errorTitle"),
-        t("components.dynamicList.duplicate")
-    );
-    return;
-  }
-
-  // A currency pair is two different three-letter codes. Anything was
-  // accepted before, persisted first and only then fetched, with the result
-  // ignored — so a typo such as "EURCHFF" was stored and requested on every
-  // later boot.
-  if (props.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES && !isCurrencyPair(normalizedItem)) {
-    await alertAdapter.feedbackInfo(
-        t("components.dynamicList.errorTitle"),
-        t("components.dynamicList.invalidPair")
-    );
-    return;
-  }
-
-  isAdding.value = true; // Start loading
-
-  try {
-    if (props.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES) {
-      // Verified BEFORE persisting: a pair the rate source cannot quote is
-      // refused instead of stored. fetchExchangesData omits a code that failed
-      // rather than rejecting, so an empty result means "no rate".
-      //
-      // The rate itself is not kept here. This component runs on the options
-      // page, whose runtime store nothing reads; it used to be written there
-      // and thrown away. The app tab fetches it itself when the new pair
-      // reaches it through storage.onChanged (marketDataTopUp.ts).
-      // A 0 or non-finite rate is no rate either: the pair would only ever
-      // show a meaningless value.
-      const rates = await fetchAdapter.fetchExchangesData([normalizedItem]);
-      const rate = rates[0]?.value;
-      if (rate === undefined || !Number.isFinite(rate) || rate <= 0) {
-        await alertAdapter.feedbackInfo(
-            t("components.dynamicList.errorTitle"),
-            t("components.dynamicList.noRate")
-        );
-        return;
-      }
-    }
-
-    await persist([...currentList.value, normalizedItem]);
-
-    newItem.value = "";
-  } catch (err) {
-    await alertAdapter.feedbackError(t("components.dynamicList.errorTitle"), err, {});
-  } finally {
-    isAdding.value = false; // Stop loading
-  }
-};
-
-const removeItem = async (n: number): Promise<void> => {
-  log("COMPONENTS DynamicList: removeItem");
-  const removedItem = currentList.value[n];
-  if (removedItem === undefined) return;
-
-  try {
-    await persist(currentList.value.filter((_, index) => index !== n));
-  } catch (err) {
-    // The list itself is restored by the store. (This used to also remove and
-    // restore the pair's rate in `runtime.infoExchanges` — but this component
-    // runs on the options page, whose runtime store nothing reads.)
-    await alertAdapter.feedbackError(t("components.dynamicList.errorTitle"), err, {});
-  }
-};
+const {newItem, isAdding, addItem, removeItem} = useDynamicList({
+  t,
+  type: props.type,
+  list: () => currentList.value,
+  persist,
+  fetchExchangesData: (codes) => fetchAdapter.fetchExchangesData(codes),
+  alertAdapter
+});
 
 log("COMPONENTS DynamicList: setup");
 </script>

@@ -79,6 +79,9 @@ convention the code did not follow.
   busy-confirmation guards, keeping the last-export time, re-adopting the first account when the reset leaves
   none selected, and keeping settings and record stores consistent when that fails. Extracted so it can be
   tested (W14).
+- `useDynamicList.ts`: adding to and removing from the options page's stock-exchange and currency-pair lists
+  (`DynamicList`) — normalizing, the duplicate check, the currency-pair format, and refusing a pair the rate
+  source cannot quote before it is saved. Also `isCurrencyPair`. Extracted so it can be tested (W14).
 - `useConnectionStatus.ts`: `TitleBar`'s connectivity indicator — the probe, its stale-answer guard, and the
   browser's `online`/`offline` events; exposes the state with its icon, color and label. Extracted for the
   same reason.
@@ -115,6 +118,7 @@ convention the code did not follow.
 - `useConnectionStatus.ts`: useConnectionStatus, ConnectionState, ConnectionStatusDeps
 - `useResetStorage.ts`: useResetStorage, ResetStorageDeps
 - `useDialogGuards.ts`: useDialogGuards
+- `useDynamicList.ts`: useDynamicList, isCurrencyPair, DynamicListDeps
 - `useExportDialog.ts`: useExportDatabaseDialogController
 - `useFavicon.ts`: useFavicon
 - `useForms.ts`: createStockFormManager, createAccountFormManager, createBookingFormManager,
