@@ -65,9 +65,9 @@ normal use, **Medium** hurts a common workflow, **Low** is a real but limited we
 ## Fix status (2026-12-20)
 
 Scope chosen by the user: the concrete fixes only. Multi-day features and the user's earlier
-decisions stay as they are. Uncommitted at the time of writing. `npm run check` passes
-(1182/1182 unit tests), and `npm run test:coverage` passes its thresholds. `test:e2e` was not
-run locally, and the new CI e2e job has not run yet.
+decisions stay as they are. All fixes are committed on `dev-809` (`1c82c0d`..`dce9032`). `npm run check` passes
+(1167/1167 unit tests after the L1 removal took the Aktien-Check tests with it; 1182 before), and `npm run test:coverage` passes its thresholds. `test:e2e` was not
+run locally, and the new CI e2e job has not run yet: `dev-809` has not been pushed.
 
 ### Fixed
 
@@ -77,7 +77,7 @@ run locally, and the new CI e2e job has not run yet.
 | W5 | A `VersionError` on open gets its own code (`#dcv`), passes through `appAdapter` unwrapped, and AppIndex shows "data created by a newer version" without the Retry button. | connectionManager and appAdapter tests |
 | W6, W7 | Privacy page: states that the quote provider learns which securities are held and how to avoid it, and that data and backups are not encrypted. | text only |
 | W12 | The bookings store groups bookings by stock once per bookings change; the per-stock getters read only that stock's group. | bookings store test (adds, moves, removals) |
-| W13 | CI gets an `e2e` job (Playwright Firefox, artifacts on failure). | **not yet run**: first push will tell |
+| W13 | CI gets an `e2e` job (Playwright Firefox, artifacts on failure). | **not yet run**: `dev-809` is not pushed; the first push will tell |
 | W15 | `npm run test:coverage` (v8, `.ts` files), thresholds just below today's 87.1% / 80.9% / 87.6% / 88.0%; CI runs the unit tests under it. | local run |
 | W23 | At most 4 concurrent requests per host; a slot is held for the request and body read only, and a waiting request can be aborted. | httpClient tests (cap, host independence, abort while waiting) |
 | W30 | The help text already documented Ctrl+Alt+R but said it resets "all the extension's data"; it resets settings only (accounts, bookings and stocks stay). Corrected in de/en. | e2e test `keyboardShortcut` documents the real scope |
@@ -102,7 +102,7 @@ run locally, and the new CI e2e job has not run yet.
 
 | # | Severity | Tag | Finding |
 |---|----------|-----|---------|
-| L1 | Medium | Verified | **Fixed: provider removed.** `m.aktiencheck.de` no longer exists (NXDOMAIN, also from 1.1.1.1). A replacement on the new `aktiencheck.de` was re-checked on 2026-12-20 and rejected. The stock pages themselves would work: `/aktien/<name>-aktie` is server-rendered and embeds a clean quote object (price, high, low, previous close, currency, exchange, timestamp; data licensed from TwelveData). But there is no script-less way from an ISIN to that page: `/suche?q=<ISIN>` loads its results with JavaScript, the stock sitemap lists only name-based URLs, and the endpoint the search calls (`/api/market/`) is undocumented. On top of that, the site's `robots.txt` disallows everything for unlisted agents and states (2026-12-11) that data collectors are kept out by the Vercel firewall, so a scraper would likely end up blocked like finanzen.net (W9). The provider, its host permission and its tests are gone. `installStorageLocal` (run on every extension update) resets a stored quote service that is no longer in `FETCH.PROVIDERS` to the default (wallstreet-online); without that, every quote refresh would have failed with a non-recoverable "unknown service" error. `providerUtils.parseCurrency` has no caller now; it stays as the documented currency rule other providers refer to. |
+| L1 | Medium | Verified | **Fixed: provider removed.** `m.aktiencheck.de` no longer exists (NXDOMAIN, also from 1.1.1.1). A replacement on the new `aktiencheck.de` was re-checked on 2026-12-20 and rejected. The stock pages themselves would work: `/aktien/<name>-aktie` is server-rendered and embeds a clean quote object (price, high, low, previous close, currency, exchange, timestamp; data licensed from TwelveData). But there is no script-less way from an ISIN to that page: `/suche?q=<ISIN>` loads its results with JavaScript, the stock sitemap lists only name-based URLs, and the endpoint the search calls (`/api/market/`) is undocumented. On top of that, the site's `robots.txt` disallows everything for unlisted agents and states (2026-12-11) that data collectors are kept out by the Vercel firewall, so a scraper would likely end up blocked like finanzen.net (W9). The provider, its host permission and its tests are gone. `installStorageLocal` (run on every extension update) resets a stored quote service that is no longer in `FETCH.PROVIDERS` to the default (wallstreet-online); without that, every quote refresh would have failed with a non-recoverable "unknown service" error. `providerUtils.parseCurrency` lost its only caller and was removed too (`dce9032`); `detectCurrency` is the one currency rule left. Since the survey, the manifest lists 8 host permissions, not 9 (W21). |
 | L2 | — | Verified | **Not a bug (withdrawn).** fx-rate.net challenged Node's `fetch` (Cloudflare, TLS fingerprint), but real Firefox gets the page with the rate. The live suite now sends every request through Playwright's Firefox, without page scripts and without carried-over cookies, as the extension does; fx-rate.net passes. |
 | L3 | Info | Verified | Correction to W9: finanzen.net blocks script-less requests with an Akamai interstitial. Its market data gets through sometimes, quotes and dates practically never (the first run's "DAX and gold work" came from Node and did not hold up in Firefox). Listed in `KNOWN_BLOCKED`. |
 | L4 | Info | Verified | Running the live suite about six times within minutes made wallstreet-online's bot protection (Myra) challenge the whole connection, the installed extension included. The suite's header now warns against repeated runs. |
