@@ -91,7 +91,7 @@ const canDeleteBookingType = (bookingTypeId: number): boolean =>
    type has no bookings yet — and deleting it there would leave the account still
    advertising itself as depot-enabled (`cWithDepot: true`) while
    `resolveTypeIdByRole` can no longer resolve a Buy type at all:
-   `mapBookingFormToDb`'s `isStockRelated` check then fails for every remaining type,
+   `bookingFieldsForRole(...).stock` (used by both the form and `mapBookingFormToDb`) is then false for every remaining type,
    and `BookingForm.vue` hides the stock picker and count field outright — with no
    on-screen explanation of why a stock-related booking can no longer be entered.
    Recovery existed but was undiscoverable: [Add Booking Type](add-booking-type.md) has

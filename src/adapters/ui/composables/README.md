@@ -23,7 +23,8 @@ convention the code did not follow.
 ### Forms and Dialogs
 
 - `useForms.ts`: Form managers for initialization and reset. Delegates data mapping to
-  `src/domain/mapping/formMapper.ts`.
+  `src/domain/mapping/formMapper.ts`. Also `creditDebitPair`, the two-way `{credit, debit}` model
+  `BookingForm` binds each `CreditDebitFieldset` to.
 - `useDialogGuards.ts`: Guard logic for dialog flows (validation, loading, reconnection checks).
 - `useExportDialog.ts`: Controller for the export-database dialog (`useExportDatabaseDialogController`).
 - `useImportDialog.ts`: Controller for the import-database dialog (`useImportDatabaseDialogController`), including
@@ -112,7 +113,7 @@ convention the code did not follow.
 - `useExportDialog.ts`: useExportDatabaseDialogController
 - `useFavicon.ts`: useFavicon
 - `useForms.ts`: createStockFormManager, createAccountFormManager, createBookingFormManager,
-  createBookingTypeFormManager, StockFormManager, ...
+  createBookingTypeFormManager, creditDebitPair, StockFormManager, ...
 - `useHeaderBarActions.ts`: useHeaderBarActions
 - `useImportDialog.ts`: useImportDatabaseDialogController
 - `useKeyboardShortcuts.ts`: useKeyboardShortcuts

@@ -19,6 +19,7 @@ import {afterEach, describe, expect, it, vi} from "vitest";
 vi.unmock("vuetify");
 
 import {BOOKING_TYPE_ROLE} from "@/domain/constants";
+import {type BookingFieldSet, bookingFieldsForRole} from "@/domain/mapping/bookingFields";
 import en from "@/adapters/ui/_locales/en/gui.json";
 import AddBooking from "@/adapters/ui/components/dialogs/AddBooking.vue";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
@@ -28,14 +29,18 @@ import {createRepositoriesPortMock, makeBookingTypeDb, makeStockDb} from "@test/
 
 const L = en.components.dialogs.forms.bookingForm;
 const BUY = 1;
+const SELL = 2;
 const DEPOSIT = 3;
+const DIVIDEND = 4;
 const STOCK = 5;
 
 async function setup() {
     const save = vi.fn().mockResolvedValue(9);
     const bookingTypes = [
         makeBookingTypeDb({cID: BUY, cName: "Buy", cRole: BOOKING_TYPE_ROLE.BUY}),
-        makeBookingTypeDb({cID: DEPOSIT, cName: "Deposit", cRole: BOOKING_TYPE_ROLE.OTHER})
+        makeBookingTypeDb({cID: SELL, cName: "Sell", cRole: BOOKING_TYPE_ROLE.SELL}),
+        makeBookingTypeDb({cID: DEPOSIT, cName: "Deposit", cRole: BOOKING_TYPE_ROLE.OTHER}),
+        makeBookingTypeDb({cID: DIVIDEND, cName: "Dividend", cRole: BOOKING_TYPE_ROLE.DIVIDEND})
     ];
     const repositories = createRepositoriesPortMock({
         bookings: {save},
@@ -160,5 +165,52 @@ describe("AddBooking (mounted with real Vuetify)", () => {
         expect(save).toHaveBeenCalledTimes(1);
         expect(save.mock.calls[0][0]).toMatchObject({cBookingTypeID: DEPOSIT, cCredit: 250, cStockID: 0, cCount: 0});
         wrapper.unmount();
+    });
+
+    describe("fields per booking type", () => {
+        /** How each role-dependent field appears in the form: a text field label or a fieldset legend. */
+        const shown: Record<keyof BookingFieldSet, (_w: Awaited<ReturnType<typeof setup>>["wrapper"]) => boolean> = {
+            stock: (w) => w.text().includes(L.stockLabel) && w.text().includes(L.countLabel),
+            exDate: (w) => w.text().includes(L.exDateLabel),
+            marketPlace: (w) => w.text().includes(L.marketPlaceLabel),
+            fee: (w) => legends(w).includes(L.feeLabel),
+            tax: (w) => legends(w).includes(L.taxLabel),
+            soli: (w) => legends(w).includes(L.soliLabel),
+            sourceTax: (w) => legends(w).includes(L.sourceTaxLabel),
+            transactionTax: (w) => legends(w).includes(L.transactionTaxLabel)
+        };
+        const legends = (w: Awaited<ReturnType<typeof setup>>["wrapper"]) =>
+            w.findAll("fieldset legend").map((l) => l.text());
+
+        it.each([
+            ["Buy", BUY, BOOKING_TYPE_ROLE.BUY],
+            ["Sell", SELL, BOOKING_TYPE_ROLE.SELL],
+            ["Dividend", DIVIDEND, BOOKING_TYPE_ROLE.DIVIDEND],
+            ["Deposit", DEPOSIT, BOOKING_TYPE_ROLE.OTHER]
+        ] as const)("a %s booking shows exactly the fields its role has", async (_name, typeId, role) => {
+            const {wrapper} = await setup();
+            await pickInSelect(wrapper, L.bookingTypeLabel, typeId);
+
+            const expected = bookingFieldsForRole(role);
+            for (const field of Object.keys(shown) as (keyof BookingFieldSet)[]) {
+                expect(shown[field](wrapper), field).toBe(expected[field]);
+            }
+            wrapper.unmount();
+        });
+
+        it("does not save a fee typed under Buy after switching to a type without fees", async () => {
+            const {wrapper, save, ok} = await setup();
+            await typeInto(wrapper, L.dateLabel, "2024-03-01");
+            await pickInSelect(wrapper, L.bookingTypeLabel, BUY);
+            await typeAmount(wrapper, L.feeLabel, 1, "4.90");
+            await pickInSelect(wrapper, L.bookingTypeLabel, DEPOSIT);
+            await typeAmount(wrapper, L.bookingLabel, 0, "250");
+
+            await ok();
+
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(save.mock.calls[0][0]).toMatchObject({cFee: 0, cStockID: 0, cCount: 0});
+            wrapper.unmount();
+        });
     });
 });

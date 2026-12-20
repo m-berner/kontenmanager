@@ -4,7 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {inject, type InjectionKey, provide, reactive, type UnwrapNestedRefs} from "vue";
+import {computed, inject, type InjectionKey, provide, reactive, type UnwrapNestedRefs} from "vue";
 
 import {BOOKING_TYPE_ROLE, CURRENCIES, DATE} from "@/domain/constants";
 import {formMapper} from "@/domain/mapping/formMapper";
@@ -234,3 +234,24 @@ export function useBookingTypeForm(): BookingTypeFormManager {
 }
 
 log("COMPOSABLES useForms");
+
+/** The `{credit, debit}` pairs of a booking form, by their field-name prefix. */
+export type CreditDebitPairPrefix = "" | "tax" | "soli" | "sourceTax" | "transactionTax" | "fee";
+
+/**
+ * A two-way `{credit, debit}` model over one pair of `BookingFormData` fields,
+ * for a `CreditDebitFieldset`'s `v-model`. `""` is the booking amount itself
+ * (`credit`/`debit`); any other prefix names `<prefix>Credit`/`<prefix>Debit`.
+ */
+export function creditDebitPair(form: BookingFormData, prefix: CreditDebitPairPrefix) {
+    const creditKey = (prefix ? `${prefix}Credit` : "credit") as keyof BookingFormData;
+    const debitKey = (prefix ? `${prefix}Debit` : "debit") as keyof BookingFormData;
+    const record = form as unknown as Record<string, number>;
+    return computed({
+        get: () => ({credit: record[creditKey], debit: record[debitKey]}),
+        set: (val: { credit: number; debit: number }) => {
+            record[creditKey] = val.credit;
+            record[debitKey] = val.debit;
+        }
+    });
+}

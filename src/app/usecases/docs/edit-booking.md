@@ -72,7 +72,7 @@ store, same mechanism.
 5. Restores `cExDate` **only if it isn't the sentinel** `DATE.ISO` ("1970-01-01") that
    `formMapper.ts` writes into every non-dividend booking's ex-date column. Copying that
    sentinel back verbatim would pre-fill the Ex-date field the instant a booking is
-   retyped to Dividend — since the field is `v-if="isDividendType"`, `isoDateRules`'
+   retyped to Dividend — since the field is `v-if="fields.exDate"`, `isoDateRules`'
    required check never gets a blank value to reject, and the booking could be saved
    with an ex-date of 1 Jan 1970 nobody actually entered.
 

@@ -16,6 +16,7 @@ vi.mock("@/domain/mapping/formMapper", () => ({
 }));
 
 import {
+    creditDebitPair,
     createAccountFormManager,
     createBookingFormManager,
     createBookingTypeFormManager,
@@ -133,5 +134,31 @@ describe("useForms", () => {
         it("useBookingTypeForm throws a descriptive error", () => {
             expect(() => useBookingTypeForm()).toThrow(/BookingTypeFormManager/);
         });
+    });
+});
+
+describe("creditDebitPair", () => {
+    it.each([
+        ["", "credit", "debit"],
+        ["fee", "feeCredit", "feeDebit"],
+        ["transactionTax", "transactionTaxCredit", "transactionTaxDebit"]
+    ] as const)("reads and writes the %j pair", (prefix, creditKey, debitKey) => {
+        const {bookingFormData} = createBookingFormManager();
+        const model = creditDebitPair(bookingFormData, prefix);
+
+        model.value = {credit: 3, debit: 0};
+        expect([bookingFormData[creditKey], bookingFormData[debitKey]]).toEqual([3, 0]);
+
+        bookingFormData[creditKey] = 0;
+        bookingFormData[debitKey] = 7;
+        expect(model.value).toEqual({credit: 0, debit: 7});
+    });
+
+    it("leaves the other pairs alone", () => {
+        const {bookingFormData} = createBookingFormManager();
+
+        creditDebitPair(bookingFormData, "tax").value = {credit: 1, debit: 2};
+
+        expect([bookingFormData.soliCredit, bookingFormData.soliDebit, bookingFormData.credit]).toEqual([0, 0, 0]);
     });
 });

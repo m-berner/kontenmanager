@@ -4,7 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {BOOKING_TYPE_ROLE} from "@/domain/constants";
+import {bookingFieldsForRole} from "@/domain/mapping/bookingFields";
 import type {
     AccountDb,
     AccountFormData,
@@ -97,39 +97,11 @@ export function formMapper() {
         defaultISODate: string,
         bookingTypes: Pick<BookingTypeDb, "cID" | "cRole">[]
     ): BookingDb | Omit<BookingDb, "cID"> {
-        const roleOf = (typeId: number): BookingTypeDb["cRole"] | undefined =>
-            bookingTypes.find((t) => t.cID === typeId)?.cRole;
-
-        const isStockRelated = (typeId: number): boolean => {
-            const role = roleOf(typeId);
-            return (
-                role === BOOKING_TYPE_ROLE.BUY ||
-                role === BOOKING_TYPE_ROLE.SELL ||
-                role === BOOKING_TYPE_ROLE.DIVIDEND
-            );
-        };
-
-        const isDividend = (typeId: number): boolean => {
-            return roleOf(typeId) === BOOKING_TYPE_ROLE.DIVIDEND;
-        };
-
-        // Mirrors BookingForm.vue's field-visibility gates exactly (isDividendSellType/
-        // isBuySellType/isBuyType) so a field hidden by a role change is also cleared,
-        // not just hidden. Otherwise, a stale value from a previously-selected type's
-        // now-invisible field would still be saved and counted in fee/tax totals.
-        const isDividendOrSellRelated = (typeId: number): boolean => {
-            const role = roleOf(typeId);
-            return role === BOOKING_TYPE_ROLE.SELL || role === BOOKING_TYPE_ROLE.DIVIDEND;
-        };
-
-        const isBuyOrSellRelated = (typeId: number): boolean => {
-            const role = roleOf(typeId);
-            return role === BOOKING_TYPE_ROLE.BUY || role === BOOKING_TYPE_ROLE.SELL;
-        };
-
-        const isBuyRelated = (typeId: number): boolean => {
-            return roleOf(typeId) === BOOKING_TYPE_ROLE.BUY;
-        };
+        // Which fields this role has: the same definition BookingForm.vue shows,
+        // so a field hidden by a role change is cleared here, not just hidden.
+        const fields = bookingFieldsForRole(
+            bookingTypes.find((t) => t.cID === data.selected)?.cRole
+        );
 
         const booking: Omit<BookingDb, "cID"> = {
             cAccountNumberID: accountId,
@@ -143,16 +115,16 @@ export function formMapper() {
             // the single signed DB field without losing which side was filled
             // in — a positive value is a debit (cost), negative is a credit
             // (refund/reversal).
-            cSoli: isDividendOrSellRelated(data.selected) ? data.soliDebit - data.soliCredit : 0,
-            cTax: isDividendOrSellRelated(data.selected) ? data.taxDebit - data.taxCredit : 0,
-            cFee: isBuyOrSellRelated(data.selected) ? data.feeDebit - data.feeCredit : 0,
-            cSourceTax: isDividendOrSellRelated(data.selected)
+            cSoli: fields.soli ? data.soliDebit - data.soliCredit : 0,
+            cTax: fields.tax ? data.taxDebit - data.taxCredit : 0,
+            cFee: fields.fee ? data.feeDebit - data.feeCredit : 0,
+            cSourceTax: fields.sourceTax
                 ? data.sourceTaxDebit - data.sourceTaxCredit
                 : 0,
-            cTransactionTax: isBuyRelated(data.selected)
+            cTransactionTax: fields.transactionTax
                 ? data.transactionTaxDebit - data.transactionTaxCredit
                 : 0,
-            cStockID: isStockRelated(data.selected) ? data.stockId : 0,
+            cStockID: fields.stock ? data.stockId : 0,
             // `data.count` is typed `number` but holds a *string* at runtime:
             // BookingForm.vue binds it to a Vuetify `v-text-field type="number"`,
             // and VTextField's `onInput` assigns `el.value` verbatim (no numeric
@@ -167,9 +139,9 @@ export function formMapper() {
             // (100 + "10" -> "10010"), corrupting holdings, invest value and total
             // depot value. Coerce with the same toNumber() the DB path uses so the
             // store and the DB can never disagree.
-            cCount: isStockRelated(data.selected) ? toNumber(data.count) : 0,
-            cExDate: isDividend(data.selected) ? data.exDate : defaultISODate,
-            cMarketPlace: isBuyOrSellRelated(data.selected)
+            cCount: fields.stock ? toNumber(data.count) : 0,
+            cExDate: fields.exDate ? data.exDate : defaultISODate,
+            cMarketPlace: fields.marketPlace
                 ? data.marketPlace.trim()
                 : ""
         };

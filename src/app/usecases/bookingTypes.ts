@@ -90,7 +90,7 @@ export async function deleteBookingTypeUsecase(
     // Without this, the account's Buy type could be deleted whenever no booking
     // referenced it yet — precisely the state a freshly created depot account is
     // in — and `resolveTypeIdByRole` would then return `undefined`. So
-    // `mapBookingFormToDb`'s `isStockRelated` is false for every remaining type
+    // `bookingFieldsForRole(...).stock` is false for every remaining type
     // and BookingForm hides the stock picker and the count field outright. The
     // account still advertises itself as depot-enabled while no purchase can be
     // recorded anymore, and nothing tells the user why. Recovery existed but

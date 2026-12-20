@@ -584,7 +584,7 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
             const bookings = await readStore<BookingRow>(page, "bookings");
             const newBooking = bookings.find((b) => b.cAccountNumberID === newAccountId);
             expect(newBooking).toBeDefined();
-            // The core regression assertion: formMapper's isStockRelated correctly resolved this
+            // The core regression assertion: bookingFieldsForRole correctly resolved this
             // account's own Buy type (not id 1) to a stock-related booking, so cStockID was set
             // to the real stock instead of being zeroed out.
             expect(newBooking?.cStockID).toBe(newStock?.cID);

@@ -5,6 +5,7 @@
  */
 
 import {BOOKING_TYPE_ROLE, CURRENCIES, DATE, INDEXED_DB, PORTFOLIO} from "@/domain/constants";
+import {bookingFieldsForRole} from "@/domain/mapping/bookingFields";
 import type {
     AccountDb,
     AccountStoreContract,
@@ -79,8 +80,9 @@ export function resolveDisplayCurrency(
 
 /**
  * Zeroes the stock/tax/soli/source-tax/fee/transaction-tax fields that don't
- * apply to a booking's resolved role, mirroring `formMapper.ts`'s
- * `mapBookingFormToDb` gating (which only runs for form-entered bookings).
+ * apply to a booking's resolved role, by the same `bookingFieldsForRole`
+ * definition the booking form and `mapBookingFormToDb` use (which only runs
+ * for form-entered bookings).
  * Used on the backup-import and rollback-restore paths, where a booking's raw
  * field values come from a JSON file rather than a role-aware form, so a
  * stray value left over from before the booking type's role changed (or from
@@ -95,25 +97,22 @@ export function applyBookingRoleInvariants(
     booking: BookingDb,
     bookingTypes: Pick<BookingTypeDb, "cID" | "cRole">[]
 ): BookingDb {
-    const role = bookingTypes.find((t) => t.cID === booking.cBookingTypeID)?.cRole;
-    const isStockRelated =
-        role === BOOKING_TYPE_ROLE.BUY ||
-        role === BOOKING_TYPE_ROLE.SELL ||
-        role === BOOKING_TYPE_ROLE.DIVIDEND;
-    const isDividendOrSell = role === BOOKING_TYPE_ROLE.SELL || role === BOOKING_TYPE_ROLE.DIVIDEND;
-    const isBuyOrSell = role === BOOKING_TYPE_ROLE.BUY || role === BOOKING_TYPE_ROLE.SELL;
-    const isBuy = role === BOOKING_TYPE_ROLE.BUY;
+    const fields = bookingFieldsForRole(
+        bookingTypes.find((t) => t.cID === booking.cBookingTypeID)?.cRole
+    );
 
+    // cExDate is left as it is: unlike the form, an import has no default to
+    // put in its place, and a stray ex-date is counted in no total.
     return {
         ...booking,
-        cStockID: isStockRelated ? booking.cStockID : 0,
-        cCount: isStockRelated ? booking.cCount : 0,
-        cMarketPlace: isBuyOrSell ? booking.cMarketPlace : "",
-        cSoli: isDividendOrSell ? booking.cSoli : 0,
-        cTax: isDividendOrSell ? booking.cTax : 0,
-        cSourceTax: isDividendOrSell ? booking.cSourceTax : 0,
-        cFee: isBuyOrSell ? booking.cFee : 0,
-        cTransactionTax: isBuy ? booking.cTransactionTax : 0
+        cStockID: fields.stock ? booking.cStockID : 0,
+        cCount: fields.stock ? booking.cCount : 0,
+        cMarketPlace: fields.marketPlace ? booking.cMarketPlace : "",
+        cSoli: fields.soli ? booking.cSoli : 0,
+        cTax: fields.tax ? booking.cTax : 0,
+        cSourceTax: fields.sourceTax ? booking.cSourceTax : 0,
+        cFee: fields.fee ? booking.cFee : 0,
+        cTransactionTax: fields.transactionTax ? booking.cTransactionTax : 0
     };
 }
 

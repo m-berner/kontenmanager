@@ -10,12 +10,13 @@ import {computed} from "vue";
 import {useI18n} from "vue-i18n";
 
 import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
+import {bookingFieldsForRole} from "@/domain/mapping/bookingFields";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import CreditDebitFieldset from "@/adapters/ui/components/CreditDebitFieldset.vue";
 import ValidationMessage from "@/adapters/ui/components/ValidationMessage.vue";
-import {useBookingForm} from "@/adapters/ui/composables/useForms";
+import {creditDebitPair, useBookingForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
@@ -34,90 +35,19 @@ const STOCK_RULES = [t("validators.stockRules.required")];
 const COUNT_RULES = [t("validators.countRules.required")];
 const RULES = [t("validators.creditDebitFieldset.onlyOnePositive")];
 
-const creditDebitModel = computed({
-  get: () => ({
-    credit: bookingFormData.credit,
-    debit: bookingFormData.debit
-  }),
-  set: (val: { credit: number; debit: number }) => {
-    bookingFormData.credit = val.credit;
-    bookingFormData.debit = val.debit;
-  }
-});
-const taxModel = computed({
-  get: () => ({
-    credit: bookingFormData.taxCredit,
-    debit: bookingFormData.taxDebit
-  }),
-  set: (val) => {
-    bookingFormData.taxCredit = val.credit;
-    bookingFormData.taxDebit = val.debit;
-  }
-});
-const soliModel = computed({
-  get: () => ({
-    credit: bookingFormData.soliCredit,
-    debit: bookingFormData.soliDebit
-  }),
-  set: (val) => {
-    bookingFormData.soliCredit = val.credit;
-    bookingFormData.soliDebit = val.debit;
-  }
-});
-const sourceTaxModel = computed({
-  get: () => ({
-    credit: bookingFormData.sourceTaxCredit,
-    debit: bookingFormData.sourceTaxDebit
-  }),
-  set: (val) => {
-    bookingFormData.sourceTaxCredit = val.credit;
-    bookingFormData.sourceTaxDebit = val.debit;
-  }
-});
-const transactionTaxModel = computed({
-  get: () => ({
-    credit: bookingFormData.transactionTaxCredit,
-    debit: bookingFormData.transactionTaxDebit
-  }),
-  set: (val) => {
-    bookingFormData.transactionTaxCredit = val.credit;
-    bookingFormData.transactionTaxDebit = val.debit;
-  }
-});
-const feeModel = computed({
-  get: () => ({
-    credit: bookingFormData.feeCredit,
-    debit: bookingFormData.feeDebit
-  }),
-  set: (val) => {
-    bookingFormData.feeCredit = val.credit;
-    bookingFormData.feeDebit = val.debit;
-  }
-});
-const selectedBookingTypeRole = computed(
-    () => bookingTypes.items.find((t) => t.cID === bookingFormData.selected)?.cRole
-);
-const isStockBookingType = computed(
-    () =>
-        selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.BUY ||
-        selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.SELL ||
-        selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.DIVIDEND
-);
-const isDividendType = computed(
-    () => selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.DIVIDEND
-);
-const isBuySellType = computed(
-    () =>
-        selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.BUY ||
-        selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.SELL
-);
-const isBuyType = computed(
-    () => selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.BUY
-);
-const isDividendSellType = computed(
-    () =>
-        selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.SELL ||
-        selectedBookingTypeRole.value === BOOKING_TYPE_ROLE.DIVIDEND
+const creditDebitModel = creditDebitPair(bookingFormData, "");
+const taxModel = creditDebitPair(bookingFormData, "tax");
+const soliModel = creditDebitPair(bookingFormData, "soli");
+const sourceTaxModel = creditDebitPair(bookingFormData, "sourceTax");
+const transactionTaxModel = creditDebitPair(bookingFormData, "transactionTax");
+const feeModel = creditDebitPair(bookingFormData, "fee");
+
+/**
+ * Which fields the selected booking type has. The same definition decides what
+ * `mapBookingFormToDb` keeps, so a field hidden here is also cleared on save.
+ */
+const fields = computed(() =>
+    bookingFieldsForRole(bookingTypes.items.find((t) => t.cID === bookingFormData.selected)?.cRole)
 );
 const sortedStocks = computed(() =>
     [...stocks.items].sort((a, b) => a.cCompany.localeCompare(b.cCompany))
@@ -160,7 +90,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
       </v-col>
       <v-col>
         <v-select
-            v-if="isStockBookingType"
+            v-if="fields.stock"
             v-model="bookingFormData.stockId"
             :item-title="INDEXED_DB.STORE.STOCKS.FIELDS.COMPANY"
             :item-value="INDEXED_DB.STORE.STOCKS.FIELDS.ID"
@@ -199,7 +129,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
       </v-col>
       <v-col>
         <v-text-field
-            v-if="isStockBookingType"
+            v-if="fields.stock"
             v-model="bookingFormData.count"
             :label="t('components.dialogs.forms.bookingForm.countLabel')"
             :rules="validationAdapter.countRules(COUNT_RULES)"
@@ -217,7 +147,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
     <v-row dense justify="center">
       <v-col cols="6">
         <v-text-field
-            v-if="isDividendType"
+            v-if="fields.exDate"
             v-model="bookingFormData.exDate"
             :label="t('components.dialogs.forms.bookingForm.exDateLabel')"
             :rules="validationAdapter.isoDateRules(DATE_RULES)"
@@ -233,7 +163,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
       </v-col>
       <v-col>
         <v-select
-            v-if="isBuySellType"
+            v-if="fields.marketPlace"
             v-model="bookingFormData.marketPlace"
             :items="sortedMarkets"
             :label="t('components.dialogs.forms.bookingForm.marketPlaceLabel')"
@@ -252,7 +182,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           (v: number) => validationAdapter.amountRules(v, RULES)
         ]"/>
     </v-row>
-    <v-row v-if="isDividendSellType" dense justify="center">
+    <v-row v-if="fields.tax" dense justify="center">
       <CreditDebitFieldset
           v-model="taxModel"
           :legend="t('components.dialogs.forms.bookingForm.taxLabel')"
@@ -261,7 +191,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           (v: number) => validationAdapter.amountRules(v, RULES)
         ]"/>
     </v-row>
-    <v-row v-if="isDividendSellType" dense justify="center">
+    <v-row v-if="fields.soli" dense justify="center">
       <CreditDebitFieldset
           v-model="soliModel"
           :legend="t('components.dialogs.forms.bookingForm.soliLabel')"
@@ -270,7 +200,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           (v: number) => validationAdapter.amountRules(v, RULES)
         ]"/>
     </v-row>
-    <v-row v-if="isDividendSellType" dense justify="center">
+    <v-row v-if="fields.sourceTax" dense justify="center">
       <CreditDebitFieldset
           v-model="sourceTaxModel"
           :legend="t('components.dialogs.forms.bookingForm.sourceTaxLabel')"
@@ -279,7 +209,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           (v: number) => validationAdapter.amountRules(v, RULES)
         ]"/>
     </v-row>
-    <v-row v-if="isBuySellType" dense justify="center">
+    <v-row v-if="fields.fee" dense justify="center">
       <CreditDebitFieldset
           v-model="feeModel"
           :legend="t('components.dialogs.forms.bookingForm.feeLabel')"
@@ -288,7 +218,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           (v: number) => validationAdapter.amountRules(v, RULES)
         ]"/>
     </v-row>
-    <v-row v-if="isBuyType" dense justify="center">
+    <v-row v-if="fields.transactionTax" dense justify="center">
       <CreditDebitFieldset
           v-model="transactionTaxModel"
           :legend="t('components.dialogs.forms.bookingForm.transactionTaxLabel')"

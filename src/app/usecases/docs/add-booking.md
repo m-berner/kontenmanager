@@ -143,12 +143,13 @@ const bookingData = mapBookingFormToDb(activeAccountId.value, DATE.ISO, records.
 `mapBookingFormToDb` (in `/src/domain/mapping/formMapper.ts`) turns the flat
 `bookingFormData` into a `BookingDb`-shaped object:
 
-- resolves the selected booking type's role once (`roleOf`), then uses it to decide,
-  field by field, whether a value is kept or zeroed — mirroring `BookingForm.vue`'s own
-  visibility gates exactly, so a value left over from a previously-selected type's now
-  hidden field can never sneak into the saved record (e.g. `cFee` is only non-zero for
-  `BUY`/`SELL`, `cTransactionTax` only for `BUY`, `cStockID`/`cCount` only for
-  stock-related types)
+- resolves the selected booking type's role once, and asks
+  `bookingFieldsForRole` (`/src/domain/mapping/bookingFields.ts`) which fields it has; every
+  other field is zeroed. `BookingForm.vue` shows its fields from the same function, so a
+  value left over from a previously-selected type's now hidden field can never sneak into
+  the saved record (e.g. `cFee` is only non-zero for `BUY`/`SELL`, `cTransactionTax` only
+  for `BUY`, `cStockID`/`cCount` only for stock-related types). The import path's
+  `applyBookingRoleInvariants` uses it too
 - collapses each credit/debit pair into one signed field (`debit - credit`)
 - coerces `data.count` through `toNumber()` before it reaches `cCount` — `count` is typed
   `number` but, for the same Vuetify reason as `countRules` above, actually holds a **string** at runtime; without this
