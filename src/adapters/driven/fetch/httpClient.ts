@@ -135,7 +135,14 @@ async function fetchAndRead<T>(
         true,
         {url, timeoutMs: TIMEOUT_MS, reason: "timeout"}
     );
-    const timeoutId = setTimeout(() => controller.abort(timeoutReason), TIMEOUT_MS);
+    // Started when the first host slot is granted, not here: time spent queued
+    // behind MAX_CONCURRENT_PER_HOST is not this request's own time. A 13-stock
+    // page runs in four waves per host, and on a slow host the last wave used
+    // to time out while waiting, reported as failed quotes although the host
+    // answered every request it got. The wait stays bounded: every request
+    // ahead holds its slot for at most its own budget, and a caller abort
+    // still cancels a waiting request.
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     let lastStatus: number | undefined;
     let lastError: unknown;
 
@@ -159,6 +166,7 @@ async function fetchAndRead<T>(
                 // Held for the request and the body read only, not for the
                 // backoff between attempts.
                 const release = await acquireHostSlot(hostOf(url), controller.signal);
+                timeoutId ??= setTimeout(() => controller.abort(timeoutReason), TIMEOUT_MS);
                 let response: Response;
                 try {
                     response = await fetch(url, {

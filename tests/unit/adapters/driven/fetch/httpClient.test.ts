@@ -80,6 +80,42 @@ describe("httpClient", () => {
             expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST);
             expect(fetchMock).not.toHaveBeenCalledWith("https://one.example/late", expect.anything());
         });
+
+        // Queued time used to count against the request's own 30 s budget, so
+        // the last wave of a large page timed out before it was ever sent.
+        it("starts a waiting request's timeout only once it gets a slot", async () => {
+            vi.useFakeTimers();
+            // Like deferredFetches, but a fetch also rejects when its signal
+            // aborts, as the real one does, so a timeout is observable.
+            const pending: Array<() => void> = [];
+            fetchMock.mockImplementation((_url: string, opts: RequestInit) => new Promise<Response>((resolve, reject) => {
+                const signal = opts.signal as AbortSignal;
+                signal.addEventListener("abort", () => reject(signal.reason), {once: true});
+                pending.push(() => resolve({ok: true, status: 200} as Response));
+            }));
+            // The busy requests got their slots at once, so they do time out;
+            // settled up front so those rejections are handled.
+            const busy = Promise.allSettled(Array.from({length: MAX_CONCURRENT_PER_HOST}, (_, i) =>
+                fetchWithRetry(`https://one.example/${i}`, {}, 1)));
+            const waiting = fetchWithRetry("https://one.example/late", {}, 1);
+            let waitingSettled = false;
+            void waiting.then(() => {
+                waitingSettled = true;
+            }, () => {
+                waitingSettled = true;
+            });
+
+            await vi.advanceTimersByTimeAsync(25_000);
+            pending[0]?.();
+            await vi.advanceTimersByTimeAsync(10_000);
+            // 35 s after it was queued, but only 10 s after it got its slot.
+            expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST + 1);
+            expect(waitingSettled).toBe(false);
+
+            pending.forEach((resolve) => resolve());
+            await expect(waiting).resolves.toMatchObject({ok: true});
+            await busy;
+        });
     });
 
     describe("fetchWithRetry", () => {
