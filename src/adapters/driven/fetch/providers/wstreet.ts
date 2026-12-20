@@ -189,13 +189,13 @@ function extractWStreetStockData(doc: Document): FetchResult {
             if (result.min === DEFAULT_VALUE && minMatch?.[1]) result.min = minMatch[1].trim();
         }
 
-        // Never report `cur: ""`. Four of the six providers substitute
+        // Never report `cur: ""`. Every other provider substitutes
         // DEFAULT_CURRENCY for "no marker found at all", and three separate
         // files document why: an empty currency makes `useOnlineStockData` infer
         // USD from a "US" ISIN prefix and divide an EUR-quoted price by the USD
         // rate, corrupting the displayed price, `mChange` and the depot
-        // total with a plausible-looking number. `providerUtils.parseCurrency`
-        // states it as a rule: the fallback "must not be changed to ''".
+        // total with a plausible-looking number. `providerUtils.DEFAULT_CURRENCY`
+        // states it as a rule: never `""` for "no marker found".
         if (result.currency === "") {
             result.currency = DEFAULT_CURRENCY;
         }

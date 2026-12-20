@@ -6,6 +6,16 @@
 
 import {log, toNumber} from "@/domain/utils/utils";
 
+/**
+ * The currency a provider reports when its page carries no currency marker.
+ *
+ * A provider must use this, never `""`, for "no marker found at all": an empty
+ * `cur` lets useOnlineStockData infer USD from a "US" ISIN prefix and divide an
+ * EUR-quoted price by the USD rate, a plausible-looking wrong price in mValue,
+ * mChange and the depot total (see ard.ts's `currencyOf` for the same
+ * reasoning). `detectCurrency` itself returns `""` so callers can tell "found
+ * EUR" from "not known"; the caller substitutes this.
+ */
 export const DEFAULT_CURRENCY = "EUR";
 export const DEFAULT_CURRENCY_SYMBOL = "€";
 export const DEFAULT_VALUE = "0";
@@ -86,9 +96,11 @@ export function calculateMidQuote(bid: string, ask: string, locale?: "de" | "en"
  * @returns ISO currency code or "".
  */
 export function detectCurrency(value: string): string {
-    // Same ordering rules as parseCurrency (see its step comments): explicit
-    // US markers first ("US$" contains "S$"), then the non-US dollar
-    // currencies, and only then a bare "$". This used to be a plain
+    // The order is load-bearing: explicit US markers first ("US$" contains
+    // "S$", so testing SGD first would read every US quote as Singapore
+    // dollars), then the non-US dollar currencies, and only then a bare "$",
+    // which still means USD once every prefixed symbol is consumed. This used
+    // to be a plain
     // `includes("$")`, so "CA$", "A$", "HK$" and "S$" quotes from
     // wstreet/goyax/fnet/ard were all reported as USD and converted with the
     // USD rate — a wrong price instead of an unconverted one.
@@ -106,15 +118,14 @@ export function detectCurrency(value: string): string {
  * bare "$". Checked after the explicit US markers but before the bare-"$"
  * fallback, most specific first.
  *
- * `parseCurrency` used to classify every one of these as USD, via two
+ * Currency detection used to classify every one of these as USD, via two
  * far-too-broad alternatives: `/\bDOLLAR\b/` (matches "Kanadischer Dollar",
- * "Australischer Dollar", …) and a bare `code.includes("$")` (matches "CA$",
- * "A$", "HK$", "S$"). Its caller then — the Aktien-Check provider, removed in
- * 2026-12 when m.aktiencheck.de went offline — fed it RAW whole-cell text from
- * the "Währung" row, which is exactly where such a name appears. No provider
- * calls it at the moment; it stays as the documented rule fnet.ts and
- * wstreet.ts point to, for the next provider that reads a currency name. The misread then reached useOnlineStockData, which
- * divides a "USD" price by the USD/EUR rate: a CAD-quoted stock was silently
+ * "Australischer Dollar", …) and a bare `includes("$")` (matches "CA$", "A$",
+ * "HK$", "S$"). (The `/\bDOLLAR\b/` form lived in `parseCurrency`, which read
+ * raw "Währung"-cell text for the Aktien-Check provider; both were removed in
+ * 2026-12 when m.aktiencheck.de went offline. The spelled-out names in the
+ * patterns below come from it.) The misread then reached useOnlineStockData,
+ * which divides a "USD" price by the USD/EUR rate: a CAD-quoted stock was silently
  * converted with the wrong rate, corrupting mValue, mChange and the depot
  * total with a plausible-looking number and no error.
  *
@@ -135,60 +146,3 @@ const DOLLAR_CURRENCIES: ReadonlyArray<{ code: string; pattern: RegExp }> = [
     {code: "HKD", pattern: /\bHKD\b|HK\$|HONGKONG[- ]?DOLLAR|HONG[- ]KONG[- ]DOLLAR/i},
     {code: "SGD", pattern: /\bSGD\b|S\$|SINGAPUR[- ]?DOLLAR|SINGAPORE[- ]DOLLAR/i}
 ] as const;
-
-/**
- * Parses currency code or symbol from text into a standardized currency code.
- * Returns DEFAULT_CURRENCY when unrecognized.
- *
- * The DEFAULT_CURRENCY fallback for "no marker found at all" is deliberate and
- * must not be changed to "": returning "" would let useOnlineStockData infer USD
- * from a "US" ISIN prefix and wrongly divide an EUR-quoted price by the USD rate
- * — see ard.ts's `currencyOf` for the same reasoning.
- *
- * @param code - Text containing currency information.
- * @returns Standardized currency code, or DEFAULT_CURRENCY when no marker is found.
- */
-export function parseCurrency(code: string): string {
-    const normalized = code.toUpperCase();
-
-    // Step 1 — UNAMBIGUOUS US markers, before the list below.
-    //
-    // This must come first: "US$" contains "S$", so testing SGD first would
-    // classify every US quote as Singapore dollars. (It did — caught by the
-    // existing `parseCurrency("US$")` test. Exactly the substring-collision
-    // class of mistake this whole fix is about, so the ordering is load-bearing,
-    // not stylistic.)
-    if (
-        /\bUSD\b/.test(normalized) ||
-        normalized.includes("US$") ||
-        /US[- ]?DOLLAR/i.test(code)
-    ) {
-        return "USD";
-    }
-
-    // Step 2 — non-US dollar currencies, most specific first. Without this they
-    // fell through to the bare-"$"/"Dollar" test below and were all reported as
-    // USD.
-    for (const {code: isoCode, pattern} of DOLLAR_CURRENCIES) {
-        if (pattern.test(code)) return isoCode;
-    }
-
-    // Step 3 — a bare "$" still means USD. Every prefixed dollar symbol (US$,
-    // CA$, A$, HK$, S$) has been consumed above, and the (former) acheck
-    // symbol extractor emitted a lone "$" for US listings, so dropping this
-    // would have silently reclassified every USD quote as EUR.
-    //
-    // A bare, spelled-out "Dollar" is deliberately NOT accepted: that is exactly
-    // the ambiguous form ("Kanadischer Dollar") this function used to get wrong,
-    // and every US spelling is already covered in step 1. An unlisted dollar
-    // currency therefore falls through to DEFAULT_CURRENCY rather than being
-    // asserted as USD.
-    if (code.includes("$")) {
-        return "USD";
-    }
-    if (/\bEUR\b/.test(normalized) || code.includes("€")) {
-        return "EUR";
-    }
-
-    return DEFAULT_CURRENCY;
-}

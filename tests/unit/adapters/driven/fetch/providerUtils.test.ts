@@ -7,10 +7,8 @@
 import {describe, expect, it} from "vitest";
 import {
     calculateMidQuote,
-    DEFAULT_CURRENCY,
     DEFAULT_VALUE,
-    detectCurrency,
-    parseCurrency
+    detectCurrency
 } from "@/adapters/driven/fetch/providerUtils";
 
 describe("adapters/driven/fetch/providerUtils", () => {
@@ -93,54 +91,15 @@ describe("adapters/driven/fetch/providerUtils", () => {
         it("still reads US$ as USD although it contains S$", () => {
             expect(detectCurrency("US$ 10,00")).toBe("USD");
         });
-    });
 
-    describe("parseCurrency", () => {
-        it("recognizes USD via ISO code, symbol, or the German word 'Dollar'", () => {
-            expect(parseCurrency("USD")).toBe("USD");
-            expect(parseCurrency("US$")).toBe("USD");
-            expect(parseCurrency("US-Dollar")).toBe("USD");
-        });
-
-        it("recognizes EUR via ISO code or symbol", () => {
-            expect(parseCurrency("EUR")).toBe("EUR");
-            expect(parseCurrency("€")).toBe("EUR");
-        });
-
-        it("falls back to DEFAULT_CURRENCY for unrecognized currency text", () => {
-            expect(parseCurrency("GBP")).toBe(DEFAULT_CURRENCY);
-        });
-
-        it("does not classify non-US dollar currencies as USD", () => {
-            // Regression test: `/\bDOLLAR\b/` and a bare `code.includes("$")`
-            // used to swallow every one of these. acheck.ts's
-            // extractAcheckCurrencySymbol returns RAW "Währung"-cell text, so a
-            // "Kanadischer Dollar" listing was reported as USD and
-            // useOnlineStockData then divided its price by the USD/EUR rate —
-            // a wrong mValue, mEuroChange and depot total, silently.
-            expect(parseCurrency("Kanadischer Dollar")).toBe("CAD");
-            expect(parseCurrency("CA$")).toBe("CAD");
-            expect(parseCurrency("Australischer Dollar")).toBe("AUD");
-            expect(parseCurrency("A$")).toBe("AUD");
-            expect(parseCurrency("Hongkong-Dollar")).toBe("HKD");
-            expect(parseCurrency("HK$")).toBe("HKD");
-            expect(parseCurrency("Singapur-Dollar")).toBe("SGD");
-            expect(parseCurrency("NZD")).toBe("NZD");
-        });
-
-        it("still recognizes a bare $ as USD", () => {
-            // acheck's symbol extractor emits a lone "$" for US listings, so the
-            // fix must not reclassify those as EUR. Every prefixed dollar symbol
-            // is consumed by the specific patterns above before this runs.
-            expect(parseCurrency("$")).toBe("USD");
-            expect(parseCurrency("3,00 $")).toBe("USD");
-        });
-
-        it("does not assert USD for an unlisted spelled-out dollar currency", () => {
-            // A bare, spelled-out "Dollar" is the ambiguous form. Falling back to
-            // DEFAULT_CURRENCY is wrong-but-neutral; asserting USD would re-apply
-            // a real FX rate to a currency it does not belong to.
-            expect(parseCurrency("Taiwan-Dollar")).toBe(DEFAULT_CURRENCY);
+        it("recognizes spelled-out non-US dollar names", () => {
+            // Taken over from the removed parseCurrency: a "Kanadischer
+            // Dollar" listing used to be reported as USD and converted with
+            // the USD rate.
+            expect(detectCurrency("Kanadischer Dollar")).toBe("CAD");
+            expect(detectCurrency("Australischer Dollar")).toBe("AUD");
+            expect(detectCurrency("Hongkong-Dollar")).toBe("HKD");
+            expect(detectCurrency("Singapur-Dollar")).toBe("SGD");
         });
     });
 });

@@ -116,8 +116,8 @@ function extractFnetStockData(doc: Document): FetchResult {
         // a US-domiciled stock quoted in EUR on this German page had its
         // price divided by the USD rate — silently, producing a
         // plausible-looking number in `mValue`, `mChange` and the
-        // depot total. `providerUtils.parseCurrency` states the rule
-        // outright: the fallback "must not be changed to ''".
+        // depot total. `providerUtils.DEFAULT_CURRENCY` states the rule:
+        // never `""` for "no marker found".
         const currency = detectCurrency(openPrevString) || DEFAULT_CURRENCY;
         // Used to require a literal trailing "EUR", so a USD-quoted stock never
         // got a 52-week range. Now any 3-letter code is read, and the pair is

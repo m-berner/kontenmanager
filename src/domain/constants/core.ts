@@ -422,8 +422,8 @@ export const CURRENCIES = {
      * `useOnlineStockData`'s divisor chain can consume. Offering a third
      * currency in the account form would produce prices that silently pass
      * through unconverted (`divisor = 1`), which is the failure
-     * `providerUtils.parseCurrency` already documents for scraped CAD/AUD/HKD
-     * quotes. Widen this only together with the rate-fetching side.
+     * `providerUtils`'s `DOLLAR_CURRENCIES` already documents for scraped
+     * CAD/AUD/HKD quotes. Widen this only together with the rate-fetching side.
      *
      * A 70-entry `CODE` map of region -> ISO currency used to sit here. It
      * existed solely to derive the app's currency from the browser locale, which
