@@ -70,19 +70,10 @@ export interface BookingTypeFormData {
  *
  * `fadeOut` and `firstPage` are `boolean`, matching the `v-checkbox` controls
  * that write them (`StockForm.vue`) rather than the `1 | 0` the database column
- * uses. They were declared `1 | 0` — the most precise declaration in this
- * interface and the only one nothing upheld: Vuetify's `v-model` prop is typed
- * `any`, so a click assigned `true`/`false` unchecked, and `UpdateStock`'s
- * `Object.assign` copied a widened `number` off `StockDb` (`Object.assign<T, U>`
- * returns `T & U`; it does not check assignability into `T`). The field
- * therefore held the declared type only by coincidence at initialization.
- *
- * `mapStockFormToDb` converts with `data.fadeOut ? 1 : 0`, so the mapper is
- * where the database's numeric representation is produced — which is what made
- * the mismatch harmless, and what makes `boolean` the honest declaration here.
- * Same blind spot as round 42's `count` (declared `number`, held a string) and
- * round 43's `countRules`: `*FormData` describing what the author intends rather
- * than what Vuetify delivers.
+ * uses. `mapStockFormToDb` converts with `data.fadeOut ? 1 : 0`, so the mapper
+ * is where the database's numeric representation is produced. Declare
+ * `*FormData` fields as what Vuetify actually delivers, not what the database
+ * stores (Vuetify's `v-model` is typed `any`, so TypeScript cannot check it).
  */
 export interface StockFormData {
     id: number;

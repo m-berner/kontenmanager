@@ -25,10 +25,8 @@ export type BookingFieldSet = {
  * Both sides read it: `BookingForm.vue` shows exactly these fields, and
  * `mapBookingFormToDb` keeps exactly these and zeroes the rest. That pairing is
  * what makes a role change safe: a field hidden by switching the booking type
- * is also cleared, not just hidden. Otherwise a stale value from the previous
- * type's now-invisible field would still be saved and counted in the fee/tax
- * totals. The two used to carry their own copies of these rules, kept in step
- * by a comment (W14 step 2).
+ * is also cleared, not just hidden, so a stale value cannot be saved and
+ * counted in the fee/tax totals.
  *
  * An unknown role (no booking type selected, or one not in the account) has
  * none of them.

@@ -44,13 +44,10 @@ export function detectNumberFormat(str: string): "de" | "en" {
         return "en";
     }
 
-    // Exactly one comma: always a German decimal. This used to answer "en"
-    // when more than 3 digits followed the comma, but English grouping puts
+    // Exactly one comma: always a German decimal. English grouping puts
     // EXACTLY 3 digits after every comma, so "1,3105" or "0,12345" can only be
-    // a decimal fraction — read as grouping they became 13105 and 12345. (With
-    // exactly 3 digits, "1,234", it already answered "de"; that is unchanged.)
-    // Tradegate's 4-decimal penny-stock quotes hit this in production, which
-    // is why `tgate.ts` still pins "de" explicitly.
+    // a decimal fraction, and "1,234" is ambiguous and read as German too.
+    // `tgate.ts` still pins "de" explicitly for its 4-decimal quotes.
     if (dotCount === 0 && commaCount === 1) {
         return "de";
     }
@@ -352,13 +349,8 @@ export function utcDate(iso: string): Date {
  * Builds a UTC midnight Date from explicit y/m/d without `Date.UTC`'s
  * two-digit-year remapping.
  *
- * `Date.UTC(year, …)` coerces any year in 0–99 to `1900 + year` (ECMA-262).
- * `DATE.ISO_DATE_REGEX` accepts a four-digit year, so `"0050-01-01"` used to
- * come back as 1950 and `"0004-02-29"` was validated against 1904's calendar
- * rather than year 4's. Unreachable through the `type="date"` pickers, but
- * reachable through a hand-edited backup — `validateBooking`'s `normalizeDate`
- * would then accept and store the misread value.
- *
+ * `Date.UTC(year, …)` coerces any year in 0–99 to `1900 + year` (ECMA-262),
+ * while `DATE.ISO_DATE_REGEX` accepts a four-digit year such as "0050".
  * `setUTCFullYear` performs no such remapping.
  *
  * @param year - Full year (not abbreviated).
@@ -448,21 +440,9 @@ export function compareBookingsNewestFirst(
  * Applies red color for negative values; positive/zero values are left to
  * inherit the active theme's foreground color.
  *
- * The non-negative branch deliberately sets NO color. It used to return
- * `color-black`, a literal `color: black` — but the `dark` theme is fully
- * user-selectable (ThemeSelector renders a radio for every configured theme) and
- * paints surfaces `#23222B`, so every gain became black-on-near-black at roughly
- * 1.2:1 contrast: invisible. Losses stayed red and legible, so a dark-theme user
- * could read only their losses. Inheriting lets Vuetify's on-surface color do the
- * right thing in every theme.
- *
- * This is a domain helper with no say in where its classes land, so staying
- * theme-neutral was the right call independently of any stylesheet — and it has
- * since been vindicated. The neighboring mValue cell *did* rely on style.css
- * hardcoding a light row background in every theme, which let it use
- * `color-black`; when that hardcoding was replaced by a translucent overlay so
- * the tables follow the theme, that cell's color had to be removed too. This
- * helper needed no change.
+ * The non-negative branch deliberately sets NO color: a fixed `color: black`
+ * would be invisible on the dark theme's surfaces. Inheriting lets Vuetify's
+ * on-surface color do the right thing in every theme.
  *
  * @param value - Value to determine CSS class for.
  */

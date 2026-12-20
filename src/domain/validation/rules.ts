@@ -10,9 +10,8 @@ import type {DomainValidationResult} from "@/domain/types";
 /**
  * Expected total character length of an IBAN per ISO 13616 country code.
  *
- * Every country in the SWIFT IBAN registry (89 as of December 2024). The table
- * used to stop at 71, so a valid IBAN from e.g. Vatican City — a SEPA member
- * since 2019 — failed as INVALID_COUNTRY and the account could not be created.
+ * Every country in the SWIFT IBAN registry (89 as of December 2024). A
+ * country missing here fails as INVALID_COUNTRY.
  */
 const IBAN_LENGTH_CODES = {
     AD: 24,
@@ -113,19 +112,9 @@ const RULE_CODES = {
     LUHN_BASE: 10
 } as const;
 
-// A `required(value)` domain validator used to live here. It was removed: the
-// only two importers of this module take `validateIBAN`/`validateISIN`
-// (`validators.ts`) and `validateIBAN`/`validateISIN`/`validateSWIFT`
-// (`validationAdapter.ts`), so nothing in `src/` ever called it — only its own
-// unit test did. `validationAdapter` has its own, unrelated `required()`, which
-// is the one every form actually binds; having a second function of the same
-// name one layer down was an invitation to reach for the wrong one.
-//
-// Note the two also disagreed on the question that matters: the domain one
-// tested `value !== ""` without trimming, so a whitespace-only string passed.
-// That is the defect `validationAdapter.required` was just fixed for.
-// `VALIDATION_CODES.REQUIRED` stays in use — all three validators below return
-// it for a blank input.
+// No `required` validator at this level: `validationAdapter.required` is the
+// one every form binds. `VALIDATION_CODES.REQUIRED` is still returned by all
+// three validators below for a blank input.
 
 /**
  * Validates an International Bank Account Number (IBAN).
@@ -142,15 +131,9 @@ export function validateIBAN(iban: string): DomainValidationResult {
     const expectedLength =
         IBAN_LENGTH_CODES[countryCode as keyof typeof IBAN_LENGTH_CODES];
 
-    // Split out of the length comparison. The two used to be one step
-    // (`cleaned.length !== IBAN_LENGTH_CODES[...]`), so a country absent from
-    // the table produced an `undefined` lookup, failed the comparison, and was
-    // reported as INVALID_LENGTH — telling the user their IBAN was the wrong
-    // length when the real answer is that the country is not supported. No
-    // length is even known for it, so that message could not have been right.
-    //
-    // `validateISIN` already returns INVALID_COUNTRY for exactly this
-    // situation; the two validators simply disagreed.
+    // Checked before the length: a country absent from the table has no known
+    // length, so it is INVALID_COUNTRY, as in `validateISIN`, not
+    // INVALID_LENGTH.
     if (expectedLength === undefined) {
         return {isValid: false, error: VALIDATION_CODES.INVALID_COUNTRY};
     }
@@ -224,19 +207,8 @@ export function validateSWIFT(swift: string): DomainValidationResult {
 
     // This regex is the whole check, and it decomposes exactly as the doc
     // comment describes: `[A-Z]{4}` bank, `[A-Z]{2}` country, `[A-Z0-9]{2}`
-    // location, optional `[A-Z0-9]{3}` branch.
-    //
-    // There used to be three further per-segment checks below it, re-testing
-    // the bank code against `/^[A-Z]{4}$/`, the location code against
-    // `/^[A-Z0-9]{2}$/` and the branch code against `/^[A-Z0-9]{3}$/`, each
-    // returning its own code (INVALID_BANK / INVALID_REGION / INVALID_BRANCH).
-    // Every one of them was already implied by the regex that had just passed,
-    // so none could ever fail and none of those three codes could ever be
-    // returned. They were removed rather than kept as defensive belt-and-braces
-    // because they were not inert documentation: `swiftRules` mapped them to
-    // real translated messages, so the message table advertised a specificity
-    // ("Invalid bank", "Invalid region", "Invalid branch") the validator could
-    // not actually produce. Any malformed BIC reports INVALID_FORMAT.
+    // location, optional `[A-Z0-9]{3}` branch. Any malformed BIC reports
+    // INVALID_FORMAT; per-segment codes would be unreachable after it.
     //
     // Country code presence validates by the regex; a strict membership check
     // against VALID_COUNTRY_CODES is deliberately NOT done, to allow

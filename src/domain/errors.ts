@@ -300,18 +300,9 @@ export function isConfirmDialogBusyError(err: unknown): boolean {
 /**
  * Serializes an error into a plain, log-friendly record.
  *
- * For an {@link AppError} this now also carries `code`, `category` and
- * `context`. It used to return only `{name, message}`, which threw away the
- * whole point of the stable-code table: `message` is derived from `code` via
- * `findErrorMsg`, so the failure was still identifiable, but `context` — the
- * `{storeName, url, tabId, …}` payload each `appError()` call site
- * deliberately attaches — was lost. That is precisely what distinguishes two
- * occurrences of the same error, and this is the serializer on nearly every
- * diagnostic path (transactionManager, taskAdapter, useDialogGuards,
- * appAdapter, browserAdapter).
- *
- * The return type widened from `Record<string, string>` to
- * `Record<string, unknown>` to carry `context`.
+ * For an {@link AppError} this also carries `code`, `category` and `context`:
+ * the `context` payload each `appError()` call site attaches is what tells two
+ * occurrences of the same error apart.
  *
  * @param err - The error to serialize: an `Error`, an `AppError`, or anything else.
  * @returns A record with at least `name` and `message`; `code`, `category` and
@@ -332,11 +323,8 @@ export function serializeError(err: unknown): Record<string, unknown> {
     }
 
     // Reached only when the thrown value is neither an Error nor an AppError —
-    // a thrown string, a rejected plain object, a structured-clone duck. It used
-    // to stamp `name: "AppError"` here, which made the log line indistinguishable
-    // from a genuine AppError whose code lookup had failed, hiding the one detail
-    // this branch actually knows: that it was handed something that is not an
-    // error at all. `thrownType` preserves it.
+    // a thrown string, a rejected plain object, a structured-clone duck.
+    // `thrownType` records that it was not an error at all.
     return {
         name: "UnknownError",
         message: ERROR_DEFINITIONS.UNKNOWN_ERROR.MSG,

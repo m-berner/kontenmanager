@@ -334,11 +334,8 @@ export function getRealizedWinLossByStockId(
             cost += used * lot.costPerShare;
             lot.count -= used;
             remaining -= used;
-            // Discard the lot only once it is used up. This used to compare
-            // against MINIMUM_THRESHOLD (0.1 shares), which threw away real
-            // fractional remainders with their cost: Buy 1.05 for 105, Buy 1
-            // for 200, Sell 1, Sell 1.05 for 315 showed +115 instead of +110,
-            // because the 0.05 shares left in the first lot (cost 5) vanished.
+            // Discard the lot only once it is used up (FLOAT_EPSILON), not below
+            // MINIMUM_THRESHOLD: a real fractional remainder carries real cost.
             if (lot.count <= PORTFOLIO.FLOAT_EPSILON) lots.shift();
         }
 
@@ -576,23 +573,16 @@ export function calculateTotalSum(bookings: BookingDb[]): number {
  * should be shown at all.
  *
  * Gated on the figures themselves (non-zero), not on whether the account is
- * currently marked as a depot account. `cWithDepot` can be switched off on an
- * account that still carries Buy/Sell/Dividend booking types and fee/tax
- * -bearing bookings — turning it off deletes nothing, and a booking's fee/tax
- * fieldsets gate on the type's *role*, not on `cWithDepot`. So a
- * formerly-depot account can still accrue real, non-zero fees and taxes after
- * the toggle. Gating the rows on `isDepot` instead let a toggle change what
- * ShowAccounting's Sum showed without changing {@link calculateTotalSum}'s
- * balance (which subtracts fees+taxes unconditionally, for every account):
- * two totals for the same account, differing by every fee and tax ever
- * booked, with nothing on screen to explain the gap.
+ * currently marked as a depot account: turning `cWithDepot` off deletes
+ * nothing, and a booking's fee/tax fields gate on the type's *role*, so such
+ * an account can still carry fees and taxes. {@link calculateTotalSum}
+ * subtracts them for every account, and this total must agree with it.
  *
  * @param finalSum - The sum of **every** booking-type row, Buy and Sell
  *   included. `ShowAccounting` splits those two out of its paginated body and
  *   pins them below it, but they are still displayed rows and still part of
- *   the total. Reading this as "the non-Buy/Sell rows" (which the wording
- *   here used to invite) and matching the call site to it would drop every
- *   purchase and sale from the sum, and break the identity below.
+ *   the total. Leaving them out would drop every purchase and sale from the
+ *   sum, and break the identity below.
  *
  *   That identity is what makes the figure checkable: `aggregateBookingsPerType`
  *   yields `cCredit - cDebit` per type, so summing all types gives
@@ -710,13 +700,11 @@ export async function initializeRecords(
     );
     storesDB.bookingsDB.forEach((b) => stores.bookings.add(b));
 
-    // Sort bookings
-    // Same NaN-comparator hazard as calculateInvestByStockId's FIFO sort: one
-    // dateless booking used to scramble the whole table's order, not just its own
-    // position.
-    // `cID` breaks same-day ties (see compareBookingsNewestFirst): sorting by
-    // date alone left same-day rows in IndexedDB key order, which is the
-    // reverse of the order a session's own additions get.
+    // Sort bookings, newest first. Same NaN-comparator hazard as
+    // calculateInvestByStockId's FIFO sort: one dateless booking must not
+    // scramble the whole order. `cID` breaks same-day ties (see
+    // compareBookingsNewestFirst), matching the order a session's own
+    // additions get.
     stores.bookings.items.sort(compareBookingsNewestFirst);
 
     // Add default stock entry

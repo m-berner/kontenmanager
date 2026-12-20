@@ -6,9 +6,8 @@
 
 /**
  * The inverse of `formMapper.ts`: a stored record as the form that edits it.
- * The Update dialogs load a record through these. They used to do it inline,
- * each by hand, so nothing checked that a record survives the trip into the
- * form and back unchanged; `recordToForm.test.ts` now does (W14 step 2).
+ * The Update dialogs load a record through these, and `recordToForm.test.ts`
+ * checks that a record survives the trip into the form and back unchanged.
  */
 
 import {CURRENCIES, DATE} from "@/domain/constants";
@@ -80,11 +79,7 @@ export function stockToFormData(stock: StockRecord): StockFormData {
         meetingDay: stock.cMeetingDay,
         quarterDay: stock.cQuarterDay,
         // Converted rather than copied: the DB columns are 1/0 while the form
-        // fields are booleans bound to `v-checkbox`. The dialogs used to copy
-        // with `Object.assign<T, U>`, which returns `T & U` and does not check
-        // assignability into `T`, so the raw number was silently accepted by
-        // TypeScript and left the field holding a number until the first click
-        // replaced it with a boolean.
+        // fields are booleans bound to `v-checkbox`.
         fadeOut: stock.cFadeOut === 1,
         firstPage: stock.cFirstPage === 1,
         url: stock.cURL,

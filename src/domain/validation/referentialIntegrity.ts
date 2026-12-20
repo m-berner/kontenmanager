@@ -9,25 +9,11 @@ import type {BookingDb, BookingTypeDb, StockDb} from "@/domain/types";
 /**
  * The one definition of "is this record set referentially consistent".
  *
- * Three handwritten traversals of this same invariant used to exist, and they
- * disagreed:
- *
- * | Check                         | `cAccountNumberID` | `cStockID` | `cBookingTypeID` | Guards  |
- * | ----------------------------- | ------------------ | ---------- | ---------------- | ------- |
- * | `findExportConsistencyIssues` | yes                | **no**     | **no**           | export  |
- * | `healthChecker.collectStats`  | yes                | **no**     | **no**           | nothing |
- * | `validateForeignKeys`         | yes                | yes        | yes              | import  |
- *
- * The strict one guarded the *inbound* path while the two lenient ones guarded
- * the *outbound* path and the diagnostic. That ordering is backwards, and it is
- * what let the app write a backup file it would later refuse to restore: a
- * dangling `cStockID` (produced by deleting a stock that still had bookings)
- * passed the health check, passed the export, and was only rejected on import —
- * the worst possible moment to find out, and potentially after the original
- * database is gone.
- *
- * All three now call this. Adding a fourth relationship means editing one
- * function rather than remembering three.
+ * Used by the export self-check (`findExportConsistencyIssues`), the backup
+ * validator's `validateForeignKeys` and the health checker, so all three agree
+ * and the app never writes a backup with, say, a dangling `cStockID` that it
+ * would then refuse to restore. Adding a relationship means editing this one
+ * function.
  */
 
 /** The record collections a consistency check reads. */

@@ -325,7 +325,7 @@ export const DATE = {
  * of the oversell check (a sale may exceed the holding by less than this).
  *
  * MINIMUM_THRESHOLD is a deliberate product tolerance of 0.1 *real* shares,
- * not just floating-point residue (decided 2026-12-18, audit finding F6).
+ * not just floating-point residue.
  * Anything that needs genuine residue, such as discarding a used-up FIFO lot,
  * must use FLOAT_EPSILON instead.
  */

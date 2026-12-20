@@ -87,8 +87,7 @@ export function validateBackup(data: unknown): BackupValidationResult {
  *
  * Runs only on export (`verifyExportIntegrity`), on the file about to be
  * written: an export that fails it is refused, so every backup this app writes
- * passes it. The import no longer runs it (since 2026-12-20), because every
- * backup comes from this app's export.
+ * passes it.
  *
  * @param backup - The backup data object containing accounts, stocks, bookings, and booking types to validate.
  * @returns An array of error messages describing any issues found during validation. Returns an empty array if no issues are detected.
@@ -271,20 +270,10 @@ function countUndefinedIds<T extends { cID?: number | null }>(items: T[]): numbe
 /**
  * Counts the records whose `cID` is present but not a positive integer.
  *
- * Only `undefined`/`null` used to be rejected, so a hand-edited or third-party
- * backup could carry `0`, `-3`, `1.5` or `"7"` past every check:
- *
- * - a stock with `cID: 0` collided with the in-memory placeholder stock (id 0)
- *   and was filtered out of `portfolio.active` (`cID > 0`), hiding its bookings;
- * - a booking with `cID: 0` was imported, but every later edit went through
- *   the repositories' `cID > 0` save branch as an ADD, duplicating the record;
- * - a non-numeric id reached IndexedDB as an unusable key and failed with an
- *   opaque `DataError` only after the user had confirmed the destructive wipe;
- * - `"1"` and `1` were not reported as duplicates (`findDuplicates` compares
- *   raw values).
- *
- * Rejecting here stops the import before the confirmation, with a message
- * naming the section — never import the row and report it afterwards.
+ * Such an id breaks the data on its way back in: a stock with `cID: 0`
+ * collides with the in-memory placeholder stock, a booking with `cID: 0` is
+ * saved as a new record on every edit, a non-numeric id is an unusable
+ * IndexedDB key, and `"1"` vs `1` escape the duplicate check.
  *
  * @param items - Records to check; missing ids are left to `countUndefinedIds`.
  * @returns The count of records with a present but invalid `cID`.

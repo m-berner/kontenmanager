@@ -30,11 +30,8 @@ export const createIbanMessages = (
 /**
  * Factory function to create swift rules.
  *
- * One entry per outcome `validateSWIFT` can actually return. It used to
- * allocate eight, five of which (bankCode, countryCode, locationCode,
- * branchCode, test) were wired to validator codes that no input could produce —
- * see the note in `domain/validation/rules.ts`. The corresponding locale keys
- * were removed with them.
+ * One entry per outcome `validateSWIFT` can actually return; keep the two in
+ * step (see the note in `domain/validation/rules.ts`).
  *
  * @param t - Localization function
  * @returns Array of swift validation messages
