@@ -264,8 +264,8 @@ superseded fetch is instead prevented one layer down, by `runtime.stocksPageGene
 - Managed via `connectionManager` → `transactionManager` → `baseRepository`
 - `connectingPromise` in `connectionManager` serialises concurrent `connect()` calls
 - `atomicImport` in `batchOperations` writes multiple stores in one transaction (ACID)
-- Schema migrations live in `migrator.ts`; every migration is guarded with
-  `if (oldVersion < N)` and `if (!store.indexNames.contains(...))` to be idempotent
+- `migrator.ts` creates the stores and indexes (idempotent) and refuses an existing database older than
+  `INDEXED_DB.MIN_SUPPORTED_VERSION`; there are no data migrations (removed 2026-12-20)
 
 ### FIFO Investment Calculation
 

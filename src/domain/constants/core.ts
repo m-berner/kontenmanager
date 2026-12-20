@@ -564,15 +564,13 @@ export const INDEXED_DB = {
             mDeleteable: false
         }
     },
-    // Backups older than the current schema are refused (2026-12-20): the app
-    // has two users, both on 30, so the import no longer converts older
-    // formats (missing `cRole`/`cCurrency`, the pre-30 Credit/Debit pairs).
-    // The IndexedDB migrator is separate and still upgrades a local database.
+    // Older data is refused, both a backup on import and a local IndexedDB on
+    // open (2026-12-20): the app has two users, both on 30, so neither the
+    // import nor `migrator.ts` converts older formats any more. A future
+    // schema change needs its migration written anew.
     MIN_SUPPORTED_VERSION: 30,
-    // 29 adds `cCurrency` to the accounts store (migrator's
-    // `backfillAccountCurrency` stamps EUR onto pre-existing rows).
-    // 30 collapses each of the 5 tax/fee Credit/Debit pairs on a booking into
-    // a single signed field (migrator's `collapseBookingCreditDebitFields`).
+    // 29 added `cCurrency` to accounts; 30 replaced each of the 5 tax/fee
+    // Credit/Debit pairs on a booking with a single signed field.
     CURRENT_VERSION: 30,
     MAX_FILE_SIZE: 64 * 1024 * 1024
 } as const;

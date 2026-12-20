@@ -473,7 +473,9 @@ The extension stores all user data in **IndexedDB** (database name
 `INDEXED_DB.MIN_SUPPORTED_VERSION` is 30, the current version: backups written by older schema versions are rejected
 on import (since 2026-12-20; the import no longer converts older formats), and so are backups from a newer version than
 `CURRENT_VERSION` (this build's field whitelist would silently drop what it added). A local IndexedDB at an older
-version is still upgraded by `migrator.ts`.
+version is refused on open as well: `migrator.ts` has no data migrations any more, only creates the stores and indexes,
+and throws for an existing database below `MIN_SUPPORTED_VERSION`, which aborts the upgrade and leaves it untouched.
+A future schema change needs its migration written anew.
 
 #### Object stores
 
@@ -490,7 +492,7 @@ version is still upgraded by `migrator.ts`.
 database/
 ├── databaseAdapter.ts      ← public API: connect(), disconnect(), getAccountRecords(),
 ├── connectionManager.ts    ← opens / upgrades / closes the IDBDatabase
-├── migrator.ts             ← runs schema migrations on version upgrade
+├── migrator.ts             ← creates stores/indexes; refuses a database older than the minimum
 ├── transactionManager.ts   ← wraps IDB transactions with Promise API
 ├── batchOperations.ts      ← atomic multi-step write operations
 ├── healthChecker.ts        ← integrity checks and repair routines
@@ -519,13 +521,9 @@ Rules that follow from this:
   `{status: "roleConflict"}` rather than saving a second same-role type, because `resolveTypeIdByRole` resolves
   only the first match and bookings under any later duplicate would silently vanish from portfolio, invest, and
   dividend totals. `other` is exempt — arbitrarily many custom types are fine.
-- Schema migration 28 (`backfillBookingTypeRoles` in `migrator.ts`) stamps `cRole` onto pre-existing rows,
-  inferring the legacy role from the old id/name pair. Only the migrator does this; a backup booking type without a
-  valid `cRole` is rejected on import.
-- Schema migration 30 (`collapseBookingCreditDebitFields` in `migrator.ts`) collapses each of the 5 tax/fee
-  Credit/Debit pairs on a booking (`cSoli`, `cTax`, `cFee`, `cSourceTax`, `cTransactionTax`) into the single
-  signed column described below under §12.1 Currency. Lossless, since the two halves were already mutually
-  exclusive per booking.
+- Every booking type carries a valid `cRole`; a backup booking type without one is rejected on import.
+- The 5 tax/fee fields on a booking (`cSoli`, `cTax`, `cFee`, `cSourceTax`, `cTransactionTax`) are single signed
+  columns (since schema 30), described below under §12.1 Currency.
 
 #### Transactions
 

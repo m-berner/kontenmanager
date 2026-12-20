@@ -20,8 +20,7 @@ export function createStockRepository(transactionManager: TransactionManagerCont
     //
     // The `stocks_uk1`/`stocks_uk2` indexes those fields live on are, despite
     // the `uk` prefix, `{unique: false}` and NOT account-scoped (migrator.ts
-    // `createStores`; `migrateStocksAccountScopedUniqueness` demoted them at
-    // schema v27 and moved real uniqueness onto the composite `uk3`/`uk4`,
+    // `createStores`; real uniqueness lives on the composite `uk3`/`uk4`,
     // `[cAccountNumberID, cISIN]` / `[cAccountNumberID, cSymbol]`). Mapping
     // them here advertised a `findBy("cISIN", …)` / `deleteBy("cISIN", …)` that
     // would silently match — or delete — stocks belonging to EVERY account.

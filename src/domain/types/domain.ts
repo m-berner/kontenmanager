@@ -36,10 +36,8 @@ export interface AccountDb {
      * a fetched quote is converted into while the account is active.
      *
      * Required rather than optional, unlike `cIban`: nothing ever omits it on
-     * write, and schema migration 29 (`backfillAccountCurrency`) stamps it onto
-     * every pre-existing row. `validateAccount` defaults an absent or
-     * unsupported value to EUR, so a backup written before this field existed
-     * imports cleanly.
+     * write (it exists since schema 29). `validateAccount` defaults an absent
+     * or unsupported value to EUR.
      *
      * Held on the *account* rather than on each booking on purpose. A brokerage
      * account has one settlement currency, so per-booking would be a finer grain

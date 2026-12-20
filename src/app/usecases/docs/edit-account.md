@@ -60,8 +60,7 @@ active" reports the correct message instead of opening a dialog with nothing to 
    user.
 4. Fills `accountFormData` with `accountToFormData(currentAccount)`
    (`/src/domain/mapping/recordToForm.ts`; round-trip tested), falling back `cCurrency ?? CURRENCIES.EUR`
-   for a record that predates schema migration 29 (which is what normally stamps
-   `cCurrency` onto every row).
+   for a record without one (a handwritten record or a test double; every stored row has it).
 
 ### 3. Editing — `AccountForm.vue` with `:isUpdate="true"`
 

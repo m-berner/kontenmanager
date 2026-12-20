@@ -100,9 +100,8 @@ export function accountToFormData(account: AccountRecord): AccountFormData {
         iban: account.cIban,
         logoUrl: account.cLogoUrl,
         withDepot: account.cWithDepot,
-        // `?? EUR` even though `cCurrency` is declared required: schema migration 29
-        // stamps it onto every stored row, but a row that predates the migration in
-        // some other way (a handwritten record, a test double) would otherwise put
+        // `?? EUR` even though `cCurrency` is declared required: every stored row
+        // has it, but a handwritten record or a test double would otherwise put
         // `undefined` into the select and render it blank.
         currency: account.cCurrency ?? CURRENCIES.EUR
     };

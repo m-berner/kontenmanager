@@ -86,9 +86,7 @@ export function parseCurrency(value: string, locale: string): number {
     // (validationAdapter.ts) never fired on an en-US install: a negative
     // Soll/Haben amount passed validation, was stored verbatim by `formMapper`
     // (`cCredit: data.credit`), and flipped the sign of the collapsed
-    // `debit - credit` tax/fee fields. `migrator.ts`'s
-    // `collapseBookingCreditDebitFields` cites that same `oneOfTwo` guarantee
-    // as what makes its collapse lossless.
+    // `debit - credit` tax/fee fields.
     //
     // U+2212 MINUS SIGN is accepted alongside ASCII "-": some locales' Intl
     // output uses it, and reading it as "no sign" is the same silent error.
