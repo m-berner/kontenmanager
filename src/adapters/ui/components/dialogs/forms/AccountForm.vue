@@ -13,17 +13,16 @@ import type {AccountFormProps} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 import {createIbanMessages, createSwiftMessages} from "@/domain/validation/messages";
 
-import {useAdapters} from "@/adapters/context";
 import {useFavicon} from "@/adapters/ui/composables/useFavicon";
 import {useAccountForm} from "@/adapters/ui/composables/useForms";
 import {useUrl} from "@/adapters/ui/composables/useUrl";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
+import {acceptUnchanged, ibanRules as createIbanRules, swiftRules as createSwiftRules} from "@/adapters/ui/validationAdapter";
 
 const props = defineProps<AccountFormProps>();
 
 const {t} = useI18n();
 const {accountFormData} = useAccountForm();
-const {validationAdapter} = useAdapters();
 const records = useRecordsStore();
 
 const SWIFT_RULES = createSwiftMessages(t);
@@ -59,11 +58,11 @@ const ibanLabel = ref<string>(groupedLabel(accountFormData.iban));
  */
 const swiftRules = computed(() =>
     props.isUpdate
-        ? validationAdapter.acceptUnchanged(
-            validationAdapter.swiftRules(SWIFT_RULES),
+        ? acceptUnchanged(
+            createSwiftRules(SWIFT_RULES),
             () => records.accounts.getById(accountFormData.id)?.cSwift
         )
-        : validationAdapter.swiftRules(SWIFT_RULES)
+        : createSwiftRules(SWIFT_RULES)
 );
 
 /**
@@ -104,7 +103,7 @@ const swiftRules = computed(() =>
 const ibanRules = computed(() =>
     props.isUpdate
         ? []
-        : validationAdapter.ibanRules(IBAN_RULES, (iban) => records.accounts.isDuplicate(iban))
+        : createIbanRules(IBAN_RULES, (iban) => records.accounts.isDuplicate(iban))
 );
 
 const {domain} = useUrl(search);

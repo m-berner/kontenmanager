@@ -13,18 +13,17 @@ import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
 import {bookingFieldsForRole} from "@/domain/mapping/bookingFields";
 import {log} from "@/domain/utils/utils";
 
-import {useAdapters} from "@/adapters/context";
 import CreditDebitFieldset from "@/adapters/ui/components/CreditDebitFieldset.vue";
 import ValidationMessage from "@/adapters/ui/components/ValidationMessage.vue";
 import {creditDebitPair, useBookingForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
+import {amountRules, bookingTypeRules, countRules, isoDateRules, stockRules} from "@/adapters/ui/validationAdapter";
 
 const {t} = useI18n();
 const {bookingFormData} = useBookingForm();
 const {bookingTypes, stocks} = useRecordsStore();
 const {markets} = storeToRefs(useSettingsStore());
-const {validationAdapter} = useAdapters();
 
 const DATE_RULES = [
   t("validators.isoDateRules.required"),
@@ -77,7 +76,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
         <v-text-field
             v-model="bookingFormData.bookDate"
             :label="t('components.dialogs.forms.bookingForm.dateLabel')"
-            :rules="validationAdapter.isoDateRules(DATE_RULES)"
+            :rules="isoDateRules(DATE_RULES)"
             autofocus
             density="compact"
             hide-details="auto"
@@ -96,7 +95,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             :item-value="INDEXED_DB.STORE.STOCKS.FIELDS.ID"
             :items="sortedStocks"
             :label="t('components.dialogs.forms.bookingForm.stockLabel')"
-            :rules="validationAdapter.stockRules(STOCK_RULES)"
+            :rules="stockRules(STOCK_RULES)"
             clearable
             density="compact"
             hide-details="auto"
@@ -116,7 +115,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             :item-value="INDEXED_DB.STORE.BOOKING_TYPES.FIELDS.ID"
             :items="sortedBookingTypes"
             :label="t('components.dialogs.forms.bookingForm.bookingTypeLabel')"
-            :rules="validationAdapter.bookingTypeRules(BOOKING_TYPE_RULES)"
+            :rules="bookingTypeRules(BOOKING_TYPE_RULES)"
             clearable
             density="compact"
             hide-details="auto"
@@ -132,7 +131,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             v-if="fields.stock"
             v-model="bookingFormData.count"
             :label="t('components.dialogs.forms.bookingForm.countLabel')"
-            :rules="validationAdapter.countRules(COUNT_RULES)"
+            :rules="countRules(COUNT_RULES)"
             class="withoutSpinner"
             density="compact"
             hide-details="auto"
@@ -150,7 +149,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             v-if="fields.exDate"
             v-model="bookingFormData.exDate"
             :label="t('components.dialogs.forms.bookingForm.exDateLabel')"
-            :rules="validationAdapter.isoDateRules(DATE_RULES)"
+            :rules="isoDateRules(DATE_RULES)"
             density="compact"
             hide-details="auto"
             required
@@ -178,8 +177,8 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           v-model="creditDebitModel"
           :legend="t('components.dialogs.forms.bookingForm.bookingLabel')"
           :rules="[
-          (v: number) => validationAdapter.amountRules(v, RULES),
-          (v: number) => validationAdapter.amountRules(v, RULES)
+          (v: number) => amountRules(v, RULES),
+          (v: number) => amountRules(v, RULES)
         ]"/>
     </v-row>
     <v-row v-if="fields.tax" dense justify="center">
@@ -187,8 +186,8 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           v-model="taxModel"
           :legend="t('components.dialogs.forms.bookingForm.taxLabel')"
           :rules="[
-          (v: number) => validationAdapter.amountRules(v, RULES),
-          (v: number) => validationAdapter.amountRules(v, RULES)
+          (v: number) => amountRules(v, RULES),
+          (v: number) => amountRules(v, RULES)
         ]"/>
     </v-row>
     <v-row v-if="fields.soli" dense justify="center">
@@ -196,8 +195,8 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           v-model="soliModel"
           :legend="t('components.dialogs.forms.bookingForm.soliLabel')"
           :rules="[
-          (v: number) => validationAdapter.amountRules(v, RULES),
-          (v: number) => validationAdapter.amountRules(v, RULES)
+          (v: number) => amountRules(v, RULES),
+          (v: number) => amountRules(v, RULES)
         ]"/>
     </v-row>
     <v-row v-if="fields.sourceTax" dense justify="center">
@@ -205,8 +204,8 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           v-model="sourceTaxModel"
           :legend="t('components.dialogs.forms.bookingForm.sourceTaxLabel')"
           :rules="[
-          (v: number) => validationAdapter.amountRules(v, RULES),
-          (v: number) => validationAdapter.amountRules(v, RULES)
+          (v: number) => amountRules(v, RULES),
+          (v: number) => amountRules(v, RULES)
         ]"/>
     </v-row>
     <v-row v-if="fields.fee" dense justify="center">
@@ -214,8 +213,8 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           v-model="feeModel"
           :legend="t('components.dialogs.forms.bookingForm.feeLabel')"
           :rules="[
-          (v: number) => validationAdapter.amountRules(v, RULES),
-          (v: number) => validationAdapter.amountRules(v, RULES)
+          (v: number) => amountRules(v, RULES),
+          (v: number) => amountRules(v, RULES)
         ]"/>
     </v-row>
     <v-row v-if="fields.transactionTax" dense justify="center">
@@ -223,8 +222,8 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           v-model="transactionTaxModel"
           :legend="t('components.dialogs.forms.bookingForm.transactionTaxLabel')"
           :rules="[
-          (v: number) => validationAdapter.amountRules(v, RULES),
-          (v: number) => validationAdapter.amountRules(v, RULES)
+          (v: number) => amountRules(v, RULES),
+          (v: number) => amountRules(v, RULES)
         ]"/>
     </v-row>
     <v-row dense justify="center">

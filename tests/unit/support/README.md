@@ -27,8 +27,8 @@ fresh Pinia and the adapters (W14):
 - `mountWithApp(component, {adapters, props, beforeMount, inLayout})`: `beforeMount` runs with
   Pinia active, so stores can be seeded before the component's setup; `inLayout` wraps it in a
   `v-layout` for layout parts such as `v-app-bar`.
-- `createTestAdapters(overrides)`: the real `validationAdapter` and `taskAdapter`, inert stand-ins
-  for the rest.
+- `createTestAdapters(overrides)`: the real `taskAdapter`, inert stand-ins for the rest. The forms
+  import their validation rules directly, so those are always the real ones.
 - `typeInto`, `pickInSelect`, `typeAmount`, `fieldByLabel`: drive fields by their visible label,
   the way a user does, so Vuetify hands the form the same strings it gets in the app. A missing
   label throws, so a hidden field cannot be skipped silently.

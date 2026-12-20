@@ -32,7 +32,6 @@ import type {Adapters} from "@/adapters/driven/types";
 import {provideAdapters} from "@/adapters/context";
 import {createTaskAdapter} from "@/adapters/driven/taskAdapter";
 import {createI18nPlugin} from "@/adapters/ui/plugins/i18n";
-import {createValidationAdapter} from "@/adapters/ui/validationAdapter";
 import {setActiveTestPinia} from "@test/pinia";
 
 /** Browser APIs Vuetify touches that happy-dom does not provide. */
@@ -71,13 +70,12 @@ function stubMissingBrowserApis(): void {
 }
 
 /**
- * Adapters for a mounted component: the real `validationAdapter` (its rules
- * are what the form tests check) and inert stand-ins for the rest. Override
- * whatever the component under test calls.
+ * Adapters for a mounted component: inert stand-ins, except the real
+ * `taskAdapter`. Override whatever the component under test calls. The forms'
+ * validation rules are imported directly, so they are always the real ones.
  */
 export function createTestAdapters(overrides: Partial<Record<keyof Adapters, unknown>> = {}): Adapters {
     return {
-        validationAdapter: createValidationAdapter(),
         // Real: submitGuard's connection check and timeouts run through it. A
         // missing taskAdapter surfaces as "no database connection", not a TypeError.
         taskAdapter: createTaskAdapter(),

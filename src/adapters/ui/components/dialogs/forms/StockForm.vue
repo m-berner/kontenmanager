@@ -16,12 +16,13 @@ import {useAdapters} from "@/adapters/context";
 import {useStockForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
+import {acceptUnchanged, isinRules, required, symbolRules, urlRules} from "@/adapters/ui/validationAdapter";
 
 const props = defineProps<StockFormProps>();
 
 const {t} = useI18n();
 const {stockFormData} = useStockForm();
-const {fetchAdapter, validationAdapter, alertAdapter} = useAdapters();
+const {fetchAdapter, alertAdapter} = useAdapters();
 const settings = useSettingsStore();
 const records = useRecordsStore();
 
@@ -54,15 +55,15 @@ const ISIN_RULES = [
 const storedStock = () => (props.isUpdate ? records.stocks.getById(stockFormData.id) : null);
 
 const isinRulesFor = () => {
-  const rules = validationAdapter.isinRules(ISIN_RULES, (isin) =>
+  const rules = isinRules(ISIN_RULES, (isin) =>
       records.stocks.isDuplicate(isin, props.isUpdate ? stockFormData.id : undefined));
-  return props.isUpdate ? validationAdapter.acceptUnchanged(rules, () => storedStock()?.cISIN) : rules;
+  return props.isUpdate ? acceptUnchanged(rules, () => storedStock()?.cISIN) : rules;
 };
 
 const symbolRulesFor = () => {
-  const rules = validationAdapter.symbolRules(SYMBOL_RULES, (symbol) =>
+  const rules = symbolRules(SYMBOL_RULES, (symbol) =>
       records.stocks.isDuplicateSymbol(symbol, props.isUpdate ? stockFormData.id : undefined));
-  return props.isUpdate ? validationAdapter.acceptUnchanged(rules, () => storedStock()?.cSymbol) : rules;
+  return props.isUpdate ? acceptUnchanged(rules, () => storedStock()?.cSymbol) : rules;
 };
 
 let isinUpdateSeq = 0;
@@ -127,7 +128,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
       <v-text-field
           v-model="stockFormData.company"
           :label="t('components.dialogs.forms.stockForm.companyLabel')"
-          :rules="[validationAdapter.required(t('validators.nameRules.required'))]"
+          :rules="[required(t('validators.nameRules.required'))]"
           variant="outlined"/>
     </v-row>
     <v-row cols="2" sm="2">
@@ -185,7 +186,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
       <v-text-field
           v-model="stockFormData.url"
           :label="t('components.dialogs.forms.stockForm.urlLabel')"
-          :rules="validationAdapter.urlRules(t('validators.urlRules.invalid'))"
+          :rules="urlRules(t('validators.urlRules.invalid'))"
           variant="outlined"/>
     </v-row>
   </v-container>

@@ -16,7 +16,6 @@ import {createFetchAdapter} from "@/adapters/driven/fetchAdapter";
 import {createImportExportAdapter} from "@/adapters/driven/importExportAdapter";
 import {storageAdapter} from "@/adapters/driven/storageAdapter";
 import {createTaskAdapter} from "@/adapters/driven/taskAdapter";
-import {createValidationAdapter} from "@/adapters/ui/validationAdapter";
 
 /**
  * The container as constructed, including infrastructure-only surface.
@@ -57,7 +56,6 @@ export type AdaptersOverrides = Partial<{
     faviconAdapter: ReturnType<typeof createFaviconAdapter>;
     importExportAdapter: ReturnType<typeof createImportExportAdapter>;
     taskAdapter: ReturnType<typeof createTaskAdapter>;
-    validationAdapter: ReturnType<typeof createValidationAdapter>;
     storageAdapter: typeof storageAdapter;
     repositories: RepositoryMap;
     appAdapter: ReturnType<typeof createAppAdapter>;
@@ -73,7 +71,6 @@ export function createAdapters(overrides: AdaptersOverrides = {}) {
     const importExportAdapter =
         overrides.importExportAdapter ?? createImportExportAdapter();
     const taskAdapter = overrides.taskAdapter ?? createTaskAdapter();
-    const validationAdapter = overrides.validationAdapter ?? createValidationAdapter();
     // Bound to a local, like every other adapter here. `storageAdapter` used to
     // be referenced bare in both places below, so `createAdapters({storageAdapter:
     // fake})` type-checked, was accepted, and handed back the real
@@ -99,7 +96,6 @@ export function createAdapters(overrides: AdaptersOverrides = {}) {
         storageAdapter: storage,
         importExportAdapter,
         taskAdapter,
-        validationAdapter,
         appAdapter,
         alertAdapter,
         repositories,

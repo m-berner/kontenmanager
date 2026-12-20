@@ -71,7 +71,7 @@ rules with this account excluded from the duplicate check":
 
 ```ts
 const ibanRules = computed(() =>
-    props.isUpdate ? [] : validationAdapter.ibanRules(IBAN_RULES, (iban) => records.accounts.isDuplicate(iban))
+    props.isUpdate ? [] : createIbanRules(IBAN_RULES, (iban) => records.accounts.isDuplicate(iban))
 );
 ```
 

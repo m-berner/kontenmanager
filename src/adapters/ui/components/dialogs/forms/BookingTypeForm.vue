@@ -13,16 +13,15 @@ import {INDEXED_DB} from "@/domain/constants";
 import type {BookingTypeFormProps} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
-import {useAdapters} from "@/adapters/context";
 import {useBookingTypeForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
+import {nameRules} from "@/adapters/ui/validationAdapter";
 
 const props = defineProps<BookingTypeFormProps>();
 
 const {t} = useI18n();
 const records = useRecordsStore();
 const {bookingTypeFormData} = useBookingTypeForm();
-const {validationAdapter} = useAdapters();
 
 const NAME_RULES = [
   t("validators.nameRules.required"),
@@ -87,7 +86,7 @@ log("COMPONENTS DIALOGS FORMS BookingTypeForm: setup");
       :counter="32"
       :label="t(`components.dialogs.${props.mode}BookingType.title`)"
       :placeholder="t('components.dialogs.addBookingType.placeholder')"
-      :rules="validationAdapter.nameRules(NAME_RULES)"
+      :rules="nameRules(NAME_RULES)"
       density="compact"
       variant="outlined"/>
 </template>
