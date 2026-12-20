@@ -40,29 +40,102 @@ describe("browserAdapter.writeBufferToFile", () => {
         vi.restoreAllMocks();
     });
 
+    type Change = { id: number; state?: { current: string }; error?: { current: string } };
+    const emit = (change: Change): void => {
+        for (const listener of [...onChangedListeners]) listener(change);
+    };
+    /** Lets the awaited `downloads.download()` resolve and register the id. */
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
     it("ignores onChanged events for other downloads", async () => {
         const adapter = createBrowserAdapter();
-        await adapter.writeBufferToFile("{}", "backup.json");
+        const written = adapter.writeBufferToFile("{}", "backup.json");
+        await flush();
 
         expect(onChangedListeners).toHaveLength(1);
 
         // An unrelated download (different id) completing must not revoke
-        // this call's blob URL.
-        onChangedListeners[0]({id: 999, state: {current: "complete"}});
+        // this call's blob URL, nor settle this call.
+        emit({id: 999, state: {current: "complete"}});
 
         expect(revokeObjectURLMock).not.toHaveBeenCalled();
         expect(onChangedListeners).toHaveLength(1);
+
+        emit({id: 42, state: {current: "complete"}});
+        await expect(written).resolves.toBe(true);
     });
 
-    it("revokes the blob URL and removes the listener once its own download completes", async () => {
+    it("resolves true and releases the blob URL once its own download completes", async () => {
         const adapter = createBrowserAdapter();
-        await adapter.writeBufferToFile("{}", "backup.json");
+        const written = adapter.writeBufferToFile("{}", "backup.json");
+        await flush();
 
         expect(downloadMock).toHaveBeenCalledTimes(1);
-        onChangedListeners[0]({id: 42, state: {current: "complete"}});
+        emit({id: 42, state: {current: "complete"}});
 
+        await expect(written).resolves.toBe(true);
         expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:mock-url");
         expect(onChangedListeners).toHaveLength(0);
+    });
+
+    it("does not resolve while the download is still in progress", async () => {
+        const adapter = createBrowserAdapter();
+        let settled = false;
+        void adapter.writeBufferToFile("{}", "backup.json").then(() => {
+            settled = true;
+        });
+        await flush();
+        emit({id: 42, state: {current: "in_progress"}});
+        await flush();
+
+        expect(settled).toBe(false);
+    });
+
+    it("sees a completion that arrives before the download id is known", async () => {
+        downloadMock.mockImplementationOnce(async () => {
+            emit({id: 42, state: {current: "complete"}});
+            return 42;
+        });
+        const adapter = createBrowserAdapter();
+
+        await expect(adapter.writeBufferToFile("{}", "backup.json")).resolves.toBe(true);
+        expect(onChangedListeners).toHaveLength(0);
+    });
+
+    // The download started, but the file was never written: it must not count
+    // as a backup (the export date drives the backup reminder).
+    it("throws when its download is interrupted", async () => {
+        const adapter = createBrowserAdapter();
+        const written = adapter.writeBufferToFile("{}", "backup.json");
+        await flush();
+        emit({id: 42, state: {current: "interrupted"}, error: {current: "FILE_NO_SPACE"}});
+
+        await expect(written).rejects.toMatchObject({context: {reason: "FILE_NO_SPACE"}});
+        expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:mock-url");
+        expect(onChangedListeners).toHaveLength(0);
+    });
+
+    it("resolves false when the user cancels the download in the downloads panel", async () => {
+        const adapter = createBrowserAdapter();
+        const written = adapter.writeBufferToFile("{}", "backup.json");
+        await flush();
+        emit({id: 42, state: {current: "interrupted"}, error: {current: "USER_CANCELED"}});
+
+        await expect(written).resolves.toBe(false);
+    });
+
+    it("resolves false when the download never finishes", async () => {
+        vi.useFakeTimers();
+        try {
+            const adapter = createBrowserAdapter();
+            const written = adapter.writeBufferToFile("{}", "backup.json");
+            await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+            await expect(written).resolves.toBe(false);
+            expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:mock-url");
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     // Firefox rejects with this text when the user cancels the "Save as"

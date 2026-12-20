@@ -128,6 +128,11 @@ right now.
    canceling it makes `downloads.download()` reject with "Download canceled by the user",
    which `writeBufferToFile` turns into a `false` result (blob URL released), so the usecase
    returns `{cancelled: true}` — the user's decision, not an export error.
+   `writeBufferToFile` resolves only when `downloads.onChanged` reports the download as
+   `complete`, not when it starts. An `interrupted` download (disk full, folder not
+   writable) throws `USE_BROWSER.J`, so a file that was never written is not recorded as a
+   backup (§6). A cancel from the downloads panel (`USER_CANCELED`), and a download still
+   unfinished after 10 minutes, give `false` like a canceled "Save as" dialog.
 
 ### 5. Confirmation callbacks — the same busy-dialog handling as everywhere else
 

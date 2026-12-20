@@ -89,7 +89,10 @@ export interface BookingTypeRepositoryPort {
 
 export interface BrowserPort {
     manifest: () => { version: string };
-    /** Resolves `false` when the user canceled the "Save as" dialog. */
+    /**
+     * Resolves `true` once the download has completed, `false` when the user
+     * canceled it (or it never finished); throws when it was interrupted.
+     */
     writeBufferToFile: (_buffer: string, _filename: string) => Promise<boolean>;
 }
 

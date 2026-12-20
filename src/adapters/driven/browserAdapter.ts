@@ -39,6 +39,12 @@ const INTERRUPTED: EventTypes = "interrupted";
  */
 const MAX_DOWNLOAD_LIFETIME_MS = 10 * 60 * 1000;
 
+/** How an export download ended, as `downloads.onChanged` reports it. */
+type DownloadEnd =
+    | { state: "complete" }
+    | { state: "interrupted"; reason?: string }
+    | { state: "unfinished" };
+
 export type BrowserAdapter = ReturnType<typeof createBrowserAdapter>;
 
 export function createBrowserAdapter() {
@@ -413,9 +419,17 @@ async function windowsUpdate(
  *
  * @param buffer - The string content to save.
  * @param filename - The target filename.
- * @returns `true` once the download has started, `false` if the user canceled
- *   the "Save as" dialog.
- * @throws {AppError} If the filename is empty or the browser API call fails.
+ * Resolves only when the download has finished. `downloads.download()`
+ * resolves as soon as the download has *started*, and a download that then
+ * fails (disk full, folder not writable, file locked) used to be reported as
+ * a written backup: the export date was recorded, so the backup reminder
+ * stayed silent for 30 days although no backup existed.
+ *
+ * @returns `true` once the file has been written; `false` if the user canceled
+ *   the "Save as" dialog or the download, or if the download never finished
+ *   within {@link MAX_DOWNLOAD_LIFETIME_MS} (not known to be written).
+ * @throws {AppError} If the filename is empty, the browser API call fails, or
+ *   the download is interrupted for any reason other than a user cancel.
  */
 async function writeBufferToFile(
     buffer: string,
@@ -443,15 +457,17 @@ async function writeBufferToFile(
     // it resolves are remembered and re-checked once it does.
     let downloadId: number | undefined;
     let finished = false;
-    const terminalBeforeIdKnown = new Set<number>();
+    const terminalBeforeIdKnown = new Map<number, DownloadEnd>();
+    let settle: (_end: DownloadEnd) => void = () => undefined;
+    const ended = new Promise<DownloadEnd>((resolve) => {
+        settle = resolve;
+    });
 
     // Backstop for the case the listener cannot cover: a download that never
     // reaches a terminal state at all — paused and never resumed, or still in
-    // progress when the page goes away. `cleanup` previously ran only from
-    // `onDownloadChange` (on complete/interrupted) or from the catch below, so
-    // those left the blob URL alive holding the ENTIRE serialized database in
-    // memory, with the listener attached for the page's lifetime, once per
-    // export.
+    // progress when the page goes away. Without it the blob URL would stay
+    // alive holding the ENTIRE serialized database in memory, with the
+    // listener attached for the page's lifetime, once per export.
     //
     // The timeout is deliberately generous. A blob URL is local — the browser
     // reads it off the object store, not the network — so a download still
@@ -467,26 +483,35 @@ async function writeBufferToFile(
         browser.downloads.onChanged.removeListener(onDownloadChange);
     };
 
-    function onPageHide(): void {
+    const finish = (end: DownloadEnd): void => {
         cleanup();
+        settle(end);
+    };
+
+    function onPageHide(): void {
+        finish({state: "unfinished"});
     }
 
     function onDownloadChange(
         change: browser.downloads._OnChangedDownloadDelta
     ): void {
-        const isTerminal =
-            change.state?.current === COMPLETE ||
-            change.state?.current === INTERRUPTED;
-        if (!isTerminal) return;
+        let end: DownloadEnd;
+        if (change.state?.current === COMPLETE) {
+            end = {state: "complete"};
+        } else if (change.state?.current === INTERRUPTED) {
+            end = {state: "interrupted", reason: change.error?.current};
+        } else {
+            return;
+        }
 
         // Only react to this call's own download — the listener fires for every
         // download in the browser, and reacting to another one would revoke this
         // blob URL while its download is still in flight.
         if (downloadId === undefined) {
-            terminalBeforeIdKnown.add(change.id);
+            terminalBeforeIdKnown.set(change.id, end);
             return;
         }
-        if (change.id === downloadId) cleanup();
+        if (change.id === downloadId) finish(end);
     }
 
     const lifetimeTimer = setTimeout(() => {
@@ -495,7 +520,7 @@ async function writeBufferToFile(
             {filename, downloadId},
             "warn"
         );
-        cleanup();
+        finish({state: "unfinished"});
     }, MAX_DOWNLOAD_LIFETIME_MS);
 
     browser.downloads.onChanged.addListener(onDownloadChange);
@@ -506,8 +531,6 @@ async function writeBufferToFile(
             url: blobUrl,
             filename
         });
-        if (terminalBeforeIdKnown.has(downloadId)) cleanup();
-        return true;
     } catch (err) {
         cleanup();
         // With Firefox set to "Always ask where to save files", the download
@@ -527,4 +550,27 @@ async function writeBufferToFile(
             {filename, originalError: serializeError(err)}
         );
     }
+
+    // Terminal states seen before the id was known are re-checked now.
+    const early = terminalBeforeIdKnown.get(downloadId);
+    if (early) finish(early);
+
+    const end = await ended;
+    if (end.state === "complete") return true;
+    if (end.state === "unfinished") {
+        log("SERVICES browser: download not known to be written", {filename, downloadId}, "warn");
+        return false;
+    }
+    // Canceled from the downloads panel: the same decision as canceling the
+    // "Save as" dialog above.
+    if (end.reason === "USER_CANCELED") {
+        log("SERVICES browser: download canceled by the user", {filename}, "info");
+        return false;
+    }
+    throw appError(
+        ERROR_DEFINITIONS.USE_BROWSER.J.CODE,
+        ERROR_CATEGORY.BROWSER_API,
+        true,
+        {filename, reason: end.reason ?? "interrupted"}
+    );
 }
