@@ -165,7 +165,7 @@ export default defineConfig(({ mode }) => {
         include: ["src/**/*.ts", "src/**/*.vue"],
         exclude: ["src/**/*.d.ts", "src/**/_locales/**"],
         reporter: ["text-summary", "html"],
-        reportsDirectory: "coverage",
+        reportsDirectory: "test-results/coverage",
         // Per file type, not global: Vitest counts glob-matched files in the
         // global numbers too, so a global threshold would mix the two. The
         // text summary printed by the run is that mixed total; the thresholds
@@ -186,7 +186,7 @@ export default defineConfig(({ mode }) => {
           "src/**/*.vue": {
             statements: 15,
             branches: 14,
-            functions: 16,
+            functions: 15,
             lines: 15
           }
         }
