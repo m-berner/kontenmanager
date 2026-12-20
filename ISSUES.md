@@ -124,14 +124,6 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 - **Direction:** Record the last export date and remind after N days or N new bookings;
   optionally write a rolling backup through the `downloads` permission the app already has.
 
-### W2 — Import replaces the whole database (Medium, Verified)
-
-- **Where:** [`/src/app/usecases/backup/import.ts`](/src/app/usecases/backup/import.ts) (the
-  wipe confirmation and atomic replace).
-- **Weakness:** A restore is all or nothing. Restoring last month's backup to recover one
-  deleted account also discards every booking entered since, in all accounts. There is no way
-  to import one account, or to merge.
-- **Direction:** Offer a per-account restore from a backup file, using the same validation.
 
 ### W4 — Deletions are permanent (Low, Verified)
 
@@ -179,12 +171,6 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
   page. Together with the browser's own identifiers, a provider can see the composition of the
   portfolio. Inherent to scraping public pages; the privacy page should state it plainly, and a
   "fetch quotes only on demand" mode would reduce it.
-
-### W7 — No encryption at rest (Low, Verified)
-
-- IndexedDB data and the exported JSON backup are plain text. Anyone with access to the
-  profile or a backup file can read every account. An optional passphrase for exports would
-  cover the most exposed copy.
 
 ### W21 — All host permissions required up front (Info, Verified)
 
@@ -297,12 +283,6 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 
 ## Testing & tooling
 
-### W13 — e2e not in CI (Low, Verified)
-
-- [`/.github/workflows/ci.yml`](/.github/workflows/ci.yml) runs `npm run check`, both builds
-  and `addons-linter`, not `test:e2e`. The e2e suite runs only when started by hand, and 2026
-  shows long stretches without a run (e.g. rounds 23–40).
-
 ### W14 — Components barely unit-tested (Low, Verified)
 
 - Only three unit test files mount anything; dialogs and views are covered by e2e alone. The
@@ -342,7 +322,6 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 - Side fix: under coverage, with the mounted Vuetify tests running in parallel,
   `architecture.test.ts` sometimes passed the 5 s timeout. It walked and parsed `src/` once
   per test. Now it parses once, takes milliseconds per test, and has an explicit timeout.
-
 
 ### W15 — No coverage measurement (Low, Verified)
 
