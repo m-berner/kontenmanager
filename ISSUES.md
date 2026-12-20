@@ -308,6 +308,15 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 - Only three unit test files mount anything; dialogs and views are covered by e2e alone. The
   2026-08 finding that form validation had never run in any of the 8 dialogs is the kind of
   defect this lets through.
+- **Step 1 started (2026-12-20):** form contract tests with real Vuetify.
+  `tests/unit/support/mount.ts` mounts a component with real Vuetify, i18n, Pinia and the
+  real validation and task adapters. Its helpers type strings into fields by label, the way
+  a user does. Pilot: `AddBooking.test.ts` (9 tests) and `UpdateBooking.test.ts` (5). Both
+  2026 count bugs were put back one at a time to check: the `typeof v === "number"` count
+  rule and the string `cCount` from the mapper each fail 2 tests. The test config now loads
+  the Vue and Vuetify plugins, so coverage includes `.vue` files under their own threshold
+  (12% today). `.ts` keeps its old one.
+  Next: AccountForm, BookingTypeForm and StockForm with their dialogs.
 
 ### W15 — No coverage measurement (Low, Verified)
 

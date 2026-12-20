@@ -132,6 +132,13 @@ export default defineConfig(({ mode }) => {
 
   const testConfig = {
     cacheDir: "test-app/node_modules/.vite",
+    // The same two plugins the app build uses, so a unit test can mount a real
+    // .vue component with Vuetify's components auto-imported (W14: see
+    // tests/unit/support/mount.ts). They only act on files a test imports.
+    plugins: [
+      vue(),
+      vuetify({ autoImport: true })
+    ],
     test: {
       globals: true,
       environment: "happy-dom",
@@ -153,17 +160,35 @@ export default defineConfig(({ mode }) => {
       // coverage noticeably fails the run instead of going unnoticed.
       coverage: {
         provider: "v8",
-        // .ts only: v8 cannot parse a raw .vue file that no unit test loads
-        // (47 PARSE_ERRORs), and the components are covered by the e2e suite.
-        include: ["src/**/*.ts"],
+        // .vue files are included since the test config loads the Vue plugin
+        // (before that, v8 could not parse a .vue file no test loaded: 47
+        // PARSE_ERRORs). They get their own, lower thresholds below.
+        include: ["src/**/*.ts", "src/**/*.vue"],
         exclude: ["src/**/*.d.ts", "src/**/_locales/**"],
         reporter: ["text-summary", "html"],
         reportsDirectory: "coverage",
+        // Per file type, not global: Vitest counts glob-matched files in the
+        // global numbers too, so a global threshold would mix the two. The
+        // text summary printed by the run is that mixed total; the thresholds
+        // below are what is enforced.
         thresholds: {
-          statements: 86,
-          branches: 80,
-          functions: 86,
-          lines: 87
+          "src/**/*.ts": {
+            statements: 86,
+            branches: 80,
+            functions: 86,
+            lines: 87
+          },
+          // Components (W14). Separate and lower: only a few are mounted in
+          // unit tests yet. Set just below the numbers measured when this was
+          // added (2026-12-20: 12.1% statements, 10.0% branches, 12.3%
+          // functions, 12.3% lines, with BookingForm/AddBooking/UpdateBooking
+          // mounted), so it can only rise as more forms get mounted.
+          "src/**/*.vue": {
+            statements: 12,
+            branches: 9.5,
+            functions: 12,
+            lines: 12
+          }
         }
       }
     }
