@@ -75,21 +75,35 @@ function getAllImports(file: string, text: string): string[] {
     return getImportSpecifiers(text, file);
 }
 
-describe("Architecture", () => {
+/**
+ * Imports of every non-test `.ts`/`.vue` file under src/, parsed once and
+ * shared by the tests below; each used to walk and parse the tree itself.
+ */
+const importsByFile: Map<string, string[]> = new Map(
+    walkFiles("src", [".ts", ".vue"])
+        .filter((file) => !isTestFile(file))
+        .map((file) => [norm(file), getAllImports(file, readFileSync(file, "utf8"))])
+);
+
+/** The parsed files under `root` (a src/-relative path, forward slashes). */
+const filesUnder = (root: string, ext?: string) =>
+    [...importsByFile.entries()].filter(([file]) => file.startsWith(`${root}/`) && (!ext || file.endsWith(ext)));
+
+// The file walk and parse take ~0.5s alone, but several seconds when the whole
+// suite runs under coverage next to the mounted Vuetify tests, which once
+// pushed the default 5s timeout. It is not a hang detector, so it gets room.
+describe("Architecture", {timeout: 30_000}, () => {
     it("UI code must not import concrete driven services (except types)", () => {
         const uiRoots = ["src/adapters/ui/components", "src/adapters/ui/views", "src/adapters/ui/composables", "src/adapters/ui/plugins"];
         const bad: string[] = [];
 
         for (const root of uiRoots) {
-            for (const file of walkFiles(root, [".ts", ".vue"])) {
-                if (isTestFile(file)) continue;
-                const text = readFileSync(file, "utf8");
-
-                for (const spec of getAllImports(file, text)) {
+            for (const [file, imports] of filesUnder(root)) {
+                for (const spec of imports) {
                     if (!spec.startsWith("@/adapters/driven/")) continue;
                     const servicePath = spec.slice("@/adapters/driven/".length);
                     if (servicePath === "types") continue;
-                    bad.push(`${norm(file)} -> ${spec}`);
+                    bad.push(`${file} -> ${spec}`);
                 }
             }
         }
@@ -98,15 +112,11 @@ describe("Architecture", () => {
     });
 
     it("Only entrypoints/driven may import the DI container", () => {
-        const files = walkFiles("src", [".ts", ".vue"]);
         const bad: string[] = [];
 
-        for (const file of files) {
-            if (isTestFile(file)) continue;
-            const text = readFileSync(file, "utf8");
-            if (!getAllImports(file, text).includes("@/adapters/container")) continue;
+        for (const [n, imports] of importsByFile) {
+            if (!imports.includes("@/adapters/container")) continue;
 
-            const n = norm(file);
             if (
                 n.startsWith("src/adapters/container") ||
                 n.startsWith("src/adapters/driven/") ||
@@ -123,15 +133,10 @@ describe("Architecture", () => {
     });
 
     it("Usecases must not import Vue, Pinia, or the adapters layer", () => {
-        const files = walkFiles("src/app/usecases", [".ts"]);
         const bad: string[] = [];
 
-        for (const file of files) {
-            if (isTestFile(file)) continue;
-            const text = readFileSync(file, "utf8");
-            const n = norm(file);
-
-            for (const spec of getAllImports(file, text)) {
+        for (const [n, imports] of filesUnder("src/app/usecases", ".ts")) {
+            for (const spec of imports) {
                 if (spec === "vue" || spec.startsWith("vue/")) bad.push(`${n} imports vue -> ${spec}`);
                 if (spec === "pinia" || spec.startsWith("pinia/")) bad.push(`${n} imports pinia -> ${spec}`);
 
