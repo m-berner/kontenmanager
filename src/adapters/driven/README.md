@@ -56,12 +56,12 @@ Thin orchestrator for all external network requests. Provider-specific scraping 
   for that portal. `wstreetMaterials.ts` and `wstreetIndexes.ts` are a separate pair: the opt-in wallstreet-online.de
   source for `settings.marketDataService` (shared by commodity prices and index levels — see
   `/src/README.md`'s "Fetch Adapter & Online Data" section), a different shape (name/value pairs, no currency
-  conversion) than the six quote fetchers.
+  conversion) than the five quote fetchers.
 - **HTTP utilities** (`fetch/httpClient.ts`): `fetchWithRetry` (timeout + exponential backoff), `fetchWithCache`,
   `fetchTextWithCacheFollowRedirect`, `parseHTML`.
 - **Cache** (`fetch/httpCache.ts`): In-memory TTL cache shared across all providers.
 - **Shared helpers** (`fetch/providerUtils.ts`): Constants (`DEFAULT_VALUE`, `DEFAULT_CURRENCY`,
-  `DEFAULT_CURRENCY_SYMBOL`) and pure helpers (`detectCurrency`, `parseCurrency`, `calculateMidQuote`) used across
+  `DEFAULT_CURRENCY_SYMBOL`) and pure helpers (`detectCurrency`, `calculateMidQuote`) used across
   providers.
 
 ### 🖼️ `faviconAdapter.ts` (`faviconAdapter`)
