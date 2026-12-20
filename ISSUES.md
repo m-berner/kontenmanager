@@ -25,13 +25,13 @@ normal use, **Medium** hurts a common workflow, **Low** is a real but limited we
 |---|----------|-----|------|----------|--------|
 | W1 | High | Reasoned | data safety | The only copy of all data lives in the browser profile, with no automatic backup or backup reminder | Fixed |
 | W2 | Medium | Verified | data safety | Import replaces the whole database; there is no merge and no per-account restore | Deferred (feature) |
-| W3 | Medium | Verified | market data | Every quote, date, index, commodity and FX rate comes from scraping HTML on 9 sites | Accepted |
+| W3 | Medium | Verified | market data | Every quote, date, index, commodity and FX rate comes from scraping HTML on 8 sites | Accepted |
 | W4 | Low | Verified | data safety | Deleting an account, booking or stock is permanent: no undo, no trash | Fixed |
 | W5 | Low | Verified | data safety | Opening the database after downgrading the extension fails with a generic error and a Retry that can never work | Fixed |
 | W6 | Low | Verified | privacy | Each quote and date lookup tells a third-party site which ISINs you hold | Fixed (disclosed on the privacy page) |
 | W7 | Low | Verified | privacy | Data is not encrypted at rest, and the backup file is plain JSON | Partly fixed (privacy note); encryption deferred |
 | W8 | Low | Verified | market data | One FX source (fx-rate.net); if it fails, quotes are shown unconverted | Accepted |
-| W9 | Low | Verified | market data | finanzen.net is still offered everywhere though it blocks the extension | Accepted |
+| W9 | Low | Verified | market data | finanzen.net is still offered everywhere though it blocks the extension | Fixed (removed) |
 | W10 | Low | Verified | currency | Accounts can only be in EUR or USD | Deferred (feature) |
 | W11 | Low | Verified | market data | A quote's currency is guessed from page text; an undetected currency is not converted | Accepted |
 | W12 | Low | Verified | performance | `portfolio.active` costs O(stocks × bookings) and is recomputed after every quote write | Fixed |
@@ -48,7 +48,7 @@ normal use, **Medium** hurts a common workflow, **Low** is a real but limited we
 | W23 | Info | Reasoned | market data | Quote requests have no global concurrency limit or per-host pacing | Fixed |
 | W24 | Info | Verified | performance | The HTTP cache is in memory only, so every app start refetches everything | Accepted |
 | W25 | Info | Reasoned | performance | The whole active account is held in memory | Accepted |
-| W26 | Info | Verified | market data | Dates come from only two sources | Accepted |
+| W26 | Info | Verified | market data | Dates come from only two sources (one since W9) | Accepted |
 | W27 | Info | Verified | UX | Adding a currency pair now needs a working connection | Kept (earlier decision) |
 | W28 | Info | Verified | UX | Switching a depot off hides that account's remaining stocks | Kept (earlier decision) |
 | W29 | Info | Verified | UX | Only one app tab: two accounts cannot be viewed side by side | Kept (earlier decision) |
@@ -102,6 +102,7 @@ and CI (run 50618366569) passed with 36/36 e2e tests. `test:e2e` was not run loc
 | W15 | `npm run test:coverage` (v8), thresholds just below the measured values; CI runs the unit tests under it. Since W14, `.vue` files are measured too, under their own lower threshold. | local run |
 | W23 | At most 4 concurrent requests per host; a slot is held for the request and body read only, and a waiting request can be aborted. | httpClient tests (cap, host independence, abort while waiting) |
 | W30 | The help text already documented Ctrl+Alt+R but said it resets "all the extension's data"; it resets settings only (accounts, bookings and stocks stay). Corrected in de/en. | e2e test `keyboardShortcut` documents the real scope |
+| W9 | finanzen.net removed completely: quote provider, dates source and commodity/index source, its host permission, and the two settings that chose it (the dates and market-data selectors on the Services tab, each left with one source). On install/update a stored `sService` of `fnet` is reset to the default, and `sMarketDataService`/`sDatesService` are deleted (`RETIRED_STORAGE_KEYS`). The connectivity probe now asks wallstreet-online. The privacy page names onvista as the only dates provider. | storageAdapter tests (reset, retired keys), fetch tests (probe target, onvista backoff tests moved over from the finanzen.net path), type-check |
 | W33 | `npm run test:live`: opt-in check of every scraper against the real sites (not in `check`, not in CI). | run once, see new findings below |
 | W35 | Unit tests for `currencySync`, `themeSync` and `router`. | 16 tests |
 | W36 | `npm run lint` covers `tests/` (it was already clean). | lint run |
@@ -116,7 +117,7 @@ and CI (run 50618366569) passed with 36/36 e2e tests. `test:e2e` was not run loc
 - **Earlier decisions kept:** W19 (0.1-share threshold), W27 (offline pair refusal), W28
   (hidden former-depot stocks), W29 (single app tab).
 - **Not fixable in code / accepted:** W3 and W8 (scraping and a single FX source are the data
-  model; W33 now detects breakage), W9, W11, W22, W24, W25, W26, W34, W38.
+  model; W33 now detects breakage), W11, W22, W24, W25, W26, W34, W38.
 - **In progress:** W14 — steps 2–4 done, step 1 partly (see *Still to do* and the W14 section).
 
 ### Findings from the `test:live` runs
@@ -125,7 +126,7 @@ and CI (run 50618366569) passed with 36/36 e2e tests. `test:e2e` was not run loc
 |---|----------|-----|---------|
 | L1 | Medium | Verified | **Fixed: provider removed.** `m.aktiencheck.de` no longer exists (NXDOMAIN, also from 1.1.1.1). A replacement on the new `aktiencheck.de` was re-checked on 2026-12-20 and rejected. The stock pages themselves would work: `/aktien/<name>-aktie` is server-rendered and embeds a clean quote object (price, high, low, previous close, currency, exchange, timestamp; data licensed from TwelveData). But there is no script-less way from an ISIN to that page: `/suche?q=<ISIN>` loads its results with JavaScript, the stock sitemap lists only name-based URLs, and the endpoint the search calls (`/api/market/`) is undocumented. On top of that, the site's `robots.txt` disallows everything for unlisted agents and states (2026-12-11) that data collectors are kept out by the Vercel firewall, so a scraper would likely end up blocked like finanzen.net (W9). The provider, its host permission and its tests are gone. `installStorageLocal` (run on every extension update) resets a stored quote service that is no longer in `FETCH.PROVIDERS` to the default (wallstreet-online); without that, every quote refresh would have failed with a non-recoverable "unknown service" error. `providerUtils.parseCurrency` lost its only caller and was removed too (`dce9032`); `detectCurrency` is the one currency rule left. Since the survey, the manifest lists 8 host permissions, not 9 (W21). |
 | L2 | — | Verified | **Not a bug (withdrawn).** fx-rate.net challenged Node's `fetch` (Cloudflare, TLS fingerprint), but real Firefox gets the page with the rate. The live suite now sends every request through Playwright's Firefox, without page scripts and without carried-over cookies, as the extension does; fx-rate.net passes. |
-| L3 | Info | Verified | Correction to W9: finanzen.net blocks script-less requests with an Akamai interstitial. Its market data gets through sometimes, quotes and dates practically never (the first run's "DAX and gold work" came from Node and did not hold up in Firefox). Listed in `KNOWN_BLOCKED`. |
+| L3 | Info | Verified | Correction to W9: finanzen.net blocks script-less requests with an Akamai interstitial. Its market data gets through sometimes, quotes and dates practically never (the first run's "DAX and gold work" came from Node and did not hold up in Firefox). Was listed in `KNOWN_BLOCKED`; the provider is now removed (W9), so that list is empty. |
 | L4 | Info | Verified | Running the live suite about six times within minutes made wallstreet-online's bot protection (Myra) challenge the whole connection, the installed extension included. The suite's header now warns against repeated runs, and `tests/live/runGuard.ts` (Vitest `globalSetup`) refuses a run that starts within 30 minutes of the last one, before Firefox launches or any request goes out; `LIVE_FORCE=1` overrides it. |
 
 ---
@@ -208,8 +209,8 @@ and CI (run 50618366569) passed with 36/36 e2e tests. `test:e2e` was not run loc
 
 - **Where:** [`/src/adapters/driven/fetch/providers/`](/src/adapters/driven/fetch/providers/)
   and [`/src/adapters/driven/fetchAdapter.ts`](/src/adapters/driven/fetchAdapter.ts); hosts in
-  the manifest: tradegate (2), finanzen.net, fx-rate.net, goyax, wallstreet-online, onvista,
-  aktiencheck, tagesschau.
+  the manifest: tradegate (2), fx-rate.net, goyax, wallstreet-online, onvista, tagesschau
+  (finanzen.net and aktiencheck were removed in 2026-12).
 - **Weakness:** A markup change on any of these sites silently breaks that data until the code
   is updated, and the 2026 history shows it happens (finanzen.net's bot protection, goyax label
   changes, an onvista dates table). There is no API with a contract behind any of it.
@@ -221,10 +222,12 @@ and CI (run 50618366569) passed with 36/36 e2e tests. `test:e2e` was not run loc
 - Base rates come only from fx-rate.net. When it fails, `curUsd`/`curEur` stay 1 and quotes
   in the other currency are shown unconverted; only the degraded-fetch banner hints at it.
 
-### W9 — finanzen.net is offered though it blocks the extension (Low, Verified)
+### W9 — finanzen.net is offered though it blocks the extension (Low, Verified) — fixed
 
 - Its Akamai protection 403s the extension (recorded 2026-08-08); defaults were moved away,
-  but it is still selectable for quotes, dates and market data, where it fails.
+  but it was still selectable for quotes, dates and market data, where it failed.
+- **Fixed 2026-12-20 by removing it** (see *Fix status*). Dates now come from onvista
+  only, and commodities/indexes from wallstreet-online only (W26).
 
 ### W10 — Only EUR and USD accounts (Low, Verified)
 
@@ -244,7 +247,9 @@ and CI (run 50618366569) passed with 36/36 e2e tests. `test:e2e` was not run loc
 
 ### W26 — Dates from only two sources (Info, Verified)
 
-- onvista and finanzen.net; with W9, effectively one.
+- onvista and finanzen.net; with W9, effectively one. Since finanzen.net was removed (W9),
+  onvista is the only one, and there is no dates setting any more. The same holds for
+  commodities and indexes (wallstreet-online only).
 
 ## Performance
 
