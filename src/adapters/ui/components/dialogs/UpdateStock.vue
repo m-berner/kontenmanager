@@ -12,6 +12,7 @@ import {useI18n} from "vue-i18n";
 import {toRecordsPort} from "@/app/usecases/portAdapters";
 import {updateStockUsecase} from "@/app/usecases/stocks";
 
+import {stockToFormData} from "@/domain/mapping/recordToForm";
 import type {StockDb} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
@@ -63,23 +64,7 @@ const loadCurrentStock = async (): Promise<void> => {
     return;
   }
 
-  Object.assign(stockFormData, {
-    id: runtime.activeId,
-    isin: currentStock.cISIN.toUpperCase().replace(/\s/g, ""),
-    company: currentStock.cCompany,
-    symbol: currentStock.cSymbol,
-    meetingDay: currentStock.cMeetingDay,
-    quarterDay: currentStock.cQuarterDay,
-    // Converted rather than copied: the DB columns are 1/0 while the form
-    // fields are booleans bound to `v-checkbox`. `Object.assign<T, U>` returns
-    // `T & U` and does not check assignability into `T`, so copying the raw
-    // number through was silently accepted by TypeScript and left the field
-    // holding a number until the first click replaced it with a boolean.
-    fadeOut: currentStock.cFadeOut === 1,
-    firstPage: currentStock.cFirstPage === 1,
-    url: currentStock.cURL,
-    askDates: currentStock.cAskDates
-  });
+  Object.assign(stockFormData, stockToFormData(currentStock));
 };
 
 const onClickOk = async (): Promise<void> => {

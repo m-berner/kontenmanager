@@ -50,11 +50,12 @@ is the only channel, same as `UpdateBooking.vue`.
    `BookingForm.vue`'s stock picker relies
    on) and **overwrites it** — destroying that blank picker option for the rest of the
    session, not merely no-op'ing the way a missing booking id would.
-4. Copies every field into `stockFormData`, converting the two DB integer flags back to
-   booleans explicitly:
+4. Fills `stockFormData` with `stockToFormData(currentStock)`
+   (`/src/domain/mapping/recordToForm.ts`; round-trip tested), converting the two DB
+   integer flags back to booleans explicitly:
    ```ts
-   fadeOut: currentStock.cFadeOut === 1,
-   firstPage: currentStock.cFirstPage === 1,
+   fadeOut: stock.cFadeOut === 1,
+   firstPage: stock.cFirstPage === 1,
    ```
    This conversion matters because `Object.assign<T, U>` returns `T & U` without checking
    assignability *into* `T` — copying the raw `0`/`1` number straight across would have

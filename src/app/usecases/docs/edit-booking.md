@@ -64,12 +64,16 @@ store, same mechanism.
    (`baseRepository.save()` reads a missing `cID` as "create"), producing a duplicate
    booking while `records.bookings.update()` silently no-ops because no item in the
    store has the (nonexistent) id it was given.
-4. Reconstructs the form's Credit/Debit field pairs from each DB record's single signed
-   value — the exact inverse of `formMapper.ts`'s `debit - credit` collapse:
+4. Fills the form with `bookingToFormData(currentBooking)`
+   (`/src/domain/mapping/recordToForm.ts`, the inverse of `formMapper.ts`;
+   `recordToForm.test.ts` checks that a booking of each role survives the trip into the
+   form and back unchanged). It reconstructs the form's Credit/Debit field pairs from each
+   DB record's single signed value — the exact inverse of `formMapper.ts`'s
+   `debit - credit` collapse:
    ```ts
    const asPair = (v: number) => ({credit: v < 0 ? -v : 0, debit: v > 0 ? v : 0});
    ```
-5. Restores `cExDate` **only if it isn't the sentinel** `DATE.ISO` ("1970-01-01") that
+5. It restores `cExDate` **only if it isn't the sentinel** `DATE.ISO` ("1970-01-01") that
    `formMapper.ts` writes into every non-dividend booking's ex-date column. Copying that
    sentinel back verbatim would pre-fill the Ex-date field the instant a booking is
    retyped to Dividend — since the field is `v-if="fields.exDate"`, `isoDateRules`'

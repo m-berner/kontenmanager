@@ -58,7 +58,8 @@ active" reports the correct message instead of opening a dialog with nothing to 
    touch the depot switch — needed so `onClickOk` can later detect a false→true
    transition even after `accountFormData.withDepot` has already been changed by the
    user.
-4. Copies every field into `accountFormData`, falling back `cCurrency ?? CURRENCIES.EUR`
+4. Fills `accountFormData` with `accountToFormData(currentAccount)`
+   (`/src/domain/mapping/recordToForm.ts`; round-trip tested), falling back `cCurrency ?? CURRENCIES.EUR`
    for a record that predates schema migration 29 (which is what normally stamps
    `cCurrency` onto every row).
 

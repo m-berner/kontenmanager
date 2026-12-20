@@ -13,6 +13,7 @@ import {updateBookingUsecase} from "@/app/usecases/bookings";
 import {toRecordsPort} from "@/app/usecases/portAdapters";
 
 import {DATE} from "@/domain/constants";
+import {bookingToFormData} from "@/domain/mapping/recordToForm";
 import type {BookingDb} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
@@ -58,53 +59,7 @@ const loadCurrentBooking = async (): Promise<void> => {
     return;
   }
 
-  bookingFormData.selected = currentBooking.cBookingTypeID || -1;
-
-  // Each DB field is a single signed value (schema 30); `BookingForm.vue`
-  // still presents it as a separate Credit/Debit pair, so split the sign back
-  // out here — the exact inverse of formMapper.ts's `debit - credit`.
-  const asPair = (v: number): { credit: number; debit: number } => ({
-    credit: v < 0 ? -v : 0,
-    debit: v > 0 ? v : 0
-  });
-  const sourceTax = asPair(currentBooking.cSourceTax);
-  const transactionTax = asPair(currentBooking.cTransactionTax);
-  const tax = asPair(currentBooking.cTax);
-  const fee = asPair(currentBooking.cFee);
-  const soli = asPair(currentBooking.cSoli);
-
-  // The mapper writes DATE.ISO ("1970-01-01") as a placeholder cExDate for
-  // every non-dividend booking (the field means nothing for those roles, and
-  // the DB column is non-nullable) — the exact inverse of that sentinel
-  // belongs here. Copying it back verbatim let it pre-fill the Ex-date field
-  // the moment a booking is retyped to Dividend: the field only renders
-  // `v-if="isDividendType"`, so `isoDateRules`' required check never sees a
-  // blank value to reject, and the booking could be saved with an ex-date of
-  // 1 Jan 1970 nobody actually entered. On add, the field starts blank and
-  // the same rule correctly forces a real date.
-  const exDate = currentBooking.cExDate === DATE.ISO ? "" : currentBooking.cExDate;
-
-  Object.assign(bookingFormData, {
-    id: currentBooking.cID,
-    bookDate: currentBooking.cBookDate,
-    debit: currentBooking.cDebit,
-    credit: currentBooking.cCredit,
-    description: currentBooking.cDescription,
-    exDate,
-    count: currentBooking.cCount,
-    stockId: currentBooking.cStockID,
-    sourceTaxCredit: sourceTax.credit,
-    sourceTaxDebit: sourceTax.debit,
-    transactionTaxCredit: transactionTax.credit,
-    transactionTaxDebit: transactionTax.debit,
-    taxCredit: tax.credit,
-    taxDebit: tax.debit,
-    feeCredit: fee.credit,
-    feeDebit: fee.debit,
-    soliCredit: soli.credit,
-    soliDebit: soli.debit,
-    marketPlace: currentBooking.cMarketPlace
-  });
+  Object.assign(bookingFormData, bookingToFormData(currentBooking));
 };
 
 const onClickOk = async (): Promise<void> => {
