@@ -121,8 +121,8 @@ handling.
 - `browserAdapter.ts`: BrowserAdapter, createBrowserAdapter
 - `faviconAdapter.ts`: FaviconAdapter, createFaviconAdapter
 - `fetchAdapter.ts`: FetchAdapter, createFetchAdapter, clearCache, fetchWithRetry, getCache, ...
-- `importExportAdapter.ts`: validateBackupData, validateDataIntegrityStatus, stringifyDatabase,
-  verifyExportIntegrity, ...
+- `importExportAdapter.ts`: validateBackupData, readJsonFile, stringifyDatabase, verifyExportIntegrity,
+  createImportExportAdapter, ...
 - `storageAdapter.ts`: storageAdapter
 - `taskAdapter.ts`: withRetry, ensureConnected, createTaskAdapter, TaskAdapter
 - `types.ts`

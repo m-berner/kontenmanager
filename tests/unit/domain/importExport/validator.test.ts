@@ -5,7 +5,7 @@
  */
 
 import {describe, expect, it} from "vitest";
-import {findDuplicateIdentifiers, validateBackup, validateDataIntegrity} from "@/domain/importExport/validator";
+import {validateBackup, validateDataIntegrity} from "@/domain/importExport/validator";
 import {INDEXED_DB} from "@/domain/constants";
 
 describe("Import/Export Validator", () => {
@@ -253,41 +253,6 @@ describe("Import/Export Validator", () => {
             expect(validateDataIntegrity(backupWithNegativeCount)).toContain(
                 "Booking 1000 has a negative count"
             );
-        });
-    });
-
-    describe("findDuplicateIdentifiers", () => {
-        const base = {sm: {cVersion: "1", cDBVersion: INDEXED_DB.CURRENT_VERSION, cEngine: "x"}, bookings: [], bookingTypes: []};
-
-        it("reports an IBAN shared by two accounts and a same-account ISIN or symbol", () => {
-            const errors = findDuplicateIdentifiers({
-                ...base,
-                accounts: [{cID: 1, cIban: "DE1"}, {cID: 2, cIban: "DE1"}],
-                stocks: [
-                    {cID: 1, cAccountNumberID: 1, cISIN: "DE000A", cSymbol: "AAA"},
-                    {cID: 2, cAccountNumberID: 1, cISIN: "DE000A", cSymbol: "BBB"},
-                    {cID: 3, cAccountNumberID: 1, cISIN: "DE000B", cSymbol: "BBB"}
-                ]
-            } as never);
-            expect(errors).toEqual([
-                "Duplicate account IBAN: DE1",
-                "Account 1 has duplicate stock ISIN: DE000A",
-                "Account 1 has duplicate stock symbol: BBB"
-            ]);
-        });
-
-        it("allows the same ISIN in different accounts and ignores blank identifiers", () => {
-            const errors = findDuplicateIdentifiers({
-                ...base,
-                accounts: [{cID: 1}, {cID: 2}, {cID: 3, cIban: ""}],
-                stocks: [
-                    {cID: 1, cAccountNumberID: 1, cISIN: "DE000A"},
-                    {cID: 2, cAccountNumberID: 2, cISIN: "DE000A"},
-                    {cID: 3, cAccountNumberID: 1, cSymbol: ""},
-                    {cID: 4, cAccountNumberID: 1, cSymbol: ""}
-                ]
-            } as never);
-            expect(errors).toEqual([]);
         });
     });
 });

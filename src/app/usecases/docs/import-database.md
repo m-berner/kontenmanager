@@ -19,7 +19,7 @@ consistency checks are calibrated against.
 | Dialog component          | `/src/adapters/ui/components/dialogs/ImportDatabase.vue`                                                          | A single `v-file-input`; all orchestration lives in the controller                                                                     |
 | Dialog controller         | `/src/adapters/ui/composables/useImportDialog.ts` (`useImportDatabaseDialogController`)                           | File validation, rollback snapshot/restore, confirmation prompts, wires everything into the usecase                                    |
 | Usecase                   | `/src/app/usecases/backup/import.ts` (`importDatabaseUsecase`)                                                    | Orchestrates parse → validate → confirm → snapshot → write → re-init, all via caller-supplied callbacks                                |
-| Backup parsing/validation | `/src/adapters/driven/...` (`importExportAdapter.readJsonFile`, `.validateBackup`, `.validateDataIntegrity`)      | JSON parsing, structural checks, cross-referential integrity (shared with export's own check)                                          |
+| Backup parsing/validation | `/src/adapters/driven/...` (`importExportAdapter.readJsonFile`, `.validateBackup`)                                | JSON parsing, structural and version checks                                                                                            |
 | Import plan               | `/src/app/usecases/backup/importHelpers.ts` (`buildModernImportPlan`, `getImportCounts`, `normalizeModernBackup`) | Normalizes every record through the same domain validators as the live paths, builds the clear+re-add descriptors                      |
 | Atomic write              | `/src/adapters/driven/database/...` (`databaseAdapter.atomicImport`)                                              | One IndexedDB transaction: clear + re-add all four stores                                                                              |
 | Rollback                  | `/src/adapters/ui/composables/useImportDialog.ts` (`createRollbackPoint`, `restoreFromRollback`)                  | Whole-database snapshot before the write; clear + re-add from that snapshot on failure                                                 |
@@ -113,20 +113,15 @@ twice.
    `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (both 30 today, so only a
    current-version backup imports; a later build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
    function returns — nothing else in this list executes.
-3. **Referential integrity**: `validateDataIntegrity(backup)` — the shared check
-   documented in [Export Database](export-database.md) §4 step 2, run here on the *incoming* data instead of the live
-   database. Errors are sliced to the first 5 (plus a
-   "…and N more" note) and reported via `onIntegrityErrors`; the function returns without
-   writing anything.
-4. **Checks on the normalized backup**, `normalized = normalizeModernBackup(backup)` (reused by
-   step 11, so the backup is deep-cloned once). First **duplicate identifiers**:
-   `findDuplicateIdentifiers(normalized)` (`/src/domain/importExport/validator.ts`) reports an
-   IBAN used by two accounts (`accounts_uk1` is global) or an ISIN/symbol used twice in one
-   account (`stocks_uk3`/`uk4`), including pairs that only collide once normalization has
-   stripped spaces and uppercased them; any hit goes to `onIntegrityErrors` like step 3. Without
-   it, such a file passed every check, the user confirmed the wipe, and only then did the write
-   fail with an opaque ConstraintError (rolled back, but after the user agreed to destroy their
-   data). Then the **oversell check**: `findOversoldStocks(normalized)` replays each
+3. **No integrity check** (removed 2026-12-20): every backup comes from this app's export,
+   and the export runs `validateDataIntegrity` on the file it is about to write
+   (`verifyExportIntegrity`, see [Export Database](export-database.md) §4) and refuses to write
+   one that fails it. Identifiers are stored already normalized, so the unique indexes cannot
+   collide on import either.
+4. **Oversell check on the normalized backup**, `normalized = normalizeModernBackup(backup)`
+   (reused by step 11, so the backup is deep-cloned once). Kept although the export refuses an
+   oversold sale too: that refusal only exists since 2026-12-18, and an earlier build wrote
+   schema-30 backups without it. The **oversell check**: `findOversoldStocks(normalized)` replays each
    stock's buys and sells on the normalized data the import would write, with that stock's
    own account's booking types (the same check the booking usecases and the export run). If
    any sale sells more shares than are held at its date, `onOversoldStocks(companies)`
@@ -280,12 +275,7 @@ sequenceDiagram
     ID->>IC: runImport()
     IC->>UC: importDatabaseUsecase({fileBlob, callbacks...})
     UC->>IE: readJsonFile + validateBackup
-    UC->>IE: validateDataIntegrity
-    UC->>UC: findDuplicateIdentifiers + findOversoldStocks(normalized = normalizeModernBackup(backup))
-    alt colliding IBAN / same-account ISIN or symbol
-        UC->>IC: onIntegrityErrors(errors)
-        IC->>U: error alert, nothing written
-    end
+    UC->>UC: findOversoldStocks(normalized = normalizeModernBackup(backup))
     alt oversold sale in backup
         UC->>IC: onOversoldStocks(companies)
         IC->>U: error alert, nothing written

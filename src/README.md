@@ -788,7 +788,8 @@ browser download.
 `importDatabaseUsecase` is the most complex use case. It runs four phases:
 
 1. **Read & validate** — reads the JSON file, validates the top-level structure and schema version.
-2. **Integrity check** — calls `validateDataIntegrity`.
+2. **Oversell check** — refuses a backup with an oversold sale. There is no data-integrity check: every backup
+   comes from this app's export, which runs `validateDataIntegrity` on the file it writes and refuses one that fails it.
 3. **Confirm** — shows a confirmation dialog (`confirmProceed`).
 4. **Atomic write** — calls `atomicImport(backup)`, which uses
    `executeBatch()` to replace all four stores transactionally. On success, clears the stocks page cache and the HTTP

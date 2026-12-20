@@ -373,13 +373,6 @@ export function useImportDatabaseDialogController(input: {
                             {}
                         );
                     },
-                    onIntegrityErrors: async (errors, totalCount) => {
-                        await input.services.alertAdapter.feedbackError(
-                            input.t("components.dialogs.importDatabase.title"),
-                            errors,
-                            {data: {count: totalCount}}
-                        );
-                    },
                     onOversoldStocks: async (companies) => {
                         await input.services.alertAdapter.feedbackError(
                             input.t("components.dialogs.importDatabase.title"),

@@ -25,7 +25,6 @@ function makeInput(overrides: Partial<Parameters<typeof importDatabaseUsecase>[1
         initMessages: {title: "T", message: "M"},
         onResetFileInput: vi.fn(),
         onInvalidBackup: vi.fn().mockResolvedValue(undefined),
-        onIntegrityErrors: vi.fn().mockResolvedValue(undefined),
         onOversoldStocks: vi.fn().mockResolvedValue(undefined),
         confirmUndatedBookings: vi.fn().mockResolvedValue(true),
         confirmProceed: vi.fn().mockResolvedValue(true),
@@ -39,7 +38,6 @@ function makeInput(overrides: Partial<Parameters<typeof importDatabaseUsecase>[1
 function makeDeps(input: {
     backup: unknown;
     validation: { isValid: boolean; version: number; error?: string };
-    integrityErrors?: string[];
     existingAccountIds?: number[];
     existingStockIds?: number[];
     originalActiveId?: number;
@@ -57,7 +55,6 @@ function makeDeps(input: {
 
     const importExportAdapter = {
         validateBackup: vi.fn().mockReturnValue(input.validation),
-        validateDataIntegrity: vi.fn().mockReturnValue(input.integrityErrors ?? []),
         readJsonFile: vi.fn().mockResolvedValue(input.backup),
         stringifyDatabase: vi.fn(),
         verifyExportIntegrity: vi.fn()
@@ -88,28 +85,6 @@ describe("usecases/backup/import", () => {
         expect(deps.atomicImport).not.toHaveBeenCalled();
     });
 
-    it("reports integrity errors (sliced to 5, with a remainder note) and resets teleport without importing", async () => {
-        const backup = {
-            sm: {cVersion: "1", cDBVersion: MODERN, cEngine: "x"},
-            accounts: [makeAccountDb({cID: 1})],
-            stocks: [],
-            bookings: [],
-            bookingTypes: []
-        };
-        const errors = Array.from({length: 7}, (_, i) => `error ${i + 1}`);
-        const {deps} = makeDeps({backup, validation: {isValid: true, version: MODERN}, integrityErrors: errors});
-        const input = makeInput();
-
-        await importDatabaseUsecase(deps, input);
-
-        expect(input.onIntegrityErrors).toHaveBeenCalledWith(
-            ["error 1", "error 2", "error 3", "error 4", "error 5", "...and 2 more"],
-            7
-        );
-        expect(deps.runtime.resetTeleport).toHaveBeenCalledTimes(1);
-        expect(deps.atomicImport).not.toHaveBeenCalled();
-    });
-
     it("refuses a backup with an oversold sale before any confirmation or write, naming the stock", async () => {
         const backup = {
             sm: {cVersion: "1", cDBVersion: MODERN, cEngine: "x"},
@@ -137,33 +112,6 @@ describe("usecases/backup/import", () => {
         expect(setStorage).not.toHaveBeenCalled();
         expect(settings.activeAccountId).toBe(3);
         expect(input.onError).not.toHaveBeenCalled();
-    });
-
-    // Two ISINs that differ only in case collide on stocks_uk3 once the import
-    // uppercases them; the write would fail only after the user confirmed the wipe.
-    it("refuses identifiers that collide after normalization before any confirmation or write", async () => {
-        const backup = {
-            sm: {cVersion: "1", cDBVersion: MODERN, cEngine: "x"},
-            accounts: [makeAccountDb({cID: 1})],
-            stocks: [
-                makeStockDb({cID: 5, cAccountNumberID: 1, cISIN: "de0007164600", cSymbol: "SAP"}),
-                makeStockDb({cID: 6, cAccountNumberID: 1, cISIN: "DE0007164600", cSymbol: "SAP2"})
-            ],
-            bookingTypes: [],
-            bookings: []
-        };
-        const {deps} = makeDeps({backup, validation: {isValid: true, version: MODERN}});
-        const input = makeInput();
-
-        await importDatabaseUsecase(deps, input);
-
-        expect(input.onIntegrityErrors).toHaveBeenCalledWith(
-            ["Account 1 has duplicate stock ISIN: DE0007164600"],
-            1
-        );
-        expect(input.confirmProceed).not.toHaveBeenCalled();
-        expect(input.prepareRollback).not.toHaveBeenCalled();
-        expect(deps.atomicImport).not.toHaveBeenCalled();
     });
 
     it("imports a backup whose sales are all covered", async () => {
@@ -321,10 +269,10 @@ describe("usecases/backup/import", () => {
     });
 
     it("sets activeAccountId to the 'no account' sentinel when the backup has zero accounts", async () => {
-        // validateBackup only checks Array.isArray (not length) and
-        // validateDataIntegrity's `!backup.accounts` check treats an empty array
-        // as truthy, so a hand-edited backup with all-empty arrays passes both
-        // validation phases - this must not fall back to the legacy
+        // validateBackup only checks Array.isArray (not length), so a backup
+        // with all-empty arrays passes validation (the export refuses an empty
+        // database, so only a damaged file has this shape) - this must not
+        // fall back to the legacy
         // SM_RESTORE_ACCOUNT_ID (1), which would point activeAccountId at an
         // account that doesn't exist in the import.
         const backup = {

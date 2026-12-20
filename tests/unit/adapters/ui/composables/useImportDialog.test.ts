@@ -27,7 +27,6 @@ function makeController(input: {
     activeAccountId?: number;
     validation?: { isValid: boolean; version: number; error?: string };
     backup?: unknown;
-    integrityErrors?: string[];
     atomicImportImpl?: () => Promise<void>;
     feedbackErrorImpl?: () => Promise<void>;
     setStorageImpl?: () => Promise<void>;
@@ -70,7 +69,6 @@ function makeController(input: {
                 isValid: true,
                 version: INDEXED_DB.CURRENT_VERSION
             }),
-            validateDataIntegrity: vi.fn().mockReturnValue(input.integrityErrors ?? []),
             readJsonFile: vi.fn().mockResolvedValue(
                 input.backup ?? {
                     sm: {cVersion: "1", cDBVersion: INDEXED_DB.CURRENT_VERSION, cEngine: "x"},
@@ -318,20 +316,6 @@ describe("useImportDatabaseDialogController", () => {
 
             await controller.runImport();
 
-            expect(services.databaseAdapter.atomicImport).not.toHaveBeenCalled();
-        });
-
-        it("reports integrity errors and does not import when the backup fails cross-reference checks", async () => {
-            const {controller, services} = makeController({integrityErrors: ["orphan booking 1"]});
-            await controller.onChange(makeFile("backup.json", "{}"));
-
-            await controller.runImport();
-
-            expect(services.alertAdapter.feedbackError).toHaveBeenCalledWith(
-                "components.dialogs.importDatabase.title",
-                ["orphan booking 1"],
-                {data: {count: 1}}
-            );
             expect(services.databaseAdapter.atomicImport).not.toHaveBeenCalled();
         });
 

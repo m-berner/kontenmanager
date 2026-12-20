@@ -1032,20 +1032,12 @@ Read & validate
     │   ├─ Reject versions older than INDEXED_DB.MIN_SUPPORTED_VERSION
     │   ├─ Reject versions newer than INDEXED_DB.CURRENT_VERSION
     │   └─ [invalid] → onInvalidBackup(); stop
-    └─ importExportAdapter.validateDataIntegrity(backup)
-        ├─ Cross-reference: every booking/stock references a valid account, every
-        │  booking references a valid booking type, no duplicate buy/sell/dividend
-        │  role per account (checkDuplicateBookingTypeRoles, keyed on the Number-coerced
-        │  account id, as the import writes it)
-        └─ [errors] → onIntegrityErrors(sliced to 5, +remainder note); resetTeleport(); stop
+    └─ (no data-integrity check: every backup comes from this app's export, which runs
+       validateDataIntegrity on the file it writes and refuses one that fails it)
 
-Checks on the normalized backup (normalized = normalizeModernBackup(backup), computed once)
-    ├─ findDuplicateIdentifiers(normalized)   [domain/importExport/validator.ts: an IBAN on two
-    │  accounts, or an ISIN/symbol twice in one account — incl. pairs that collide only after
-    │  normalization strips spaces/uppercases; the unique indexes would otherwise reject the
-    │  write only after the wipe was confirmed]
-    │   └─ [any] → onIntegrityErrors(sliced to 5, +remainder note); resetTeleport(); stop
-    └─ findOversoldStocks(normalized)   [a sale with no FIFO cost basis]
+Check on the normalized backup (normalized = normalizeModernBackup(backup), computed once)
+    └─ findOversoldStocks(normalized)   [a sale with no FIFO cost basis; kept because
+       builds before 2026-12-18 exported schema-30 backups without refusing one]
         └─ [any] → onOversoldStocks(names); resetTeleport(); stop
 
 Undated-bookings confirmation (only if getImportCounts finds any)

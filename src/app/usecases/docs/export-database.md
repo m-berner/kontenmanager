@@ -106,7 +106,10 @@ right now.
 5. **Serialize and self-verify**: `importExportAdapter.stringifyDatabase(...)` builds the
    JSON string, then `verifyExportIntegrity(dataString)` re-parses that *exact* string as
    a sanity check before anything is written — not a parse of some other representation
-   of the same data.
+   of the same data. It runs `validateBackup` and `validateDataIntegrity` (IDs, references,
+   booking-type roles, amounts) on it and throws `EXPORT_DATABASE.B` on any error, so every
+   file the export writes passes them. That is why [Import Database](import-database.md) no
+   longer runs `validateDataIntegrity` itself.
 6. **Size gate, in two tiers**:
     - Above `MAX_EXPORT_SIZE_KB` (`INDEXED_DB.MAX_FILE_SIZE / 1024`, i.e. 64 MB) the export
       is refused outright (`EXPORT_DATABASE.TOO_LARGE`). This cap is deliberately the **same** number the import side

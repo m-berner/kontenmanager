@@ -161,8 +161,9 @@ export function validateBookingType(data: unknown): BookingTypeDb {
         cID,
         cName,
         cAccountNumberID: Number(raw.cAccountNumberID ?? 0),
-        // Every caller hands over a valid role: forms always set one, and the
-        // import rejects a booking type without one (`validateDataIntegrity`).
+        // Every caller hands over a valid role: forms always set one, and every
+        // imported backup comes from this app's export, which refuses a booking
+        // type without one (`validateDataIntegrity` in `verifyExportIntegrity`).
         // "other" is the role with no special meaning, for anything else.
         cRole: isValidRole(raw.cRole) ? raw.cRole : BOOKING_TYPE_ROLE.OTHER
     };

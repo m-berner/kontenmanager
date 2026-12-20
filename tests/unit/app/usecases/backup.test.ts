@@ -89,8 +89,7 @@ describe("usecases/backup helpers", () => {
 
         const importExportAdapter = {
             readJsonFile: vi.fn().mockResolvedValue(backup),
-            validateBackup: vi.fn().mockReturnValue({isValid: true, version: backup.sm.cDBVersion}),
-            validateDataIntegrity: vi.fn().mockReturnValue([])
+            validateBackup: vi.fn().mockReturnValue({isValid: true, version: backup.sm.cDBVersion})
         };
 
         const atomicImport = vi.fn().mockResolvedValue(undefined);
@@ -124,7 +123,6 @@ describe("usecases/backup helpers", () => {
                 initMessages: {title: "t", message: "m"},
                 onResetFileInput: vi.fn(),
                 onInvalidBackup: vi.fn(),
-                onIntegrityErrors: vi.fn(),
                 onOversoldStocks: vi.fn(),
                 confirmUndatedBookings: vi.fn().mockResolvedValue(true),
                 confirmProceed: vi.fn().mockResolvedValue(true),

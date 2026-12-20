@@ -9,7 +9,6 @@ import {
     readJsonFile,
     stringifyDatabase,
     validateBackupData,
-    validateDataIntegrityStatus,
     verifyExportIntegrity
 } from "@/adapters/driven/importExportAdapter";
 import {INDEXED_DB} from "@/domain/constants";
@@ -148,15 +147,10 @@ describe("importExportAdapter", () => {
         });
     });
 
-    describe("validateBackupData / validateDataIntegrityStatus", () => {
+    describe("validateBackupData", () => {
         it("validateBackupData flags missing version information", () => {
             const result = validateBackupData({});
             expect(result.isValid).toBe(false);
-        });
-
-        it("validateDataIntegrityStatus returns no errors for consistent data", () => {
-            const backup = createValidBackup();
-            expect(validateDataIntegrityStatus(backup)).toEqual([]);
         });
     });
 });

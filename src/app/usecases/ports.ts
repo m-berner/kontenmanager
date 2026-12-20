@@ -121,7 +121,6 @@ export interface DatabaseSnapshotPort {
 
 export interface ImportExportPort {
     validateBackup: (_data: unknown) => BackupValidationResult;
-    validateDataIntegrity: (_backup: BackupData) => string[];
     readJsonFile: (_blob: Blob) => Promise<BackupData>;
     stringifyDatabase: (
         _sm: AppMetadata,

@@ -133,15 +133,6 @@ export function validateBackupData(data: unknown): BackupValidationResult {
 }
 
 /**
- * Validates data integrity (referential integrity, orphaned records, etc.)
- * @param backup - Backup data to validate
- * @returns Array of error messages (empty if valid)
- */
-export function validateDataIntegrityStatus(backup: BackupData): string[] {
-    return validateDataIntegrity(backup);
-}
-
-/**
  * Reads and parses a JSON backup file
  * @param blob - File blob to read
  * @returns Parsed backup data
@@ -255,7 +246,6 @@ function validateExportData(
 export function createImportExportAdapter() {
     return {
         validateBackup: validateBackupData,
-        validateDataIntegrity: validateDataIntegrityStatus,
         readJsonFile,
         stringifyDatabase,
         verifyExportIntegrity

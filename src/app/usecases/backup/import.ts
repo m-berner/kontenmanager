@@ -9,7 +9,6 @@ import type {ImportExportPort, RecordsPort, RuntimePort, SettingsPort} from "@/a
 
 import {BROWSER_STORAGE, INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
-import {findDuplicateIdentifiers} from "@/domain/importExport/validator";
 import {findOversoldStocks} from "@/domain/logic";
 import type {BatchOperationDescriptor, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
@@ -36,7 +35,6 @@ export async function importDatabaseUsecase(
         initMessages: { title: string; message: string };
         onResetFileInput: () => void;
         onInvalidBackup: () => Promise<void>;
-        onIntegrityErrors: (_errors: string[], _totalCount: number) => Promise<void>;
         /**
          * The backup holds an oversold sale (more shares sold than held at its
          * date). The import is refused before any confirmation or write.
@@ -88,39 +86,21 @@ export async function importDatabaseUsecase(
             return;
         }
 
-        const dataIntegrityErrors = deps.importExportAdapter.validateDataIntegrity(backup);
-
-        if (dataIntegrityErrors.length > 0) {
-            await input.onIntegrityErrors(
-                sliceIntegrityErrors(dataIntegrityErrors),
-                dataIntegrityErrors.length
-            );
-
-            deps.runtime.resetTeleport();
-            return;
-        }
-
+        // No data-integrity check here (removed 2026-12-20). Every backup comes
+        // from this app's export, and the export runs `validateDataIntegrity`
+        // on the file it is about to write (`verifyExportIntegrity`) and
+        // refuses to write one that fails it. Identifiers are stored already
+        // normalized, so the unique indexes cannot collide either.
+        //
         // Refused, not confirmed: an oversold sale has no cost basis, so the
         // win/loss dialog and the invested amount would disagree, and the next
-        // export would refuse the data anyway. The booking usecases refuse to
-        // create one and the export refuses to write one; this closes the last
-        // way in. Checked on the normalized data the import would write, and
-        // before both confirmations, so the user is never asked to wipe their
-        // database for a file that is then rejected.
+        // export would refuse the data anyway. Kept although the export now
+        // refuses one too: that refusal only exists since 2026-12-18, and an
+        // earlier build wrote schema-30 backups without it. Checked on the
+        // normalized data the import would write, and before both
+        // confirmations, so the user is never asked to wipe their database for
+        // a file that is then rejected.
         const normalized = normalizeModernBackup(backup);
-
-        // Same reasoning, for identifiers the unique indexes would reject: the
-        // write would fail only after the user had confirmed the wipe.
-        // Reported through the integrity-error path, before any confirmation.
-        const duplicateIdentifiers = findDuplicateIdentifiers(normalized);
-        if (duplicateIdentifiers.length > 0) {
-            await input.onIntegrityErrors(
-                sliceIntegrityErrors(duplicateIdentifiers),
-                duplicateIdentifiers.length
-            );
-            deps.runtime.resetTeleport();
-            return;
-        }
 
         const oversold = findOversoldStocks(normalized);
         if (oversold.length > 0) {
@@ -263,12 +243,4 @@ export async function importDatabaseUsecase(
             isAppError(err) ? err.message : err instanceof Error ? err.message : ERROR_DEFINITIONS.UNKNOWN_ERROR.MSG;
         await input.onError(errorMessage, didAttemptWrite);
     }
-}
-
-function sliceIntegrityErrors(errors: string[], maxShown = 5): string[] {
-    const shownErrors = errors.slice(0, maxShown);
-    if (errors.length > maxShown) {
-        shownErrors.push(`...and ${errors.length - maxShown} more`);
-    }
-    return shownErrors;
 }

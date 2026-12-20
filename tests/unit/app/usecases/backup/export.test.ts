@@ -45,7 +45,6 @@ function makeDeps(overrides: Partial<{
         },
         importExportAdapter: {
             validateBackup: vi.fn(),
-            validateDataIntegrity: vi.fn(),
             readJsonFile: vi.fn(),
             stringifyDatabase: vi.fn().mockReturnValue("{}"),
             verifyExportIntegrity: vi.fn().mockReturnValue(overrides.verify ?? {valid: true, errors: []})

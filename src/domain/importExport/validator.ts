@@ -85,6 +85,11 @@ export function validateBackup(data: unknown): BackupValidationResult {
  * Validates the integrity of backup data by checking for missing required data arrays,
  * undefined IDs, foreign key relationships, duplicate IDs, and adherence to business rules.
  *
+ * Runs only on export (`verifyExportIntegrity`), on the file about to be
+ * written: an export that fails it is refused, so every backup this app writes
+ * passes it. The import no longer runs it (since 2026-12-20), because every
+ * backup comes from this app's export.
+ *
  * @param backup - The backup data object containing accounts, stocks, bookings, and booking types to validate.
  * @returns An array of error messages describing any issues found during validation. Returns an empty array if no issues are detected.
  */
@@ -118,9 +123,8 @@ export function validateDataIntegrity(backup: BackupData): string[] {
  * figure with no error shown. `"other"` is excluded since multiple custom
  * (non-role) types are expected and never resolved by role.
  *
- * A missing or unknown `cRole` is an error, not guessed: every backup the
- * import accepts (schema 30+) carries one, so its absence means a damaged or
- * hand-edited file. Before 2026-12-20 the role of an older backup's type was
+ * A missing or unknown `cRole` is an error, not guessed: every schema-30
+ * record carries one, so its absence means a damaged database. Before 2026-12-20 the role of an older backup's type was
  * guessed from its name or id.
  *
  * @param backup - The backup data object containing booking types.
@@ -157,56 +161,6 @@ function checkDuplicateBookingTypeRoles(backup: ModernBackupData): string[] {
         }
     }
 
-    return errors;
-}
-
-/**
- * Finds identifiers in a NORMALIZED backup that the database's unique indexes
- * would reject: an IBAN used by two accounts (`accounts_uk1` is global), or an
- * ISIN/symbol used by two stocks of the same account (`stocks_uk3`/`uk4`).
- *
- * Runs on the normalized data because the collision only exists after
- * normalization — `validateAccount`/`validateStock` strip spaces and
- * uppercase, so "de12 3456…" and "DE123456…" become the same key. Without
- * this, such a backup (hand-edited, or from a database that predates that
- * normalization) passed every check, the user confirmed wiping the database,
- * and only then did the write fail with an opaque ConstraintError; the
- * rollback restored the data, but the user was asked to destroy it for a file
- * that could never import. Blank identifiers are skipped: the import omits
- * them, and an absent key is not indexed.
- *
- * @param backup - The backup after `normalizeModernBackup`.
- * @returns One error message per colliding identifier.
- */
-export function findDuplicateIdentifiers(backup: ModernBackupData): string[] {
-    const errors: string[] = [];
-    const collect = <T>(items: T[], keyOf: (item: T) => string | null, describe: (key: string) => string): void => {
-        const seen = new Set<string>();
-        const reported = new Set<string>();
-        for (const item of items) {
-            const key = keyOf(item);
-            if (key === null) continue;
-            if (seen.has(key) && !reported.has(key)) {
-                reported.add(key);
-                errors.push(describe(key));
-            }
-            seen.add(key);
-        }
-    };
-    const nonBlank = (value: string | undefined): string | null =>
-        value === undefined || value.trim() === "" ? null : value;
-
-    collect(backup.accounts, (a) => nonBlank(a.cIban), (iban) => `Duplicate account IBAN: ${iban}`);
-    collect(
-        backup.stocks,
-        (s) => (nonBlank(s.cISIN) === null ? null : `${s.cAccountNumberID}|${s.cISIN}`),
-        (key) => `Account ${key.split("|")[0]} has duplicate stock ISIN: ${key.split("|")[1]}`
-    );
-    collect(
-        backup.stocks,
-        (s) => (nonBlank(s.cSymbol) === null ? null : `${s.cAccountNumberID}|${s.cSymbol}`),
-        (key) => `Account ${key.split("|")[0]} has duplicate stock symbol: ${key.split("|")[1]}`
-    );
     return errors;
 }
 

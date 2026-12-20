@@ -80,8 +80,7 @@ describe("backup import refresh integration", () => {
             {
                 importExportAdapter: {
                     readJsonFile: vi.fn().mockResolvedValue(backup),
-                    validateBackup: vi.fn().mockReturnValue({isValid: true, version: backup.sm.cDBVersion}),
-                    validateDataIntegrity: vi.fn().mockReturnValue([])
+                    validateBackup: vi.fn().mockReturnValue({isValid: true, version: backup.sm.cDBVersion})
                 } as never,
                 atomicImport: vi.fn().mockResolvedValue(undefined),
                 records: {
@@ -102,7 +101,6 @@ describe("backup import refresh integration", () => {
                 initMessages: {title: "t", message: "m"},
                 onResetFileInput: vi.fn(),
                 onInvalidBackup: vi.fn(),
-                onIntegrityErrors: vi.fn(),
                 onOversoldStocks: vi.fn(),
                 confirmUndatedBookings: vi.fn().mockResolvedValue(true),
                 confirmProceed: vi.fn().mockResolvedValue(true),

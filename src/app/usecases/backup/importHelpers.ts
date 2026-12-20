@@ -131,9 +131,9 @@ function willHaveDate(value: unknown): boolean {
  * `TypeError`, which is not an `AppError` and surfaced as an unhandled crash
  * rather than the intended "invalid backup" message.
  *
- * Ordering was the only protection: `import.ts` runs `validateDataIntegrity`
- * first and returns on its errors. That is a real guarantee today and a fragile
- * one to depend on from a separate function.
+ * Ordering was the only protection: `import.ts` runs `validateBackup` first,
+ * which refuses a backup missing one of the four arrays. That is a real
+ * guarantee today and a fragile one to depend on from a separate function.
  *
  * @param backup - The raw, not-yet-normalized backup.
  * @returns The per-collection counts, plus how many bookings will end up undated.
