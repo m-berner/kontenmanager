@@ -55,41 +55,8 @@ describe("DomainValidators: validateBooking signed tax/fee fields (schema 30)", 
         expect(booking.cTransactionTax).toBe(-2);
     });
 
-    // A backup file is versioned independently of the app (MIN_SUPPORTED_VERSION
-    // is 27), so a pre-30 export still carries the Credit/Debit pair these fields
-    // replaced. Collapsing it on import (debit - credit) — the same conversion
-    // formMapper.ts does — keeps the data instead of silently dropping it to 0.
-    it("collapses the legacy Credit/Debit pair when the single field is absent", () => {
-        const booking = DomainValidators.validateBooking({
-            cID: 1,
-            cSoliDebit: 5.5,
-            cSoliCredit: 0,
-            cTaxDebit: 0,
-            cTaxCredit: 12,
-            cFeeDebit: 3,
-            cFeeCredit: 0,
-            cSourceTaxDebit: 0,
-            cSourceTaxCredit: 0,
-            cTransactionTaxDebit: 0,
-            cTransactionTaxCredit: 2
-        });
-
-        expect(booking.cSoli).toBe(5.5);
-        expect(booking.cTax).toBe(-12);
-        expect(booking.cFee).toBe(3);
-        expect(booking.cSourceTax).toBe(0);
-        expect(booking.cTransactionTax).toBe(-2);
-    });
-
-    it("prefers the single field over a stray legacy pair, rather than adding them", () => {
-        const booking = DomainValidators.validateBooking({
-            cID: 1,
-            cFee: 3,
-            cFeeDebit: 999,
-            cFeeCredit: 0
-        });
-
-        expect(booking.cFee).toBe(3);
+    it("reads an absent field as 0", () => {
+        expect(DomainValidators.validateBooking({cID: 1}).cFee).toBe(0);
     });
 });
 
@@ -105,71 +72,25 @@ describe("DomainValidators: validateBookingType cRole handling", () => {
         expect(bookingType.cRole).toBe("sell");
     });
 
-    it("resolves a missing cRole via the default English label", () => {
+    // No guessing from the name or id any more: the import rejects a booking
+    // type without a valid role, and forms always set one.
+    it.each([
+        ["missing", undefined],
+        ["unknown", "not-a-real-role"]
+    ])("uses 'other' for a %s cRole, even with a default label as name", (_label, cRole) => {
         const bookingType = DomainValidators.validateBookingType({
-            cID: 104,
+            cID: 1,
             cName: "Stock purchase",
-            cAccountNumberID: 1
-        });
-
-        expect(bookingType.cRole).toBe("buy");
-    });
-
-    it("resolves a missing cRole via the default German label", () => {
-        const bookingType = DomainValidators.validateBookingType({
-            cID: 205,
-            cName: "Dividende",
-            cAccountNumberID: 1
-        });
-
-        expect(bookingType.cRole).toBe("dividend");
-    });
-
-    it("falls back to the historical global-cID convention when the name doesn't match a default label", () => {
-        const bookingType = DomainValidators.validateBookingType({
-            cID: 2,
-            cName: "Renamed sell type",
-            cAccountNumberID: 1
-        });
-
-        expect(bookingType.cRole).toBe("sell");
-    });
-
-    it("defaults to 'other' when neither the name nor the id resolve to a known role", () => {
-        const bookingType = DomainValidators.validateBookingType({
-            cID: 999,
-            cName: "Interest",
-            cAccountNumberID: 1
+            cAccountNumberID: 1,
+            cRole
         });
 
         expect(bookingType.cRole).toBe("other");
     });
-
-    it("ignores an invalid cRole value and falls back to resolution", () => {
-        const bookingType = DomainValidators.validateBookingType({
-            cID: 104,
-            cName: "Stock purchase",
-            cAccountNumberID: 1,
-            cRole: "not-a-real-role"
-        });
-
-        expect(bookingType.cRole).toBe("buy");
-    });
 });
-
-describe("DomainValidators: resolveLegacyBookingTypeRole", () => {
-    it("matches default labels case-insensitively and after whitespace normalization", () => {
-        expect(DomainValidators.resolveLegacyBookingTypeRole(999, "  STOCK   SALE  ")).toBe("sell");
-    });
-
-    it("returns 'other' for an unrecognized name and a non-1/2/3 id", () => {
-        expect(DomainValidators.resolveLegacyBookingTypeRole(50, "Custom")).toBe("other");
-    });
-});
-
 
 describe("DomainValidators: validateAccount cCurrency normalization", () => {
-    it("defaults to EUR when the field is absent, as a pre-v29 backup has it", () => {
+    it("defaults to EUR when the field is absent", () => {
         expect(DomainValidators.validateAccount({cID: 1, cSwift: "S"}).cCurrency).toBe("EUR");
     });
 

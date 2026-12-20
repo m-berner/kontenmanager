@@ -55,7 +55,7 @@ describe("Import/Export Validator", () => {
         const validBackup: any = {
             accounts: [{cID: 1}],
             stocks: [{cID: 10, cAccountNumberID: 1}],
-            bookingTypes: [{cID: 100, cAccountNumberID: 1}],
+            bookingTypes: [{cID: 100, cAccountNumberID: 1, cRole: "buy"}],
             bookings: [{cID: 1000, cAccountNumberID: 1, cBookingTypeID: 100, cCredit: 10, cDebit: 0}]
         };
 
@@ -171,32 +171,32 @@ describe("Import/Export Validator", () => {
             expect(validateDataIntegrity(backupWithTwoCustomTypes)).toEqual([]);
         });
 
-        it("should detect a role collision produced by the legacy name-matching fallback", () => {
-            // Neither row has cRole (a backup exported before that field existed) - both
-            // names resolve to "dividend" via resolveLegacyBookingTypeRole's fallback.
-            const backupWithLegacyCollision = {
+        // No guessing from the name (as for backups before schema 30): a
+        // default label without a cRole is rejected, not read as "dividend".
+        it("should reject a booking type without a valid role", () => {
+            const backupWithoutRoles = {
                 ...validBackup,
                 bookingTypes: [
                     {cID: 100, cAccountNumberID: 1, cName: "Dividende"},
-                    {cID: 101, cAccountNumberID: 1, cName: "Dividend"}
+                    {cID: 101, cAccountNumberID: 1, cName: "Dividend", cRole: "dividends"}
                 ]
             };
-            const errors = validateDataIntegrity(backupWithLegacyCollision);
-            expect(errors).toContain('Account 1 has 2 booking types with role "dividend"');
+            const errors = validateDataIntegrity(backupWithoutRoles);
+            expect(errors).toContain("Booking type 100 has no valid role");
+            expect(errors).toContain("Booking type 101 has no valid role");
+            expect(errors.some((error) => error.includes("booking types with role"))).toBe(false);
         });
 
-        // A pre-30 backup's legacy Credit/Debit pair is still read by
-        // normalizeSignedAmount; a malformed value there was coerced to 0.
-        it("should flag a non-numeric current or legacy tax/fee field", () => {
+        it("should flag a non-numeric tax/fee field", () => {
             const backupWithStrings = {
                 ...validBackup,
                 bookings: [{
                     cID: 1000, cAccountNumberID: 1, cBookingTypeID: 100, cCredit: 10, cDebit: 0,
-                    cFee: "1,50", cTaxDebit: "abc"
+                    cFee: "1,50", cTax: "abc"
                 }]
             };
             const errors = validateDataIntegrity(backupWithStrings as never);
-            expect(errors).toContain("Booking 1000 has non-numeric values: cFee, cTaxDebit");
+            expect(errors).toContain("Booking 1000 has non-numeric values: cTax, cFee");
         });
 
         it("should detect invalid foreign keys", () => {

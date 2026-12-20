@@ -470,8 +470,10 @@ account switch the store calls
 
 The extension stores all user data in **IndexedDB** (database name
 `kontenmanager.db`, current schema version 30 — `INDEXED_DB.CURRENT_VERSION`).
-`INDEXED_DB.MIN_SUPPORTED_VERSION` is 27: backups written by older schema versions are rejected on import, and so are
-backups from a newer version than `CURRENT_VERSION` (this build's field whitelist would silently drop what it added).
+`INDEXED_DB.MIN_SUPPORTED_VERSION` is 30, the current version: backups written by older schema versions are rejected
+on import (since 2026-12-20; the import no longer converts older formats), and so are backups from a newer version than
+`CURRENT_VERSION` (this build's field whitelist would silently drop what it added). A local IndexedDB at an older
+version is still upgraded by `migrator.ts`.
 
 #### Object stores
 
@@ -518,7 +520,8 @@ Rules that follow from this:
   only the first match and bookings under any later duplicate would silently vanish from portfolio, invest, and
   dividend totals. `other` is exempt — arbitrarily many custom types are fine.
 - Schema migration 28 (`backfillBookingTypeRoles` in `migrator.ts`) stamps `cRole` onto pre-existing rows,
-  inferring the legacy role from the old id/name pair.
+  inferring the legacy role from the old id/name pair. Only the migrator does this; a backup booking type without a
+  valid `cRole` is rejected on import.
 - Schema migration 30 (`collapseBookingCreditDebitFields` in `migrator.ts`) collapses each of the 5 tax/fee
   Credit/Debit pairs on a booking (`cSoli`, `cTax`, `cFee`, `cSourceTax`, `cTransactionTax`) into the single
   signed column described below under §12.1 Currency. Lossless, since the two halves were already mutually

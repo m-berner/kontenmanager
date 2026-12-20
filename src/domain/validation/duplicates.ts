@@ -103,9 +103,7 @@ export function isDuplicateStockSymbol(
 
 /**
  * Returns true if any existing booking type has the same normalized name.
- * The comparison is case-insensitive (matching this file's own
- * `resolveLegacyBookingTypeRole()`, which already lowercases booking-type
- * names when matching them against `DEFAULT_BUY_NAMES`/etc.) — otherwise
+ * The comparison is case-insensitive — otherwise
  * "Fees" and "fees" would both pass as non-duplicates, silently splitting
  * one booking type's totals across two rows in `ShowAccounting`.
  * Optionally excludes one entry by ID, used when validating an update.

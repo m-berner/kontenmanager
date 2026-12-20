@@ -10,7 +10,6 @@ import {
     describeReferentialIssues,
     findReferentialIssues
 } from "@/domain/validation/referentialIntegrity";
-import {resolveLegacyBookingTypeRole} from "@/domain/validation/validators";
 
 const VALID_ROLES: string[] = Object.values(BOOKING_TYPE_ROLE);
 
@@ -111,19 +110,18 @@ export function validateDataIntegrity(backup: BackupData): string[] {
 }
 
 /**
- * Identifies accounts that have more than one booking type sharing the same
- * buy/sell/dividend role. `resolveTypeIdByRole` (domain/logic.ts) picks the
- * first match for a role only, so a second same-role type's bookings would be
- * silently excluded from that role's portfolio/invest/dividend calculations —
- * a wrong financial figure with no error shown. `"other"` is excluded since
- * multiple custom (non-role) types are expected and never resolved by role.
+ * Checks the booking types' roles: each must carry a valid `cRole`, and no
+ * account may have more than one booking type with the same buy/sell/dividend
+ * role. `resolveTypeIdByRole` (domain/logic.ts) picks the first match for a
+ * role only, so a second same-role type's bookings would be silently excluded
+ * from that role's portfolio/invest/dividend calculations — a wrong financial
+ * figure with no error shown. `"other"` is excluded since multiple custom
+ * (non-role) types are expected and never resolved by role.
  *
- * Runs on the raw, not-yet-normalized backup (validateDataIntegrity is called
- * before normalizeModernBackup), so a row missing/invalid `cRole` (a backup
- * exported before this field existed) is resolved with the same best-effort
- * fallback `validateBookingType` itself uses later, so this check catches a
- * role collision caused by the legacy name-matching fallback too, not just an
- * explicit duplicate `cRole` in a hand-edited modern backup.
+ * A missing or unknown `cRole` is an error, not guessed: every backup the
+ * import accepts (schema 30+) carries one, so its absence means a damaged or
+ * hand-edited file. Before 2026-12-20 the role of an older backup's type was
+ * guessed from its name or id.
  *
  * @param backup - The backup data object containing booking types.
  * @returns An array of error messages, one per account+role with more than one match.
@@ -133,9 +131,11 @@ function checkDuplicateBookingTypeRoles(backup: ModernBackupData): string[] {
     const roleCountsByAccount = new Map<number, Map<string, number>>();
 
     for (const bt of backup.bookingTypes) {
-        const role = typeof bt.cRole === "string" && VALID_ROLES.includes(bt.cRole)
-            ? bt.cRole
-            : resolveLegacyBookingTypeRole(bt.cID, typeof bt.cName === "string" ? bt.cName : "");
+        const role = bt.cRole;
+        if (typeof role !== "string" || !VALID_ROLES.includes(role)) {
+            errors.push(`Booking type ${bt.cID} has no valid role`);
+            continue;
+        }
         if (role === BOOKING_TYPE_ROLE.OTHER) continue;
 
         // Number-coerced, as `buildModernImportPlan` and `validateBookingType`
@@ -434,27 +434,17 @@ function validateBusinessRules(backup: ModernBackupData): string[] {
     // check and was later coerced to 0 by validateBooking's normalizeAmount.
     //
     // Only values that are PRESENT but not a finite number are flagged. An
-    // absent field is deliberately tolerated: MIN_SUPPORTED_VERSION is 27 and
-    // fields have been added since, so a legitimate older export can be missing
-    // one, and normalizeAmount's 0 default is the right answer there. Rejecting
-    // those outright would block importing valid backups — a worse failure than
-    // the one this guards against.
+    // absent amount is tolerated and read as 0 by normalizeAmount, the same
+    // value the forms store for an empty field.
     //
     // `cSoli`/`cTax`/`cFee`/`cSourceTax`/`cTransactionTax` are signed (schema
     // 30): a negative value legitimately represents the credit/refund side —
     // it's what a Credit/Debit pair collapses to (`formMapper.ts`) — so unlike
     // `cCredit`/`cDebit` there is no sign to reject here, only "is it a
     // finite number at all".
-    //
-    // The pre-30 Credit/Debit pairs are checked too: `normalizeSignedAmount`
-    // (validators.ts) still reads them from an older backup, so a malformed
-    // legacy value was coerced to 0 just like a malformed current one.
     const amountFields = [
         "cCredit", "cDebit",
         "cSoli", "cTax", "cFee", "cSourceTax", "cTransactionTax",
-        "cSoliDebit", "cSoliCredit", "cTaxDebit", "cTaxCredit",
-        "cFeeDebit", "cFeeCredit", "cSourceTaxDebit", "cSourceTaxCredit",
-        "cTransactionTaxDebit", "cTransactionTaxCredit",
         "cCount"
     ] as const;
 
@@ -477,7 +467,7 @@ function validateBusinessRules(backup: ModernBackupData): string[] {
             errors.push(`Booking ${booking.cID} has positive credit/debit values`);
         // Mirrors the UI-form countRules() guard (adapters/ui/validationAdapter.ts) at
         // the backup-import boundary: a negative count silently inverts
-        // calculatePortfolioByStockId's buy/sell math for hand-edited/legacy backups.
+        // calculatePortfolioByStockId's buy/sell math for a hand-edited backup.
         if (booking.cCount < 0)
             errors.push(`Booking ${booking.cID} has a negative count`);
     }

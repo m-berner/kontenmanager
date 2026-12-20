@@ -4,10 +4,49 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
+import type {BookingTypeRoleType} from "@/domain/constants";
 import {BOOKING_TYPE_ROLE, CURRENCIES, INDEXED_DB} from "@/domain/constants";
 import type {AccountDb, BookingTypeDb} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
-import {resolveLegacyBookingTypeRole} from "@/domain/validation/validators";
+import {normalizeBookingTypeName} from "@/domain/validation/validators";
+
+const BOOKING_TYPES = INDEXED_DB.STORE.BOOKING_TYPES;
+
+// Default booking-type labels shipped in each locale's gui.json
+// (components.dialogs.addAccount.bookingTypes.{buy,sell,dividend} — the labels
+// of addAccountUsecases defaults are created with), used only as a best-effort fallback to
+// classify legacy rows that predate the `cRole` field. Lowercased to match
+// resolveLegacyBookingTypeRole's comparison.
+const DEFAULT_BUY_NAMES = new Set(["stock purchase", "aktienkauf"]);
+const DEFAULT_SELL_NAMES = new Set(["stock sale", "aktienverkauf"]);
+const DEFAULT_DIVIDEND_NAMES = new Set(["dividend", "dividende"]);
+
+/**
+ * Best-effort classification of a booking type's role for IndexedDB rows that predate the
+ * `cRole` field (schema < 28). Used only by `backfillBookingTypeRoles`; backups older than
+ * schema 30 are no longer imported, so the import path has no such guess any more. Matches
+ * first by the row's name against the default labels shipped in either locale, then falls back
+ * to the historical global-`cID` convention (1/2/3). This is only actually correct for the
+ * first depot account ever created in a given IndexedDB instance. Anything else defaults to
+ * `"other"` — the same outcome these rows already have today, so this is never a regression.
+ *
+ * @param cID - The booking type's own id.
+ * @param cName - The booking type's name.
+ * @returns The best-effort resolved role.
+ */
+function resolveLegacyBookingTypeRole(
+    cID: number,
+    cName: string
+): BookingTypeRoleType {
+    const name = normalizeBookingTypeName(cName).toLowerCase();
+    if (DEFAULT_BUY_NAMES.has(name)) return BOOKING_TYPE_ROLE.BUY;
+    if (DEFAULT_SELL_NAMES.has(name)) return BOOKING_TYPE_ROLE.SELL;
+    if (DEFAULT_DIVIDEND_NAMES.has(name)) return BOOKING_TYPE_ROLE.DIVIDEND;
+    if (cID === BOOKING_TYPES.BUY) return BOOKING_TYPE_ROLE.BUY;
+    if (cID === BOOKING_TYPES.SELL) return BOOKING_TYPE_ROLE.SELL;
+    if (cID === BOOKING_TYPES.DIVIDEND) return BOOKING_TYPE_ROLE.DIVIDEND;
+    return BOOKING_TYPE_ROLE.OTHER;
+}
 
 /**
  * Creates all required object stores and indices if they do not yet exist.
@@ -166,11 +205,10 @@ function migrateStocksAccountScopedUniqueness(tx: IDBTransaction): void {
  * forever, with no way to fix it afterward: `updateBookingTypeUsecase` refuses a rename
  * that would create exactly this collision, and a role-protected type cannot be deleted
  * (`deleteBookingTypeUsecase`) to re-add it under "other". The import path already guards
- * against this same class of legacy-inference collision
- * (`domain/importExport/validator.ts`'s `checkDuplicateBookingTypeRoles`, which explicitly
- * runs `resolveLegacyBookingTypeRole` too) — this backfill is the other way such a
- * collision could be created (an in-place upgrade of an existing local database) and had
- * no equivalent guard. `openCursor()` with no explicit index iterates the store's primary
+ * against role collisions (`domain/importExport/validator.ts`'s
+ * `checkDuplicateBookingTypeRoles`) — this backfill is the other way such a collision
+ * could be created (an in-place upgrade of an existing local database) and had no
+ * equivalent guard. `openCursor()` with no explicit index iterates the store's primary
  * key (`cID`, autoIncrement) in ascending order. So tracking which roles are already taken
  * per account while sweeping demotes every conflicting row EXCEPT the one with the lowest
  * `cID` — matching which of two colliding types a user is more likely to think of as "the

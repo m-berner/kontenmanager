@@ -37,6 +37,5 @@ feedback or by repositories to block invalid data.
 - `messages.ts`: createIbanMessages, createSwiftMessages
 - `referentialIntegrity.ts`: findReferentialIssues, hasReferentialIssues, describeReferentialIssues
 - `rules.ts`: validateIBAN, validateISIN, validateSWIFT
-- `validators.ts`: resolveLegacyBookingTypeRole, normalizeBookingTypeName, validateAccount, validateBooking,
-  validateBookingType, validateStock
+- `validators.ts`: normalizeBookingTypeName, validateAccount, validateBooking, validateBookingType, validateStock
 

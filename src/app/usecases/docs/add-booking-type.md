@@ -108,7 +108,7 @@ dialog stays open by design (step 3's `reset()`), same pattern as
 ### 5. Persisting and store consistency
 
 `bookingTypeRepository.ts`'s `save` runs `validateBookingType` (whitelists/normalizes,
-falls back to `resolveLegacyBookingTypeRole` for a `cRole` it can't recognize) before the
+uses `"other"` for a `cRole` it can't recognize) before the
 IndexedDB write — see `/src/domain/validation/validators.ts`. `toRecordsPort` wraps the
 store's `add`/`update` with the same validator a second time, for the identical
 DB/store-consistency reason documented in [Add Booking](add-booking.md) §8.

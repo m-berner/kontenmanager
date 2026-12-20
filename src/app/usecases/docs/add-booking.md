@@ -219,8 +219,6 @@ field from an explicit `cXxx` whitelist before it ever reaches IndexedDB:
 - rounds every money field to 2 decimals (`round2(normalizeAmount(...))`) — `cCount` is
   normalized but deliberately **not** rounded, since it can be a fractional fund share
   count
-- collapses legacy pre-schema-30 Credit/Debit pairs if present (`normalizeSignedAmount`)
-  — relevant for imported backups, not for a freshly-filled form
 - logs a warning (does not throw) if `cAccountNumberID` is `0` — the usecase's own guard
   in step 6 is what actually blocks the save; this is a secondary log-only check that
   predates it and remains for the import path

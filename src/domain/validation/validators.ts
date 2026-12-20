@@ -5,48 +5,11 @@
  */
 
 import type {BookingTypeRoleType} from "@/domain/constants";
-import {BOOKING_TYPE_ROLE, CURRENCIES, ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
+import {BOOKING_TYPE_ROLE, CURRENCIES, ERROR_CATEGORY} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS, serializeError} from "@/domain/errors";
 import type {AccountRecord, BookingDb, BookingTypeDb, StockRecord} from "@/domain/types";
 import {isoDate, isValidISODate, log, round2, toNumber} from "@/domain/utils/utils";
 import {validateIBAN, validateISIN} from "@/domain/validation/rules";
-
-const BOOKING_TYPES = INDEXED_DB.STORE.BOOKING_TYPES;
-
-// Default booking-type labels shipped in each locale's gui.json
-// (components.dialogs.addAccount.bookingTypes.{buy,sell,dividend} — the labels
-// of addAccountUsecases defaults are created with), used only as a best-effort fallback to
-// classify legacy rows that predate the `cRole` field. Lowercased to match
-// resolveLegacyBookingTypeRole's comparison.
-const DEFAULT_BUY_NAMES = new Set(["stock purchase", "aktienkauf"]);
-const DEFAULT_SELL_NAMES = new Set(["stock sale", "aktienverkauf"]);
-const DEFAULT_DIVIDEND_NAMES = new Set(["dividend", "dividende"]);
-
-/**
- * Best-effort classification of a booking type's role for records that predate the `cRole`
- * field (pre-migration IndexedDB rows, backups exported before this field existed). Matches
- * first by the row's name against the default labels shipped in either locale, then falls back
- * to the historical global-`cID` convention (1/2/3). This is only actually correct for the
- * first depot account ever created in a given IndexedDB instance. Anything else defaults to
- * `"other"` — the same outcome these rows already have today, so this is never a regression.
- *
- * @param cID - The booking type's own id.
- * @param cName - The booking type's name.
- * @returns The best-effort resolved role.
- */
-export function resolveLegacyBookingTypeRole(
-    cID: number,
-    cName: string
-): BookingTypeRoleType {
-    const name = normalizeBookingTypeName(cName).toLowerCase();
-    if (DEFAULT_BUY_NAMES.has(name)) return BOOKING_TYPE_ROLE.BUY;
-    if (DEFAULT_SELL_NAMES.has(name)) return BOOKING_TYPE_ROLE.SELL;
-    if (DEFAULT_DIVIDEND_NAMES.has(name)) return BOOKING_TYPE_ROLE.DIVIDEND;
-    if (cID === BOOKING_TYPES.BUY) return BOOKING_TYPE_ROLE.BUY;
-    if (cID === BOOKING_TYPES.SELL) return BOOKING_TYPE_ROLE.SELL;
-    if (cID === BOOKING_TYPES.DIVIDEND) return BOOKING_TYPE_ROLE.DIVIDEND;
-    return BOOKING_TYPE_ROLE.OTHER;
-}
 
 function isValidRole(value: unknown): value is BookingTypeRoleType {
     return (
@@ -101,12 +64,6 @@ export function validateAccount(data: unknown): AccountRecord {
 /**
  * Coerces a raw value into one of `CURRENCIES.SUPPORTED`, defaulting to EUR.
  *
- * The default is what lets a pre-v29 backup import cleanly: `cCurrency` did not
- * exist before schema 29, and `MIN_SUPPORTED_VERSION` is still 27, so a
- * legitimate older export simply has no such field. EUR is the truthful default
- * for this app's existing data — the same value schema migration 29 stamps onto
- * rows already in IndexedDB.
- *
  * An *unsupported* code is coerced rather than rejected for the reason
  * `CURRENCIES.SUPPORTED` documents: the divisor chain in `useOnlineStockData`
  * has a rate only for EUR and USD, so storing e.g. "CHF" would produce an
@@ -151,9 +108,8 @@ export function validateBooking(data: unknown): BookingDb {
         // also normalizes cCount below, which is a share count, not a
         // currency amount, and must keep whatever precision it's given
         // (fractional fund shares). Rounding only the money fields closes the
-        // import path for an unrounded amount (e.g. a hand-edited backup, or
-        // a legacy pre-30 Credit/Debit pair whose difference isn't a clean
-        // 2-decimal value) the same way CurrencyInput.vue's parseCurrency
+        // import path for an unrounded amount (e.g. a hand-edited backup)
+        // the same way CurrencyInput.vue's parseCurrency
         // now closes the form-entry path — this is the single point both
         // paths funnel through before a booking reaches the DB or the store.
         cDebit: round2(normalizeAmount(raw.cDebit)),
@@ -163,16 +119,12 @@ export function validateBooking(data: unknown): BookingDb {
         cBookingTypeID: Number(raw.cBookingTypeID ?? 0),
         cAccountNumberID: Number(raw.cAccountNumberID ?? 0),
         cStockID: Number(raw.cStockID ?? 0),
-        cSoli: round2(normalizeSignedAmount(raw, "cSoli", "cSoliDebit", "cSoliCredit")),
-        cTax: round2(normalizeSignedAmount(raw, "cTax", "cTaxDebit", "cTaxCredit")),
-        cFee: round2(normalizeSignedAmount(raw, "cFee", "cFeeDebit", "cFeeCredit")),
-        cSourceTax: round2(normalizeSignedAmount(raw, "cSourceTax", "cSourceTaxDebit", "cSourceTaxCredit")),
-        cTransactionTax: round2(normalizeSignedAmount(
-            raw,
-            "cTransactionTax",
-            "cTransactionTaxDebit",
-            "cTransactionTaxCredit"
-        )),
+        // Signed (schema 30): a negative value is the credit/refund side.
+        cSoli: round2(normalizeAmount(raw.cSoli)),
+        cTax: round2(normalizeAmount(raw.cTax)),
+        cFee: round2(normalizeAmount(raw.cFee)),
+        cSourceTax: round2(normalizeAmount(raw.cSourceTax)),
+        cTransactionTax: round2(normalizeAmount(raw.cTransactionTax)),
         cMarketPlace: normalizeString(raw.cMarketPlace)
     };
 
@@ -209,9 +161,10 @@ export function validateBookingType(data: unknown): BookingTypeDb {
         cID,
         cName,
         cAccountNumberID: Number(raw.cAccountNumberID ?? 0),
-        cRole: isValidRole(raw.cRole)
-            ? raw.cRole
-            : resolveLegacyBookingTypeRole(cID, cName)
+        // Every caller hands over a valid role: forms always set one, and the
+        // import rejects a booking type without one (`validateDataIntegrity`).
+        // "other" is the role with no special meaning, for anything else.
+        cRole: isValidRole(raw.cRole) ? raw.cRole : BOOKING_TYPE_ROLE.OTHER
     };
 }
 
@@ -267,37 +220,6 @@ export function validateStock(data: unknown): StockRecord {
 function normalizeAmount(value: unknown): number {
     const num = toNumber(value as string | number);
     return Number.isFinite(num) ? num : 0;
-}
-
-/**
- * Normalizes one of the five signed tax/fee fields (schema 30: `cSoli`,
- * `cTax`, `cFee`, `cSourceTax`, `cTransactionTax`), accepting either the
- * current single-field shape or the pre-30 Credit/Debit pair it replaced.
- *
- * A backup file is versioned independently of the running app
- * (`MIN_SUPPORTED_VERSION` is 27), so a pre-30 export still carries the old
- * pair. Collapsing it here the same way `formMapper.ts` does (`debit -
- * credit`, the two having always been mutually exclusive per booking) keeps
- * that data on import instead of silently dropping it to 0. The IndexedDB
- * migration path for an existing local database is separate — see
- * `migrator.ts`'s `collapseBookingCreditDebitFields`.
- *
- * @param raw - The raw booking record being normalized.
- * @param field - The current single-field name.
- * @param legacyDebitField - The pre-30 debit half of the pair.
- * @param legacyCreditField - The pre-30 credit half of the pair.
- * @returns The normalized signed amount.
- */
-function normalizeSignedAmount(
-    raw: Record<string, unknown>,
-    field: string,
-    legacyDebitField: string,
-    legacyCreditField: string
-): number {
-    if (raw[field] !== undefined && raw[field] !== null) {
-        return normalizeAmount(raw[field]);
-    }
-    return normalizeAmount(raw[legacyDebitField]) - normalizeAmount(raw[legacyCreditField]);
 }
 
 /**

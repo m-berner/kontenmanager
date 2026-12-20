@@ -358,6 +358,16 @@ describe("migrator: setupDatabase", () => {
             expect(records[0].cRole).toBe(BOOKING_TYPE_ROLE.SELL);
         });
 
+        it("matches a default label case-insensitively and after whitespace normalization", () => {
+            const records = [
+                {cID: 999, cName: "  STOCK   SALE  ", cAccountNumberID: 3} as unknown as BookingTypeDb
+            ];
+
+            run(records);
+
+            expect(records[0].cRole).toBe(BOOKING_TYPE_ROLE.SELL);
+        });
+
         it("falls back to the historical global-cID convention when the name doesn't match", () => {
             const records = [
                 {cID: INDEXED_DB.STORE.BOOKING_TYPES.BUY, cName: "", cAccountNumberID: 1} as unknown as BookingTypeDb

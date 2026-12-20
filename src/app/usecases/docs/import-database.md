@@ -110,8 +110,8 @@ twice.
 1. **Parse**: `importExportAdapter.readJsonFile(fileBlob)`.
 2. **Structural validation**: `validateBackup(backup)` — checks the top-level shape (`cDBVersion`, entity arrays
    present) and rejects a version older than
-   `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (a later
-   build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
+   `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (both 30 today, so only a
+   current-version backup imports; a later build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
    function returns — nothing else in this list executes.
 3. **Referential integrity**: `validateDataIntegrity(backup)` — the shared check
    documented in [Export Database](export-database.md) §4 step 2, run here on the *incoming* data instead of the live
@@ -176,7 +176,7 @@ twice.
     record through the *same* domain validators the live paths use (`validateAccount`/`validateBooking`/
     `validateBookingType`/`validateStock`, via
     `normalizeModernBackup`), plus two extra normalizations that only matter for
-    hand-edited or legacy backup data: `stripBlankAccountIban` and
+    hand-edited backup data: `stripBlankAccountIban` and
     `stripBlankStockIdentifiers` omit a blank IBAN/ISIN/symbol entirely rather than
     persisting `""`, mirroring what `accountRepository.save()`/`stockRepository.save()`
     already do on the live entry paths — without this, two same-account stocks that both
