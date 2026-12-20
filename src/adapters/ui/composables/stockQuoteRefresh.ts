@@ -40,9 +40,8 @@ export interface QuoteRefreshDeps {
  * shows no loading state and TitleBar's depot chip stays up while the figures
  * behind it are being recomputed.
  *
- * Never throws. The save before it is already committed; a failure in this
- * purely cosmetic follow-up used to surface as a save error right after the
- * success message, for a record that was saved. It is logged instead.
+ * Never throws: the save before it is already committed, so a failure in this
+ * cosmetic follow-up is logged, not reported as a save error.
  *
  * `stockIds` names the row rather than letting `resolvePageStocks` fall back
  * to a positional slice of `portfolio.active`, which fetches rows nobody is

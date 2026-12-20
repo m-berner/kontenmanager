@@ -9,14 +9,13 @@
  * sweep, the visible-rows fetch, the FX-divisor refresh, and the two abort
  * controllers that keep them from cancelling each other.
  *
- * Extracted from the SFC purely so it can be tested (a `<script setup>` block
- * is not importable); the component keeps only the Vue wiring — the divisor
- * `watch`, the lifecycle hooks and the page clamp. Its dependencies are
- * injected, so the tests drive it with plain fakes. See
+ * Extracted from the SFC so it can be tested (a `<script setup>` block is not
+ * importable); the component keeps only the Vue wiring — the divisor `watch`,
+ * the lifecycle hooks and the page clamp. Its dependencies are injected, so
+ * the tests drive it with plain fakes. See
  * `tests/unit/adapters/ui/composables/companyQuoteLoader.test.ts`.
  *
  * Not a `use*` composable: it holds no reactive state and calls no Vue API.
- * `renderedStockIds`/`hasLoadedOnce` used to be refs, but nothing rendered them.
  */
 
 import {CACHE_POLICY} from "@/domain/constants";
@@ -59,32 +58,17 @@ const sameIds = (a: number[], b: number[]): boolean =>
 /**
  * Extracts stock ids from whatever `update:current-items` hands over.
  *
- * Vuetify does **not** emit the items that were passed in. `usePaginatedItems`
- * emits a slice of its internal `DataTableItem` wrappers —
- * `{type, key, index, value, selectable, columns, raw}` — and the original row
- * lives on `.raw`; VDataTable itself does `.map(item => item.raw)` wherever it
- * exposes rows to slots. Reading `item.cID` off the wrapper therefore yielded
- * `undefined` for every row, and that failed *quietly* in the worst possible
- * way: `[undefined × 10]` compares equal to the previous `[undefined × 10]`, so
- * `sameIds` reported "same rows" on every page change and `onCurrentItems`
- * returned without fetching anything. Only the mount sweep loaded quotes, and
- * that one skips pages with no holdings — which, because `portfolio.active`
- * sorts holdings first, is exactly the later pages. The visible symptom was
- * quotes on the first pages and permanently blank price columns on the rest.
+ * Vuetify does **not** emit the items that were passed in: it emits its
+ * internal `DataTableItem` wrappers (`{type, key, index, value, selectable,
+ * columns, raw}`), with the original row on `.raw`. Reading `cID` off the
+ * wrapper yields `undefined` for every row, and `[undefined × 10]` compares
+ * equal to the previous page's, so no page after the first would ever fetch.
  *
- * `key` and `value` used to be no substitute either: both derive from the
- * `item-value` prop, and the table set `item-key="cID"` — a **Vuetify 2** prop
- * that Vuetify 3 ignores entirely — so `item-value` was never set and they were
- * `undefined` too. That is now fixed at the source (`item-value="cID"`), which
- * also gives Vue a stable row key for list diffing instead of the positional
- * fallback.
- *
- * The `.raw ?? row` unwrapping below is deliberately KEPT. It is now
- * belt-and-braces rather than load-bearing, and it costs one `??`: the handler
- * is typed `unknown[]` because Vuetify's emitted shape is a version detail, and
- * reading `cID` off whichever shape arrives is what makes this correct under
- * both. Non-numeric ids are dropped rather than passed on as `undefined`, so a
- * future shape change fetches fewer rows instead of silently fetching none.
+ * Unwraps with `.raw ?? row`, so either shape works; the handler is typed
+ * `unknown[]` because the emitted shape is a Vuetify version detail. The table
+ * also sets `item-value="cID"` (Vuetify 3; `item-key` is Vuetify 2 and
+ * ignored). Non-numeric ids are dropped, so a future shape change fetches
+ * fewer rows instead of silently fetching none.
  */
 export const toStockIds = (items: unknown[]): number[] => {
     return items
@@ -97,10 +81,9 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
     const {runtime} = deps;
 
     // Visible-row fetches (onCurrentItems, the divisor refresh) supersede each
-    // other, so they share one controller. The holding sweep has its own: it
-    // used to share this one, so a page click or a sort while the sweep was
-    // running aborted the load of all the OTHER holding pages, and the depot
-    // chip silently summed only the pages that had finished.
+    // other, so they share one controller. The holding sweep has its own, so a
+    // page click or sort does not abort the loading of the other holding pages
+    // (the depot chip sums them all).
     let onlineLoadController: AbortController | null = null;
     const startOnlineLoad = (): AbortSignal => {
         if (onlineLoadController) onlineLoadController.abort();
@@ -133,14 +116,9 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
 
     /**
      * Runs one visible-rows fetch under the shared controller (a newer one
-     * aborts it), bracketed with both loading flags.
-     *
-     * Both flag pairs, matching the sweep. The visible path used to raise only
-     * `isStockLoading`, so the two routes into the same fetch reported
-     * themselves differently: `TitleBar` gates its depot chip on
-     * `!runtime.isDownloading`, and the chip therefore vanished during the
-     * initial sweep but stayed up — showing a total mid-recalculation — during
-     * every page change and re-sort.
+     * aborts it), bracketed with both loading flags, like the sweep:
+     * `TitleBar` hides its depot chip on `runtime.isDownloading`, so the chip
+     * must not show a total mid-recalculation during a page change.
      *
      * @returns The signal it ran under, so a caller can tell whether it was superseded
      */

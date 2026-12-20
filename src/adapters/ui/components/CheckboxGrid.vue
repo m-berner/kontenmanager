@@ -31,15 +31,11 @@ const {indexes, materials} = storeToRefs(settings);
 
 /**
  * The checkbox model — an editing buffer over the store, not a second copy of
- * it.
- *
- * This used to be loaded by a `getStorage` call of its own in `onBeforeMount`
- * and written back with a bare `setStorage`, so the same four keys had two
- * owners and this component carried its own hand-rolled optimistic-update and
- * rollback. It now seeds from `settings` and persists through the store's
- * setter, which owns both. The `watch` keeps it current when the value changes
- * elsewhere — including `settings.load()` resolving after this mounts, which is
- * the normal case on the options page (`options.ts` does not await it).
+ * it. Seeds from `settings` and persists through the store's setter, which
+ * owns the optimistic update and rollback. The `watch` keeps it current when
+ * the value changes elsewhere — including `settings.load()` resolving after
+ * this mounts, the normal case on the options page (`options.ts` does not
+ * await it).
  */
 const checked = ref<string[]>([]);
 const isSaving = ref<boolean>(false);
@@ -49,19 +45,9 @@ const error = ref<string | null>(null);
  * Resolves the grid's data source, the settings ref it edits, its setter and its
  * labeling mode.
  *
- * An exhaustive `switch` with an explicit `null` default, matching the shape the
- * sibling `DynamicList` already uses for its own two-type split. This was an
- * `if (INDEXES) { … } return MATERIALS` — so MATERIALS was not a branch, it was
- * the **fallback for everything that is not INDEXES**. A third type, or a typo
- * in the prop, did not fail: it silently rendered the materials grid, and
- * because the write target comes from the same object, the first checkbox click
- * overwrote the user's saved materials selection. Nothing
- * threw, nothing warned, and the InfoBar's material rates changed to match — the
- * symptom appearing in a component the developer never touched.
- *
- * Latent only today (`TYPES` holds exactly two members and `OptionsIndex` passes
- * them explicitly), which is precisely why the shape rather than the reachability
- * is the thing to fix: an unrecognized type is now inert instead of destructive.
+ * An exhaustive `switch` with an explicit `null` default, like `DynamicList`:
+ * an unrecognized type must be inert, not fall through to another type and
+ * overwrite that type's saved selection on the first click.
  */
 const config = computed(() => {
   switch (props.type) {
@@ -113,8 +99,7 @@ const getLabel = (item: MaterialItemKeyType): string => {
 
 const setChecked = async (): Promise<void> => {
   const activeConfig = config.value;
-  // Unrecognized type: write nothing. Previously this path wrote to the
-  // MATERIALS storage key by fallthrough - see the `config` comment above.
+  // Unrecognized type: write nothing (see the `config` comment above).
   if (!activeConfig) return;
 
   isSaving.value = true;
@@ -131,16 +116,9 @@ const setChecked = async (): Promise<void> => {
   try {
     await activeConfig.persist([...checked.value], {rethrow: true});
   } catch (err) {
-    // Reported through the inline `v-alert` only. It used to *also* call
-    // `alertAdapter.feedbackError`, so one failed write produced two
-    // simultaneous surfaces saying the same thing - an alert inside the grid and
-    // the app-wide overlay - while the sibling `DynamicList` on the same options
-    // page reports the same class of failure through the global alert alone.
-    // Two components, same page, same kind of error, two different contracts.
-    //
-    // Resolved toward the inline one here because it sits next to the control
-    // that failed and next to the checkbox whose toggle was just rolled back,
-    // which the global overlay cannot convey. The error is logged either way.
+    // Reported through the inline `v-alert` only, not the global alert too:
+    // it sits next to the control that failed and the checkbox whose toggle
+    // was just rolled back. The error is logged either way.
     error.value = toErrorMessage(err);
     log("COMPONENTS CheckboxGrid: persisting the selection failed", err, "error");
   } finally {

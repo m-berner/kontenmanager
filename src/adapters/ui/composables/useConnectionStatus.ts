@@ -6,8 +6,8 @@
 
 /**
  * The title bar's connectivity indicator: probing, and keeping the result
- * current as the browser goes on- and offline. Moved out of `TitleBar.vue`
- * (W14 step 2) so the stale-probe handling gets ordinary unit tests.
+ * current as the browser goes on- and offline. Kept out of `TitleBar.vue` so
+ * the stale-probe handling gets ordinary unit tests.
  */
 
 import {computed, ref} from "vue";
@@ -134,10 +134,8 @@ export function useConnectionStatus(deps: ConnectionStatusDeps) {
     };
 
     /**
-     * Probes now and keeps the result current: the check used to run once at
-     * mount and never again, so a browser that restored this tab before the
-     * network was up showed "no connection" for the rest of the session — with
-     * no way to correct it short of a reload.
+     * Probes now and keeps the result current, so a tab restored before the
+     * network was up does not show "no connection" for the whole session.
      */
     const start = (): void => {
         events.addEventListener("online", onBrowserOnline);

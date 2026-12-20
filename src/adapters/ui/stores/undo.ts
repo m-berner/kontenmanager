@@ -11,7 +11,7 @@ import {ref} from "vue";
 export const UNDO_DURATION_MS = 10_000;
 
 /**
- * The one pending "undo" of the last deletion (W4 in ISSUES.md), shown by
+ * The one pending "undo" of the last deletion, shown by
  * `UndoSnackbar.vue`.
  *
  * Only the last deletion can be undone: a new offer replaces the previous

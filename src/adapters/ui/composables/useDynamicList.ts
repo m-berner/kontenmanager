@@ -6,8 +6,8 @@
 
 /**
  * Adding to and removing from one of the options page's string lists
- * (stock exchanges, currency pairs). Moved out of `DynamicList.vue` (W14
- * step 2) so the input checks, the rate check before saving and the error
+ * (stock exchanges, currency pairs). Kept out of `DynamicList.vue` so the
+ * input checks, the rate check before saving and the error
  * reporting get ordinary unit tests; the component keeps the labels and the
  * binding to the settings store.
  */
@@ -65,10 +65,7 @@ export function useDynamicList(deps: DynamicListDeps) {
             ? trimmedItem.toUpperCase()
             : trimmedItem;
 
-        // Re-adding an existing entry used to fall through the whole function
-        // silently: no message, and `newItem` was not even cleared (that only
-        // happened on the success path), so the button looked broken. Tell the user
-        // instead of doing nothing.
+        // Re-adding an existing entry: tell the user rather than doing nothing.
         if (deps.list().includes(normalizedItem)) {
             await deps.alertAdapter.feedbackInfo(
                 t("components.dynamicList.errorTitle"),
@@ -97,10 +94,9 @@ export function useDynamicList(deps: DynamicListDeps) {
                 // refused instead of stored. fetchExchangesData omits a code that failed
                 // rather than rejecting, so an empty result means "no rate".
                 //
-                // The rate itself is not kept here. DynamicList runs on the options
-                // page, whose runtime store nothing reads; it used to be written there
-                // and thrown away. The app tab fetches it itself when the new pair
-                // reaches it through storage.onChanged (marketDataTopUp.ts).
+                // The rate itself is not kept: the options page's runtime store is
+                // read by nothing. The app tab fetches it when the new pair reaches
+                // it through storage.onChanged (marketDataTopUp.ts).
                 // A 0 or non-finite rate is no rate either: the pair would only ever
                 // show a meaningless value.
                 const rates = await deps.fetchExchangesData([normalizedItem]);
@@ -132,9 +128,7 @@ export function useDynamicList(deps: DynamicListDeps) {
         try {
             await deps.persist(deps.list().filter((_, index) => index !== n));
         } catch (err) {
-            // The list itself is restored by the store. (This used to also remove and
-            // restore the pair's rate in `runtime.infoExchanges` — but DynamicList
-            // runs on the options page, whose runtime store nothing reads.)
+            // The list itself is restored by the store.
             await deps.alertAdapter.feedbackError(t("components.dynamicList.errorTitle"), err, {});
         }
     };

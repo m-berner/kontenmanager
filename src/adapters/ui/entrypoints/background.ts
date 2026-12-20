@@ -74,17 +74,9 @@ async function onClick(): Promise<void> {
             );
         } else {
             // Survivor chosen by the shared `pickSurvivor` (lowest tab id), not
-            // by `foundTabs[0]`. This handler was a third, independent survivor
-            // rule that the helper introduced to unify the other two never
-            // reached — and it did exactly what that helper's comment describes
-            // as the bug: keep whatever `tabs.query` happened to return first.
-            // With three app tabs after a session restore — A(5), B(9), C(12) —
-            // a toolbar click could focus B and close A and C, discarding the
-            // tab the user had been working in, unpredictably and
-            // irreproducibly. Single-tab enforcement held either way (it
-            // converges to one tab) and nothing persisted is lost, since the
-            // stores re-hydrate from IndexedDB; what was lost was the in-progress
-            // UI state of an arbitrary tab.
+            // by `foundTabs[0]`: `tabs.query` order is unspecified, and with
+            // several app tabs after a session restore a toolbar click must not
+            // close the tab the user was working in.
             const survivor = pickSurvivor(foundTabs);
             const remainingTabs = foundTabs.filter((tab) => tab.id !== survivor.id);
 

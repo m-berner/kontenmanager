@@ -98,15 +98,10 @@ async function bootstrap(): Promise<void> {
 /**
  * Renders a minimal, dependency-free failure notice with a retry.
  *
- * `AppIndex` went to real trouble over startup failures — `hasInitError` plus a
- * retry button, added because "a transient IndexedDB or storage failure used to
- * leave `isInitialized` false forever: one error toast over an indeterminate
- * spinner, with no retry and no way forward but a manual reload." That safety
- * net only covers failures **after** `app.mount()`. Anything throwing between
- * `createAdapters()` and `mount` left the page with no Vue app at all — no
- * spinner, no alert, no retry: the user saw white. It was never silent to a
- * *developer* (`installUnhandledRejectionLogger` is installed first, precisely
- * so the rejection reaches `console.error`), but nothing reached the user.
+ * `AppIndex`'s error card only covers failures **after** `app.mount()`.
+ * Anything throwing between `createAdapters()` and `mount` would otherwise
+ * leave a blank page (`installUnhandledRejectionLogger` reaches the console,
+ * not the user).
  *
  * Built with DOM calls rather than a template string because at this point
  * nothing can be assumed: not Vue, not Vuetify, not i18n, not the store deps.

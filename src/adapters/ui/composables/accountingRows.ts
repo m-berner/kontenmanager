@@ -7,7 +7,7 @@
 /**
  * The rows of the accounting dialog (`ShowAccounting.vue`): which booking
  * types are paginated, which are pinned below, and how each is styled. Pure,
- * so it is tested directly; moved out of the component in W14 step 2. Not a
+ * so it is tested directly. Not a
  * `use*` composable: it holds no reactive state.
  */
 
@@ -83,24 +83,14 @@ export type AccountingRowsInput = {
  * types, which are pinned at the end instead — sorted alphabetically by name.
  * This is what the table paginates.
  *
- * The Sum row (plus, for a depot account, Taxes and Fees) used to be appended to
- * this same array, so they were paginated with the data. With more booking types
- * than fit on a page at `settings.sumsPerPage` (default 11), the total moved to
- * the last page: the first page of an accounting summary showed figures with no
- * total, and the last showed a total with no context. The two depot rows made it
- * worse by consuming 2 of the 11 slots on page 1 while the total they contribute
- * to sat elsewhere. They now live in `summary`, rendered in the table's
- * `body.append` slot so they are visible on every page.
- *
  * `summary`: the account's Buy/Sell rows, plus (for a depot account) Taxes and
- * Fees, plus the Sum row, plus the win/loss row — in that order. Buy, Sell,
- * Fees and Taxes carry {@link HIGHLIGHT_NAME_CLASS} on their category cell so
- * they stand out as the rows always found at the end of the table, whichever
- * page is showing.
+ * Fees, plus the Sum row, plus the win/loss row — in that order. Rendered in
+ * the table's `body.append` slot, so the total is visible on every page. Buy,
+ * Sell, Fees and Taxes carry {@link HIGHLIGHT_NAME_CLASS} on their category
+ * cell so they stand out as the rows always found at the end of the table.
  *
- * Summary ids continue past the entries' range so the two sets never collide —
- * they are rendered separately now, but the hidden id cell still shows them and
- * a duplicate would be confusing.
+ * Summary ids continue past the entries' range so the two sets never collide;
+ * the hidden id cell still shows them.
  */
 export function buildAccountingRows(input: AccountingRowsInput): {
     entries: AccountEntry[];
@@ -146,7 +136,7 @@ export function buildAccountingRows(input: AccountingRowsInput): {
     if (showTaxesAndFees) {
         // By sign like every other row. Fees and taxes are signed the way
         // resolveAccountingTotal adds them (a cost is negative), so a net refund
-        // is positive and used to be shown in red regardless.
+        // is positive.
         summary.push({name: labels.fees, sum: fees, nameClass: HIGHLIGHT_NAME_CLASS, sumClass: redIfNegative(fees)});
         summary.push({name: labels.taxes, sum: taxes, nameClass: HIGHLIGHT_NAME_CLASS, sumClass: redIfNegative(taxes)});
     }

@@ -6,7 +6,7 @@
 
 /**
  * The title bar's account switcher: switching, and reverting a switch that
- * failed partway. Moved out of `TitleBar.vue` (W14 step 2) so the rollback and
+ * failed partway. Kept out of `TitleBar.vue` so the rollback and
  * stale-selection handling get ordinary unit tests; the component only binds
  * it to its `v-select`.
  */

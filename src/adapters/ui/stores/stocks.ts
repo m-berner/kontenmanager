@@ -65,8 +65,7 @@ export const useStocksStore = defineStore("stocks", function () {
         return stock ? stock : null;
     });
 
-    // `getItemById`, the throwing counterpart to `getById`, was removed here —
-    // no consumer in `src/` or `tests/`. See the note in `stores/bookings.ts`.
+    // No throwing `getItemById`; see the note in `stores/bookings.ts`.
 
     const isDuplicate = computed(() => (isin: string, excludeId?: number): boolean => {
         return isDuplicateStockIsin(items.value, isin, excludeId);

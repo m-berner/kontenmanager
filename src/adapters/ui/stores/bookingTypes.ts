@@ -56,8 +56,7 @@ export const useBookingTypesStore = defineStore("bookingTypes", function () {
         return bookingType !== undefined ? bookingType.cName : "";
     });
 
-    // `getItemById`, the throwing counterpart to `getById`, was removed here —
-    // no consumer in `src/` or `tests/`. See the note in `stores/bookings.ts`.
+    // No throwing `getItemById`; see the note in `stores/bookings.ts`.
 
     /** Retrieves a booking type record by its ID. */
     const getById = computed(() => (ident: number): BookingTypeDb | null => {
@@ -80,16 +79,9 @@ export const useBookingTypesStore = defineStore("bookingTypes", function () {
             }
     );
 
-    // `getNames` and `getNamesWithId` were removed here — neither had a consumer
-    // in `src/` or `tests/`. `getNamesWithId` is worth a word because it carried
-    // a six-line comment describing a positional-versus-identity bug that had
-    // been found and fixed *in it*: the pairing was once with the array index
-    // rather than `cID`, so a consumer holding the value across a mutation would
-    // have selected the wrong booking type. That analysis was real and correct —
-    // and protected nobody, because nothing called the getter. The lesson is
-    // recorded here rather than lost: every accessor in this store is keyed on
-    // the stable `cID`, and `getIndexById` is the only deliberately positional
-    // one, for callers explicitly asking about the current array.
+    // Every accessor in this store is keyed on the stable `cID`; `getIndexById`
+    // is the only deliberately positional one, for callers explicitly asking
+    // about the current array.
 
     /**
      * Adds a booking type to the store.

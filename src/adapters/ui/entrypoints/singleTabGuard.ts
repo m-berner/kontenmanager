@@ -23,25 +23,10 @@ export type SingleTabGuardAdapter = {
  * Picks which of several app tabs survives: the lowest tab id, always.
  *
  * Shared by {@link ensureSingleAppTab}, {@link closeDuplicateAppTab} and
- * `background.ts`'s toolbar-icon handler, so the three mechanisms cannot
- * disagree. And all three now apply it to the *same candidate pool*, every app
- * tab they can see, which is what makes agreement structural rather than
- * dependent on tab ids happening to be monotonic.
- *
- * `background.onClick` was a third survivor rule that the helper never reached:
- * it kept `tabs.query()[0]` and closed the rest, so with three app tabs after a
- * session restore a toolbar click focused an arbitrary one and closed the tab
- * the user had actually been working in — non-reproducibly, since the query
- * order is unspecified.
- *
- * `closeDuplicateAppTab` used to take
- * `otherTabs[0]` — whatever order `browser.tabs.query` happened to return —
- * while `ensureSingleAppTab` already reduced to the lowest id deliberately.
- * With exactly two app tabs both agree (only one candidate), but with three or
- * more — a session restore reopening several saved app tabs, which is a real
- * scenario — the background `tabs.onCreated` handler could keep tab B while
- * the surviving tab's own startup check concluded tab A survives, leaving the
- * two paths fighting over which tab lives.
+ * `background.ts`'s toolbar-icon handler, and all three apply it to the
+ * *same candidate pool* (every app tab they can see). That is what makes them
+ * agree structurally, also with three or more app tabs after a session
+ * restore, rather than depending on query order or monotonic tab ids.
  *
  * Callers must pass a non-empty list.
  */
@@ -186,18 +171,9 @@ export async function closeDuplicateAppTab(
         }
 
         // Same rule AND the same candidate pool as ensureSingleAppTab: the new
-        // tab is included. It used to be excluded, so this function could never
-        // choose to keep it — which reconciled with `ensureSingleAppTab` (which
-        // would keep it, if it held the lowest id) only through an unstated
-        // assumption: that a newly created tab always has a higher id than every
-        // existing one. True for monotonic tab ids, which is the normal case.
-        //
-        // Were it ever violated — id reuse after a restart, a restored tab
-        // receiving a low id — the two paths actively fought: this handler
-        // closed the new tab as a duplicate while that tab's own startup check
-        // concluded it was the survivor and closed the others. Both run, and
-        // every app tab ends up closed. Sharing the pool makes the agreement
-        // structural rather than conditional on tab-id behavior.
+        // tab is included. Excluding it would make this handler and the new
+        // tab's own startup check disagree whenever the new tab gets the lowest
+        // id (id reuse, a restored tab), and the two would close every app tab.
         const survivor = pickSurvivor([newTab, ...otherTabs]);
 
         if (survivor.id === newTabId) {

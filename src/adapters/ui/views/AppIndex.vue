@@ -108,7 +108,7 @@ const degradedFetch = computed((): string[] => {
       .filter(([, ok]) => !ok)
       .map(([name]) => name);
 });
-// With a fallback FX rate standing in for a failed fetch (W8), the banner says
+// With a fallback FX rate standing in for a failed fetch, the banner says
 // where that rate comes from and how old it is.
 const degradedText = computed((): string => {
   const message = t("views.appIndex.fetchDegradedMessage");

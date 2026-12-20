@@ -17,9 +17,7 @@ import {useAdapters} from "@/adapters/context";
 import defaultIcon from "@/adapters/ui/assets/icon48.png";
 // Imported, not a path constant: Vite rewrites this to the built asset's real
 // URL, so it cannot go stale if `assetsDir`, the entrypoint's depth or asset
-// hashing ever changes. Same idiom as `defaultIcon` above — there used to be two
-// idioms for this one job, and the unmanaged one is what produced the broken
-// notification icon path (ISSUES_II 8.1).
+// hashing ever changes. Same idiom as `defaultIcon` above.
 import titleBarLogo from "@/adapters/ui/assets/icon64.png";
 import {accountSwitcherLabel, useAccountSwitch} from "@/adapters/ui/composables/useAccountSwitch";
 import {useConnectionStatus} from "@/adapters/ui/composables/useConnectionStatus";
@@ -65,13 +63,8 @@ const showDepotChip = ref(false);
  *   `cLogoUrl` of that account.
  * - If no account is found or the `cLogoUrl` is not available, it returns the `defaultIcon`.
  *
- * Deliberately independent of the connection state. It used to return a plug icon
- * while checking or offline, which meant the connectivity status had no surface
- * of its own: it was readable only as the *absence* of the bank logo, only
- * inside the account switcher, and therefore not at all when no account existed
- * to render a switcher. The app bar now carries a dedicated indicator
- * (`useConnectionStatus`), so this is back to one job — identifying the
- * account.
+ * Independent of the connection state, which has its own indicator in the app
+ * bar (`useConnectionStatus`).
  */
 const logoUrl = computed((): string => {
   const account = records.accounts.items.find(

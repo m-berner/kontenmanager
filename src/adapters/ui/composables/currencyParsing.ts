@@ -44,14 +44,9 @@ export function getSeparators(locale: string): { group: string; decimal: string 
  * symbol-prefix locale the minus and the first digit are not adjacent, so it
  * cannot be folded into the digit match.
  *
- * Both branches round to 2 decimals before returning: this used to be true
- * only by convention ("every amount in this app is rounded via round2()" —
- * asserted, not enforced). A 3+-fraction-digit amount (a typo, or a backup
- * imported with unrounded values) fell through to the locale branch, which
- * strips "." as a group separator rather than reading it as a decimal point —
- * so a value like 12.345, once round-tripped through an untouched focus/blur,
- * silently became 12345. Rounding here makes that path unreachable regardless
- * of how the value first got here.
+ * Both branches round to 2 decimals, so an amount with 3+ fraction digits
+ * (a typo, an unrounded import) cannot round-trip through focus/blur into the
+ * group-separator branch and become 12345 from 12.345.
  *
  * @param value - The raw text field value.
  * @param locale - The active `vue-i18n` locale, used to resolve separators.
@@ -68,8 +63,7 @@ export function parseCurrency(value: string, locale: string): number {
     const {group, decimal} = getSeparators(locale);
     // Strip group (thousands) separators first, then normalize the decimal
     // separator to ".", so locale-formatted display values like "$1,234.56"
-    // or "1.234,56 €" both parse to 1234.56 instead of silently losing
-    // magnitude (only the first separator was previously converted).
+    // or "1.234,56 €" both parse to 1234.56.
     const withoutGroups = group ? trimmed.split(group).join("") : trimmed;
     const withDotDecimal = decimal === "." ? withoutGroups : withoutGroups.split(decimal).join(".");
     const normalized = withDotDecimal.replace(/\s/g, "");

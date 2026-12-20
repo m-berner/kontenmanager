@@ -7,7 +7,7 @@
 <script lang="ts" setup>
 /**
  * @fileoverview The "deleted — Undo" toast shown after a booking, company or
- * account is deleted (W4 in ISSUES.md). The offer, its expiry and the
+ * account is deleted. The offer, its expiry and the
  * once-only rule live in `stores/undo.ts`; this component only shows it and
  * runs the restore.
  *

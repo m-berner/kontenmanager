@@ -82,11 +82,9 @@ const onBlur = (): void => {
 
 const onInput = (ev: Event): void => {
   if (ev.target instanceof HTMLInputElement && isFocused.value) {
-    // Store the raw typed/pasted text as-is - parseCurrency() already does
-    // full locale-aware group/decimal parsing below. A blind single-comma
-    // replace here previously collided with a "." typed as a group separator
-    // (e.g. a de-DE "1.234,56" paste, or an en-US "1,234.56" one), silently
-    // inflating or truncating the parsed amount by orders of magnitude.
+    // Store the raw typed/pasted text as-is: parseCurrency() does the full
+    // locale-aware group/decimal parsing below, and any pre-replacement here
+    // would collide with a "." typed as a group separator.
     formattedValue.value = ev.target.value;
   }
 };

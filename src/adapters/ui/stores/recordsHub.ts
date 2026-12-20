@@ -53,10 +53,8 @@ export const useRecordsStore = defineStore("records", function () {
     /**
      * Whether an account is actually selected AND still exists.
      *
-     * Distinct from `accounts.items.length > 0`, which is what the header-bar
-     * guards used to test. The two were equivalent only by accident: historically
-     * `activeAccountId === -1` implied zero accounts. "Accounts exist but none is
-     * active" is now a real state, and every action that writes under the active
+     * Not the same as `accounts.items.length > 0`: "accounts exist but none is
+     * active" is a real state, and every action that writes under the active
      * account (add booking / add booking type) or edits it (update / delete
      * account) needs THIS predicate, not a population count.
      *

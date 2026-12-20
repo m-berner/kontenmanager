@@ -38,10 +38,8 @@ const onClickOk = async (): Promise<void> => {
   log("COMPONENTS DIALOGS ExportDatabase: onClickOk");
 
   await submitGuard({
-    // no fillable form — the dialog is a confirm-and-write flow.
-    // Declared explicitly because submitGuard's validation gate is
-    // fail-closed: omitting formRef no longer means "skip validation", so an
-    // accidental undefined cannot pass for a deliberate omission.
+    // no fillable form — the dialog is a confirm-and-write flow. Declared
+    // explicitly: submitGuard's validation gate is fail-closed.
     skipValidation: true,
     showSystemNotification: alertAdapter.feedbackInfo,
     errorTitle: t("components.dialogs.exportDatabase.title"),

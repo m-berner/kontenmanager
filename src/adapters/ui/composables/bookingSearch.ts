@@ -7,19 +7,11 @@
 /**
  * Search configuration for `HomeContent`'s bookings table.
  *
- * Extracted from the SFC purely so it can be tested: a `<script setup>` block is
- * not importable, and this config is worth pinning because its correctness
- * depends on Vuetify's filter internals rather than on anything visible locally.
- * See `tests/unit/adapters/ui/composables/bookingSearch.test.ts`, which drives
- * the real `filterItems` with exactly these values — including, critically,
- * its `"VDataTable's real internal item shape"` block. Every OTHER test in
- * that file feeds `filterItems` plain row objects, which is NOT the shape
- * `VDataTable` actually hands a `customKeyFilter` (see `createBookingSearchFilter`'s
- * doc comment). That gap is exactly how every custom-filtered column silently
- * matched nothing, in production, from this file's very first version until
- * it was found live in a built extension and fixed. Do not trust a green run
- * of only the plain-object tests as proof this file works; the wrapped-item
- * block is the one that actually would have caught it.
+ * Extracted from the SFC so it can be tested: its correctness depends on
+ * Vuetify's filter internals. In `bookingSearch.test.ts`, the
+ * `"VDataTable's real internal item shape"` block is the one that matters:
+ * the other tests feed plain row objects, which is not what `VDataTable`
+ * hands a `customKeyFilter` (see `createBookingSearchFilter`).
  *
  * Not a `use*` composable — it holds no reactive state and calls no Vue API. It
  * lives here rather than in `views/` because that folder is for `.vue` screens;
@@ -128,21 +120,11 @@ export function createBookingSearchFilter(
 
     const anyFieldMatches = (query: string, item: unknown): number => {
         // VDataTable does not pass customKeyFilter the raw row: it wraps every
-        // item internally as {type, key, index, value, columns, raw} and hands
-        // THAT to the filter (Vuetify's own default filter is spared this,
-        // since it's fed an already-extracted field value via
-        // getPropertyFromItem — only a *custom* filter receives the whole
-        // item and must unwrap it itself). Reading `item.cDebit` directly —
-        // the shape every field in this function used to assume, including
-        // the original cBookingTypeID-only filter this replaced — is always
-        // `undefined` on that wrapper, so every custom-filtered column
-        // (booking type name, then Soll/Haben/Datum once they were added)
-        // silently never matched anything, in production, since the
-        // type-name filter was first introduced. Unit tests never caught it:
-        // they drive `filterItems` directly with plain, un-wrapped row
-        // objects, which never exercises VDataTable's real item shape.
-        // Same `.raw ?? row` fallback CompanyContent.vue's `toStockIds` uses
-        // for the identical class of Vuetify-wrapping mismatch.
+        // item as {type, key, index, value, columns, raw} (only a *custom*
+        // filter receives the whole item; the default one gets an extracted
+        // field value). Reading `item.cDebit` off the wrapper is always
+        // `undefined`, so unwrap first. Same `.raw ?? row` fallback as
+        // CompanyContent.vue's `toStockIds`.
         const row = (item && typeof item === "object" && "raw" in item
             ? (item as { raw: unknown }).raw
             : item) as {

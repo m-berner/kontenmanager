@@ -109,18 +109,8 @@ const hasQuote = (value: number | undefined): boolean => {
 /**
  * Calculates the percentage change between investment and current value.
  *
- * Returns 0 (0%) when the investment is zero, avoiding a division by zero. The
- * doc used to promise 1 (rendered "100%" by the `percent` formatter) while the
- * code returned 0 — a comment misstating behavior by 100 percentage points.
- * The code is the correct half: a position with no investment has not gained
- * 100%.
- *
- * Worth having corrected rather than ignored because this file's comments are
- * unusually load-bearing — the mValue-cell block and the phantom-zero block both
- * encode reasoning a future edit is meant to obey, and one comment that cannot
- * be trusted undermines the rest. (The mValue block earned that description: it
- * said to drop `color-black` in whatever change made the tables theme-aware, and
- * that is exactly what happened.)
+ * Returns 0 (0%) when the investment is zero, avoiding a division by zero: a
+ * position with no investment has not gained 100%.
  *
  * @param {number | undefined} euroChange - Absolute change in euros
  * @param {number | undefined} invest - Original investment amount
@@ -146,14 +136,12 @@ const calculatePercentChange = (
 const onUpdatePage = (page: number): void => {
   log("VIEWS CompanyContent: onUpdatePage", page, "info");
   // Page-number bookkeeping only. The fetch is driven by onCurrentItems below,
-  // because the page number alone no longer identifies WHICH stocks are on
-  // screen once the user has sorted the table.
+  // because the page number alone does not identify WHICH stocks are on screen
+  // once the user has sorted the table.
   //
-  // Paired with the `:page="runtime.stocksPage"` binding in the template, which
-  // is what makes this value meaningful. Without it the table resets to page 1 on
-  // every mount while this store value still held the last-visited page. So
-  // onBeforeMount below checked the freshness of — and loaded — pages the user
-  // was not looking at, leaving the displayed page with no quotes at all.
+  // Paired with the `:page="runtime.stocksPage"` binding in the template, so the
+  // table opens on the stored page instead of resetting to page 1 while
+  // onBeforeMount loads the stored one.
   runtime.stocksPage = page;
 };
 
@@ -161,21 +149,12 @@ const onUpdatePage = (page: number): void => {
  * Re-fetches the currently rendered rows when the FX divisors actually
  * change while this view stays mounted.
  *
- * `AppIndex.vue`'s `displayCurrency`/`settings.service` watchers invalidate
- * the freshness markers (`runtime.clearStocksPages()`) only once the new
- * rates have landed — but invalidating a marker doesn't repaint anything
- * already on screen. A quote that finished loading, with the OLD divisor (or
- * the honest-fallback `1`, reset synchronously before the fetch even starts —
- * see `resolveBaseExchangePairs`), in the window between that reset and the
- * new rates arriving stays displayed and marked fresh until something else
- * triggers a fetch. If the user simply stays on this page (no pagination, no
- * re-sort) that never happens: the wrong mValue/mChange/depot figures do not
- * self-correct for the rest of the session.
- *
- * Watching the resolved divisors directly, rather than trying to time this
- * against `AppIndex`'s fetch, is what makes it correct regardless of why they
- * changed (an account-currency switch or a provider change away from
- * "none") and regardless of how that race resolved.
+ * Invalidating the freshness markers (`runtime.clearStocksPages()`) repaints
+ * nothing already on screen: a quote converted with the old divisor (or the
+ * fallback `1` during the refresh) would stay displayed until something else
+ * triggers a fetch. Watching the resolved divisors directly makes this
+ * correct whatever changed them (an account-currency switch, a provider change
+ * away from "none") and however that race resolved.
  *
  * The refresh itself — visible rows first, then the other holding pages,
  * and its gate on the view having loaded something — is
@@ -211,19 +190,10 @@ onBeforeMount(async () => {
   await quoteLoader.sweepHoldingPages();
 });
 
-// The `stocksPerPage` watcher that used to sit here has been removed: `AppIndex`
-// already watches the same value and calls the same `runtime.clearStocksPages()`,
-// and it is the app shell, so its watcher is alive for the whole session rather
-// than only while this route is mounted. Two watchers on one value, both doing
-// the identical idempotent thing, with only this one carrying the reasoning —
-// the reasoning has moved to `AppIndex` alongside the other three invalidation
-// triggers. The half worth keeping visible at this end is why this component
-// does NOT refetch on a page-size change: the row set changes as a direct
-// result, so `onCurrentItems` fires and fetches exactly what is now on screen.
-// It used to run the holding sweep too, and the two raced — the watcher
-// created an AbortController, then `onCurrentItems` ran `startOnlineLoad()` one
-// tick later and aborted it mid-flight, so the sweep was canceled every time.
-// One owner for "the visible rows changed" is enough.
+// No `stocksPerPage` watcher here: `AppIndex` owns that invalidation for the
+// whole session. This component also does not refetch on a page-size change:
+// the row set changes as a direct result, so `onCurrentItems` fires and fetches
+// exactly what is now on screen. A second fetch trigger here would race it.
 
 onBeforeUnmount(() => quoteLoader.dispose());
 

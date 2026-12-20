@@ -46,18 +46,12 @@ export function useExportDatabaseDialogController(input: {
     const buildFilename = (): string => createExportFilename(localIsoDate());
 
     // `run()` re-derives its own filename (below) rather than reusing this
-    // one, so the file actually written always carries the date it was
-    // written on. Previously the prefix was captured when the dialog opened
-    // and a dialog left open across midnight stamped the previous day onto
-    // the export.
+    // one, so the file written always carries the date it was written on,
+    // even for a dialog left open across midnight.
     const filename = buildFilename();
 
-    // `dialogText` (the displayed preview) used to be frozen from the same
-    // one-time `filename` above, so a dialog left open across midnight showed
-    // yesterday's filename even though `run()` would go on to write today's —
-    // the write-side bug was fixed, but the display was left stale. Kept
-    // reactive and re-derived on a coarse timer instead, so the preview stays
-    // in sync with what a click on OK would actually produce right now.
+    // The preview is re-derived on a coarse timer for the same reason, so it
+    // matches what a click on OK would write right now.
     const displayFilename = ref(filename);
     const dialogText = computed(() =>
         input.t("components.dialogs.exportDatabase.text", {filename: displayFilename.value})

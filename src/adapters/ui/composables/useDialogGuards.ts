@@ -108,10 +108,8 @@ export function useDialogGuards(
                 {error: serializeError(err)},
                 "warn"
             );
-            // The first argument is shown to the user as the title (every dialog
-            // passes alertAdapter.feedbackInfo here, so it is the alert's title),
-            // so it must be user-facing text: it used to be the internal module
-            // name "Composables useDialogGuards", shown verbatim.
+            // The first argument is the alert's title, so it must be
+            // user-facing text.
             await showSystemNotification(
                 resolveMessage("xx_db_connection_err"),
                 errorMessage ? [errorMessage] : []
@@ -168,23 +166,11 @@ export function useDialogGuards(
          * Declares that this dialog has no form to validate.
          *
          * Required for the dialogs that genuinely have none — a file picker, two
-         * confirmations, a selector — because the gate below is otherwise
-         * fail-closed. It used to be inferred from `formRef` being falsy, and
-         * that inference is the problem: 5 of the 13 dialogs calling
-         * `submitGuard` pass no `formRef` at all, so the "skip validation"
-         * branch was not defensive. It ran routinely and deliberately — which
-         * made an *accidental* `undefined` indistinguishable from an intended
-         * omission. Every caller passes `baseDialogRef.value?.formRef`, an
-         * optional chain that yields `undefined` whenever the template ref is
-         * not populated, so one unmounted component silently turned a validated
-         * save into an unvalidated one, with no warning, no log and no
-         * type-level difference.
-         *
-         * That is not hypothetical for this parameter. The comment above records
-         * that it already caused a silent whole-app validation failure once
-         * (round 33): typed as a `Ref`, `formRef.value` was always `undefined`,
-         * so no dialog validated anything. The type was corrected; the fail-open
-         * `if` was kept.
+         * confirmations, a selector — because the gate below is fail-closed.
+         * It is not inferred from a falsy `formRef`: every caller passes
+         * `baseDialogRef.value?.formRef`, which is `undefined` whenever the
+         * template ref is not populated, and an accidental `undefined` must not
+         * pass for a deliberate omission.
          */
         skipValidation?: boolean;
         isConnected?: boolean;

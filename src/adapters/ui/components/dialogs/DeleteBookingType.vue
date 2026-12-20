@@ -38,10 +38,8 @@ const onClickOk = async (): Promise<void> => {
 
   await submitGuard({
     // no fillable form — a selector plus a confirmation; the precondition is
-    // checked inside the operation instead.
-    // Declared explicitly because submitGuard's validation gate is
-    // fail-closed: omitting formRef no longer means "skip validation", so an
-    // accidental undefined cannot pass for a deliberate omission.
+    // checked inside the operation instead. Declared explicitly: submitGuard's
+    // validation gate is fail-closed.
     skipValidation: true,
     isConnected: databaseAdapter.isConnected(),
     connectionErrorMessage: t("components.dialogs.deleteBookingType.messages.dbNotConnected"),

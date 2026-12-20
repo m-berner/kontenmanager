@@ -81,27 +81,14 @@ function getStoreDeps(): StoreDeps {
 }
 
 // Per-store dependency accessors. Stores use these instead of getStoreDeps() so
-// each only "sees" what it actually depends on.
-//
-// The narrowing is now real. This comment previously described an isolation
-// property the code did not provide: the accessor returned the **full**
-// `StoreDeps` — `storageAdapter` *and* `alertAdapter` — identically to the
-// private `getStoreDeps()` it was supposed to narrow, so a reader trusting it
-// would believe the settings store could not reach `alertAdapter`, which it
-// could and did. `RecordsPort`'s `Pick<AccountDb, "cID">`-style field narrowing
-// (app/usecases/ports.ts) is the same idea applied properly, and was the model.
-//
-// The plural framing was also aspirational: there is exactly one accessor,
-// because there is exactly one store that takes deps this way.
+// each only "sees" what it actually depends on. There is one, because one
+// store takes deps this way.
 
 /**
- * Dependencies the settings store may reach.
- *
- * Both are genuinely used: `storageAdapter` for `getStorage`/`setStorage`, and
- * `alertAdapter` for `updateSetting`'s failure toast. Declaring the subset
- * explicitly is what makes the boundary checked rather than described — adding a
- * third adapter to `StoreDeps` no longer silently grants the settings store
- * access to it.
+ * Dependencies the settings store may reach: `storageAdapter` for
+ * `getStorage`/`setStorage`, and `alertAdapter` for `updateSetting`'s failure
+ * toast. Declaring the subset makes the boundary checked: a third adapter
+ * added to `StoreDeps` is not reachable from the settings store.
  */
 export type SettingsStoreDeps = Pick<StoreDeps, "storageAdapter" | "alertAdapter">;
 

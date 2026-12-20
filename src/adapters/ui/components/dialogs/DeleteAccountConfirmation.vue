@@ -32,10 +32,8 @@ const onClickOk = async (): Promise<void> => {
   log("COMPONENTS DIALOGS DeleteAccountConfirmation: onClickOk");
 
   await submitGuard({
-    // no fillable form — a confirmation.
-    // Declared explicitly because submitGuard's validation gate is
-    // fail-closed: omitting formRef no longer means "skip validation", so an
-    // accidental undefined cannot pass for a deliberate omission.
+    // no fillable form — a confirmation. Declared explicitly: submitGuard's
+    // validation gate is fail-closed.
     skipValidation: true,
     isConnected: databaseAdapter.isConnected(),
     connectionErrorMessage: t("components.dialogs.deleteAccountConfirmation.messages.dbNotConnected"),
@@ -43,17 +41,10 @@ const onClickOk = async (): Promise<void> => {
     errorTitle: t("components.dialogs.deleteAccountConfirmation.title"),
     errorContext: "DELETE_ACCOUNT",
     operation: async () => {
-      // Moved inside submitGuard, following DeleteBookingType's fix and for the
-      // reason its comment gives: as a pre-check this sat outside the isLoading
-      // reentrancy guard that protects every other dialog, and — the part that
-      // matters here — it read the precondition at *click* time rather than at
-      // operation time. This is the sharpest case of the four siblings that
-      // still had the shape, because its precondition was evaluated **only**
-      // outside the guard and never re-verified before the account was deleted.
-      //
-      // The template already renders a "no account" branch, but nothing stopped
-      // OK from firing anyway: deleteActiveAccountUsecase would run against the
-      // no-account sentinel, delete nothing, and then report success.
+      // Checked inside submitGuard, at operation time and behind its reentrancy
+      // guard, like the other dialogs. Without it OK would run
+      // deleteActiveAccountUsecase against the no-account sentinel, delete
+      // nothing, and report success.
       if (!records.hasActiveAccount) {
         await alertAdapter.feedbackInfo(
             t("components.dialogs.deleteAccountConfirmation.title"),

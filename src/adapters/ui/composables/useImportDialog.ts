@@ -121,25 +121,14 @@ export function useImportDatabaseDialogController(input: {
 
     const createRollbackPoint = async (): Promise<RollbackData | null> => {
         try {
-            // Read straight from IndexedDB, NOT from the in-memory stores.
-            // Those are asymmetric by design (databaseAdapter.getAccountRecords
-            // loads all accounts but only the *active* account's bookings/
-            // bookingTypes/stocks), while restoreFromRollback below re-adds
-            // this snapshot after a GLOBAL `clear` of each store. Snapshotting
-            // the stores therefore wiped every other account's bookings,
-            // stocks and booking types on any failed import — the accounts
-            // themselves survived, so they still appeared in the switcher but
-            // came back empty, with the rollback reporting success.
-            //
-            // Reading from the DB also drops the in-memory-only placeholder
-            // stock (cID 0, createPlaceholderStock) that the store carries for
-            // BookingForm's blank picker option, which the old snapshot would
-            // otherwise have written into the stocks object store.
-            //
-            // No cloning needed here (unlike the old store-based snapshot,
-            // which had to defend against useOnlineStockData mutating store
-            // items in place): these are fresh objects deserialized out of
-            // IndexedDB and nothing else holds a reference to them.
+            // Read straight from IndexedDB, NOT from the in-memory stores: they
+            // hold only the *active* account's bookings/bookingTypes/stocks,
+            // while restoreFromRollback below re-adds this snapshot after a
+            // GLOBAL `clear` of each store, so a store snapshot would lose every
+            // other account's records on a failed import. The DB read also
+            // leaves out the in-memory-only placeholder stock (cID 0,
+            // createPlaceholderStock). The rows are fresh deserialized objects,
+            // so no cloning is needed.
             const db = await input.services.databaseAdapter.getAllRecords();
             return {
                 accounts: db.accountsDB,
@@ -212,20 +201,12 @@ export function useImportDatabaseDialogController(input: {
             // other accounts' rows would be spliced into the active account's
             // lists and counted in its balances.
             //
-            // Rows are re-hydrated RAW here, the same as app boot
-            // (getAccountRecords -> records.init, deliberately unwrapped —
-            // see toRecordsPort's doc comment) — not through
-            // validateBooking/applyBookingRoleInvariants, the way the import
-            // PLAN builds its initData (buildModernImportPlan) from a raw,
-            // not-yet-trusted backup file. rollbackData came from
-            // getAllRecords, i.e. IndexedDB itself, so every field it carries
-            // already passed those checks whenever it was originally written.
-            // Re-sanitizing it here could disagree with the DB write just
-            // above (which restores these same rows verbatim): a booking type
-            // whose role changed after the row was written — legal, via
-            // updateBookingTypeUsecase — would have its cStockID/cCount
-            // zeroed in the STORE ONLY, silently diverging from the DB the
-            // rest of the rollback just restored, until the next full reload.
+            // Rows are re-hydrated RAW, like app boot (getAccountRecords ->
+            // records.init; see toRecordsPort), not re-sanitized through
+            // validateBooking/applyBookingRoleInvariants: they came out of
+            // IndexedDB, and re-sanitizing could make the store disagree with
+            // the rows just restored verbatim above (e.g. a booking type whose
+            // role changed after the booking was written).
             const activeId = rollbackData.activeAccountId;
             const activeBookingTypes = rollbackData.bookingTypes.filter(
                 (bt) => bt.cAccountNumberID === activeId
@@ -275,13 +256,8 @@ export function useImportDatabaseDialogController(input: {
      *
      * `alerts.confirm()` REJECTS rather than resolving false when a confirmation
      * dialog is already open (see `stores/alerts.ts`), and that rejection means
-     * "not confirmed" — `useMenu.confirmDestructive` states the contract. Both
-     * import confirmations used to let it propagate: it escaped
-     * `importDatabaseUsecase` into `runImport`'s catch, which ran a full
-     * rollback and showed a database error, telling the user their import had
-     * failed when all that happened was that another dialog was up. (Nothing was
-     * corrupted — the confirmation precedes any write, so the rollback restored
-     * identical data — but the report was wrong.)
+     * "not confirmed" — `useMenu.confirmDestructive` states the contract. Letting
+     * it propagate would run a rollback and report a failed import.
      *
      * Only that specific rejection is absorbed. `ALERTS.SINK_UNAVAILABLE` — the
      * confirmation could not be presented at all — is a real failure and must
@@ -310,8 +286,8 @@ export function useImportDatabaseDialogController(input: {
         const atomicImport = input.services.databaseAdapter.atomicImport;
 
         // Filled by `prepareRollback` below, which the usecase calls once the
-        // file has parsed, passed validation and been confirmed — so a bad file
-        // or a declined confirmation no longer costs a whole-database read.
+        // file has parsed, passed validation and been confirmed, so a bad file
+        // or a declined confirmation costs no whole-database read.
         let rollbackData: RollbackData | null = null;
 
         const prepareRollback = async (): Promise<boolean> => {
@@ -430,13 +406,9 @@ export function useImportDatabaseDialogController(input: {
                     prepareRollback,
                     onError: async (message, didAttemptWrite) => {
                         // Only restore when the import actually reached
-                        // `atomicImport`. Every failure used to trigger a full
-                        // clear-and-rewrite of all four stores — including ones
-                        // that wrote nothing at all: a malformed or oversize
-                        // file rejected by `readJsonFile`, non-object JSON, or a
-                        // rejected `setStorage`. The user was then told
-                        // "rollback succeeded" for an import that had never
-                        // begun, after two complete passes over their database.
+                        // `atomicImport`. A failure before it (a rejected file,
+                        // non-object JSON, a rejected `setStorage`) wrote nothing,
+                        // so there is nothing to roll back.
                         const restored = didAttemptWrite ? await rollbackOnce() : false;
                         await input.services.alertAdapter.feedbackError(
                             input.t("components.dialogs.importDatabase.title"),

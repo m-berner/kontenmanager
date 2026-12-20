@@ -7,10 +7,10 @@
 /**
  * Which stocks `CompanyContent`'s holding sweep fetches, page by page.
  *
- * Extracted from the SFC purely so it can be tested (a `<script setup>` block is
- * not importable): every quote-sweep bug of the 2026-12-19 audit rounds —
- * starting at the remembered page instead of 1, and page-number freshness
- * skipping off-screen rows after a sort — lived in this decision. See
+ * Extracted from the SFC so it can be tested (a `<script setup>` block is not
+ * importable): it must start at page 1, not the remembered page, and judge
+ * freshness per stock, not per page number, or off-screen rows are skipped
+ * after a sort. See
  * `tests/unit/adapters/ui/composables/holdingSweep.test.ts`.
  *
  * Not a `use*` composable: it holds no reactive state and calls no Vue API.

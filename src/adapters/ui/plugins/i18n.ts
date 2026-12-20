@@ -77,13 +77,9 @@ const i18nConfig = {
         }
     },
     numberFormats: {
-        // Both locale blocks must define the SAME key set. `currencyUSD` used to
-        // exist only here, while InfoBar.vue uses it unconditionally — and
-        // `fallbackLocale` is "en-US", so on an en-US install there was no
-        // second source to fall back to: vue-i18n warned and formatted the
-        // value with default options, dropping the currency style. The
-        // commodity row then read "1234.56 / $1,234.56" — the left half
-        // unlabeled, both halves the same number (the en-US divisor is 1).
+        // Both locale blocks must define the SAME key set: `fallbackLocale` is
+        // "en-US", so on an en-US install a key missing here has no second
+        // source, and vue-i18n formats without the currency style.
         "de-DE": {
             currency3: {
                 style: "currency",

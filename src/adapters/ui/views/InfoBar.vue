@@ -45,7 +45,7 @@ const materialValues = computed(() => {
 
     // No entry means the fetch failed, the row was skipped as unparseable
     // (fetchMaterialData does exactly that rather than reporting a phantom 0),
-    // or SETTINGS.MATERIALS' label no longer matches the scraped column text.
+    // or SETTINGS.MATERIALS' label does not match the scraped column text.
     // Leave the item out so the template renders nothing, instead of coercing
     // to 0 and displaying "$0.00 / 0,00 €" as a real commodity price.
     if (usdValue === undefined) continue;

@@ -267,9 +267,7 @@ export const vuetify = createVuetify({
             close: mdiClose,
             connection: mdiConnection,
             // Three distinct glyphs for TitleBar's connectivity indicator, so
-            // "still probing" is not mistaken for "no connection" — the pending
-            // state used to render the same icon as the failed one, which made a
-            // slow probe indistinguishable from an offline result.
+            // "still probing" is not mistaken for "no connection".
             connectionChecking: mdiLanPending,
             connectionOnline: mdiLanConnect,
             connectionOffline: mdiLanDisconnect,

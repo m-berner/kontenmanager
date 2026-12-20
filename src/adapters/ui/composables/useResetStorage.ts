@@ -5,8 +5,8 @@
  */
 
 /**
- * The "reset settings" action behind Ctrl+Alt+R on the home view. Moved out
- * of `HomeContent.vue` (W14 step 2) so its guards, the account re-adoption and
+ * The "reset settings" action behind Ctrl+Alt+R on the home view. Kept out
+ * of `HomeContent.vue` so its guards, the account re-adoption and
  * the failure paths get ordinary unit tests; the component only registers the
  * shortcut.
  */
@@ -51,17 +51,12 @@ export function useResetStorage(deps: ResetStorageDeps) {
      * @returns {Promise<void>}
      */
     const onResetStorage = async (): Promise<void> => {
-        // A global `window` keydown listener (useKeyboardShortcuts) fires
-        // regardless of what else is on screen, including a teleported
-        // AddBooking/UpdateBooking/... dialog (`runtime.dialogVisibility`). Without
-        // this guard, confirming the reset while such a dialog was open swapped the
-        // active account and re-initialized the record stores underneath it — the
-        // dialog itself stayed open, bound to booking-type ids and an account id
-        // that no longer matched `settings.activeAccountId`, so submitting it wrote
-        // a cross-account reference nothing downstream validates against. Silently
-        // ignoring the shortcut here, not presenting the confirmation at all, is
-        // the same treatment `isConfirmDialogBusyError` below gives an
-        // already-open confirmation.
+        // A global `window` keydown listener fires whatever is on screen,
+        // including an open record dialog (`runtime.dialogVisibility`).
+        // Resetting under it would leave the dialog bound to ids of another
+        // account, and submitting it would write a cross-account reference. So
+        // the shortcut is ignored, the same treatment `isConfirmDialogBusyError`
+        // below gives an already-open confirmation.
         if (runtime.dialogVisibility) {
             log("COMPOSABLES useResetStorage: a dialog is open, ignoring Ctrl+Alt+R", undefined, "warn");
             return;
@@ -107,7 +102,7 @@ export function useResetStorage(deps: ResetStorageDeps) {
             // The last-export time records a fact about the data, not a preference:
             // a settings reset must not make the backup reminder claim that no
             // backup was ever made. The remembered FX rates are the same kind of
-            // fact — the last stage of the rate fallback (W8) — and are kept too.
+            // fact — the last stage of the rate fallback — and are kept too.
             const lastExport = settings.lastExport;
             const fxKey = BROWSER_STORAGE.LAST_FX_RATES.key;
             const lastFxRates = (await deps.storage.getStorage([fxKey]))[fxKey];
@@ -120,16 +115,11 @@ export function useResetStorage(deps: ResetStorageDeps) {
                 await deps.storage.setStorage(fxKey, lastFxRates);
             }
 
-            // Re-hydrate before reporting success. Only browser.storage.local is reset
-            // here — IndexedDB is untouched — so without this the app was left
-            // internally inconsistent while claiming the reset had worked:
-            // settings.activeAccountId went back to -1 (via the storage-change
-            // listener), but the record stores still held the previous account's
-            // bookings/stocks/booking types. `records.isDepot` then reads false and
-            // hides the Company nav while that depot's data is still listed, and any
-            // subsequent write stamps cAccountNumberID: -1 onto the row — which
-            // addBookingUsecase/addStockUsecase now reject outright, but which used to
-            // create an orphan that blocks every future export.
+            // Re-hydrate before reporting success. Only browser.storage.local is
+            // reset here, IndexedDB is untouched, so the record stores would
+            // otherwise still hold the previous account's rows while
+            // `activeAccountId` is back at -1, and a later write would stamp
+            // cAccountNumberID -1 onto its row.
             //
             // settings.load() re-reads the freshly seeded storage deterministically
             // rather than waiting on the async onChanged listener, so the id used below
@@ -149,18 +139,11 @@ export function useResetStorage(deps: ResetStorageDeps) {
             const needsAdoption =
                     settings.activeAccountId <= 0 && fallbackAccountId !== undefined;
 
-            // Through setActiveAccountIdPersisted, not a bare `settings.activeAccountId
-            // = id; await setStorage(...)` pair. That pairing had no rollback: if the
-            // write rejected, memory held the adopted id while storage still held -1,
-            // and the throw escaped before reaching records.init below — leaving the
-            // record stores holding whatever they had before this reset attempt while
-            // settings.activeAccountId claimed a different, unpersisted account.
-            // setActiveAccountIdPersisted reverts the in-memory value itself on
-            // failure (back to -1 here, a normal "no account selected" state — unlike
-            // deleteActiveAccountUsecase's forced-forward case, the previous id is not
-            // a deleted account), so the two can never diverge; captured rather than
-            // caught-and-dropped so it still surfaces after records.init keeps the
-            // stores consistent with wherever the id actually ended up.
+            // Through setActiveAccountIdPersisted, which reverts the in-memory id
+            // itself when the write fails (back to -1, a normal "no account"
+            // state), so memory and storage never disagree. The error is
+            // captured rather than thrown here, so records.init below still runs
+            // and keeps the stores consistent with wherever the id ended up.
             let persistError: unknown;
             if (needsAdoption) {
                 try {

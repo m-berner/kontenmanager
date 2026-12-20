@@ -50,10 +50,8 @@ const onClickOk = async (): Promise<void> => {
   log("COMPONENTS DIALOGS ImportDatabase: onClickOk");
 
   await submitGuard({
-    // no fillable form — the only control is a file picker.
-    // Declared explicitly because submitGuard's validation gate is
-    // fail-closed: omitting formRef no longer means "skip validation", so an
-    // accidental undefined cannot pass for a deliberate omission.
+    // no fillable form — the only control is a file picker. Declared
+    // explicitly: submitGuard's validation gate is fail-closed.
     skipValidation: true,
     showSystemNotification: alertAdapter.feedbackInfo,
     errorTitle: t("components.dialogs.importDatabase.title"),

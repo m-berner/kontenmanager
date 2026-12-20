@@ -24,18 +24,13 @@ type TFunction = (_key: string, _params?: Record<string, unknown>) => string;
 /**
  * Composable that handles online market-data loading for the portfolio view.
  *
- * Owns all side effects that were previously inside the portfolio store:
+ * Owns:
  * - Fetching min/rate/max and date data per page
  * - Writing fetched values back to the stock store
  * - Persisting fetched meeting/quarter dates and the cAskDates re-fetch throttle
  *
- * NOT owned here, despite an earlier version of this comment claiming it:
- * cache invalidation when the provider setting changes. That lives in
- * `AppIndex.vue`, which watches `settings.service` (alongside `activeAccountId`
- * and `stocksPerPage`) and calls `runtime.clearStocksPages()` +
- * `fetchAdapter.clearCache()`. There is no `settings` watcher in this file —
- * pointing at the wrong module is how a future edit either duplicates that
- * watcher here or deletes the real one believing it redundant.
+ * Not owned here: cache invalidation when the provider setting changes. That
+ * lives in `AppIndex.vue`, which watches `settings.service`.
  *
  * Callers supply AbortSignal support for cancellation on unmount/navigation.
  */
@@ -43,23 +38,12 @@ type TFunction = (_key: string, _params?: Record<string, unknown>) => string;
  * Reads one of a stock's ISO date columns as a timestamp, treating anything
  * unparseable as the epoch (i.e. "long overdue").
  *
- * `utcDate()` is deliberately strict: it THROWS an AppError for a non-empty,
- * non-ISO string and returns an Invalid Date (NaN) for "". Neither is safe to
- * call raw here, because nothing constrains these three columns to ISO —
- * `validateStock` runs only `normalizeString` on them (so a missing field
- * becomes ""), `validateDataIntegrity` ignores stock dates entirely, and
- * `databaseAdapter.getAccountRecords` returns raw IndexedDB rows without
- * re-validating on read. A backup carrying e.g. "15.03.2024" therefore used to
- * throw on the FIRST stock of the page, aborting the whole page's quote refresh
- * before a single fetch was issued; a missing `cAskDates` produced NaN, and
- * `NaN < now` is false, so that stock's meeting/quarter dates were never
- * re-fetched again — silently and permanently.
- *
- * The epoch fallback matches `DATE.ISO` ("1970-01-01"), which is already this
- * app's "no date known / due for refresh" sentinel, so an unusable value now
- * means "fetch it" rather than "explode" or "never fetch it". The render-side
- * consumers (CompanyContent's isValidDate, HomeContent's isValidISODate) have
- * guarded this for a while; this path had been missed.
+ * `utcDate()` is strict: it THROWS for a non-empty, non-ISO string and returns
+ * NaN for "". Nothing constrains these columns to ISO on read (a backup can
+ * carry "15.03.2024"), and a throw would abort the whole page's refresh while
+ * NaN would block the stock's date re-fetch forever (`NaN < now` is false).
+ * The epoch fallback matches `DATE.ISO` ("1970-01-01"), the app's "no date
+ * known / due for refresh" sentinel.
  */
 function toTimestamp(iso: string): number {
     return isValidISODate(iso) ? utcDate(iso).getTime() : DATE.ZERO_TIME;
@@ -111,14 +95,12 @@ export function useOnlineStockData(t: TFunction) {
      * shape as `curUsd`/`curEur` (units of the quote currency per unit of the
      * account currency).
      *
-     * Only USD and EUR used to have a divisor; every other quote currency
-     * (GBP, CHF, CAD, …) fell back to 1, so a 45 CAD quote was shown as 45 in
-     * the account's currency. Fetched per load rather than kept in the
-     * runtime store: `fetchExchangesData` goes through the HTTP cache, which
-     * already owns freshness, and keying by the full pair means an account
-     * switch can never reuse a rate computed for the previous account's
-     * currency. A pair that fails stays absent, so its quotes keep the old
-     * unconverted fallback instead of failing the whole load.
+     * Fetched per load rather than kept in the runtime store:
+     * `fetchExchangesData` goes through the HTTP cache, which already owns
+     * freshness, and keying by the full pair means an account switch can never
+     * reuse a rate computed for the previous account's currency. A pair that
+     * fails stays absent, so its quotes fall back to 1 (unconverted) instead
+     * of failing the whole load.
      */
     async function fetchOtherDivisors(
         targetCur: string,
@@ -175,9 +157,7 @@ export function useOnlineStockData(t: TFunction) {
         // one's fetch resolves, this call's write-back skips that stock instead
         // of overwriting fresher data that already landed. Per stock, not per
         // page number: the holding sweep's default-order page and the table's
-        // sorted page share a number but not their stocks, and a page claim let
-        // a visible refresh discard the sweep's quotes for every stock the
-        // visible rows did not include.
+        // sorted page share a number but not their stocks.
         const generation = runtime.claimStocks(pageStocks.map((s) => s.cID as number));
         const owns = (stock: StockItem): boolean =>
             runtime.isStockClaimCurrent(stock.cID as number, generation);
@@ -365,11 +345,10 @@ export function useOnlineStockData(t: TFunction) {
             const dateData = dateResponse.find((d) => d.key === stock.cID);
             if (dateData) {
                 // A 0 means the page had no such row. Dates are re-fetched when
-                // EITHER one is past, so a 0 used to overwrite the other, still
-                // valid future date with 1970-01-01 (e.g. the next quarterly
-                // date was listed but the AGM not yet announced). A stored date
-                // that is still ahead is kept; only a past or invalid one is
-                // cleared.
+                // EITHER one is past, so a 0 must not overwrite the other, still
+                // valid future date (e.g. the next quarterly date is listed but
+                // the AGM not yet announced). A stored date that is still ahead
+                // is kept; only a past or invalid one is cleared.
                 const fetchedOrKept = (fetched: number, stored: string): string => {
                     if (fetched > 0) return isoDate(fetched);
                     return isValidISODate(stored) && utcDate(stored).getTime() > now

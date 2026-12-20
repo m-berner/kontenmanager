@@ -124,15 +124,11 @@ export const useRuntimeStore = defineStore("runtime", function () {
      * When each stock's quote was last loaded (ms since epoch), keyed by stock
      * id. Used to expire the marker after some time, so rates can refresh.
      *
-     * Keyed by STOCK, not by page number. Two kinds of caller number their
-     * pages differently: `CompanyContent`'s holding sweep slices
-     * `portfolio.active` in its default order, while the visible-row refresh
-     * fetches the rows of the table's own SORTED page. Under one page number
-     * they hold different stocks, and a page-number marker let one stand in
-     * for the other: a visible refresh of sorted page 1 marked "page 1" fresh,
-     * and the sweep after a divisor change then skipped the default-order
-     * page 1, whose off-screen rows kept quotes converted with the old
-     * divisors.
+     * Keyed by STOCK, not by page number: `CompanyContent`'s holding sweep
+     * pages `portfolio.active` in its default order, while the visible-row
+     * refresh pages the table's SORTED order. Under one page number they hold
+     * different stocks, so a page marker from one would wrongly stand in for
+     * the other.
      */
     const loadedStocksAt = ref<Map<number, number>>(new Map());
 

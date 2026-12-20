@@ -54,13 +54,7 @@ const title = computed(() => {
 
 /**
  * The list this instance edits — the settings store's own array, not a copy.
- *
- * This component used to keep a private `list` ref, filled by a `getStorage`
- * read in `onBeforeMount` and written back with a bare `setStorage`, while ALSO
- * pushing each add into `markets`/`exchanges`. Two owners for one key, with the
- * persisted value taken from the private copy — plus a hand-rolled optimistic
- * update and rollback (`removeByValue`) duplicating what `updateSetting`
- * already does.
+ * The store's setter owns persistence and rollback.
  */
 const currentList = computed<string[]>(() => {
   switch (props.type) {

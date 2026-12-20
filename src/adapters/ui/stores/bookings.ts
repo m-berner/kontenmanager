@@ -66,15 +66,9 @@ export const useBookingsStore = defineStore("bookings", function () {
         return items.value.findIndex((entry: BookingDb) => entry.cID === ident);
     });
 
-    // `getItemById` (the throwing counterpart to `getById`) and `getTextById`
-    // were removed here: neither had a single consumer in `src/` or `tests/`.
-    // The throwing variant existed in all three record stores and nothing ever
-    // used any of them — every real lookup site (`UpdateBooking`, `UpdateStock`,
-    // `UpdateAccount`, `BookingTypeForm`, `useMenu.openLink`) reaches for the
-    // nullable `getById` and writes its own guard, because each needs to do
-    // something specific on a miss rather than throw. Re-adding a fail-closed
-    // accessor is fine if a caller ever wants one; re-adding it speculatively is
-    // what produced three unused copies.
+    // No throwing `getItemById`: every lookup site needs its own handling of
+    // a miss, so they use the nullable `getById`. Add a fail-closed accessor
+    // only when a caller wants one.
 
     /** Retrieves a booking record by its ID. */
     const getById = computed(() => (ident: number): BookingDb | null => {
@@ -85,12 +79,9 @@ export const useBookingsStore = defineStore("bookings", function () {
     /**
      * Total balance of all bookings.
      *
-     * A plain computed value — same reasoning as `portfolio.sumDepot`: the
-     * computed-returning-a-zero-argument-function shape is the idiom for
-     * *parameterized* getters in this codebase, and applying it to a getter with
-     * no parameters only disables the memoization. Both feed always-mounted app
-     * bar chips, so both used to recompute on every re-render of that bar rather
-     * than when their inputs changed.
+     * A plain computed value, like `portfolio.sumDepot`: the
+     * computed-returning-a-function shape is for *parameterized* getters, and
+     * on a getter without parameters it only disables the memoization.
      */
     const sumBookings = computed((): number => {
         return calculateTotalSum(items.value);
@@ -287,11 +278,9 @@ export const useBookingsStore = defineStore("bookings", function () {
      * Inserts a booking at its newest-first position (compareBookingsNewestFirst).
      *
      * The bookings table has no sortable headers and renders this array as is,
-     * so the array order IS the displayed order. A session add used to be a
-     * plain prepend whatever its date: a back-dated booking showed at the top,
-     * above newer ones, until a reload re-sorted it. Places the booking before
-     * the first row that sorts after it; with the newest date and highest id
-     * that is index 0, so the common case is unchanged.
+     * so the array order IS the displayed order: a back-dated booking must not
+     * land at the top. Places the booking before the first row that sorts after
+     * it; with the newest date and highest id that is index 0.
      */
     function insertSorted(booking: BookingDb): void {
         const index = items.value.findIndex((entry) => compareBookingsNewestFirst(booking, entry) < 0);
@@ -309,8 +298,7 @@ export const useBookingsStore = defineStore("bookings", function () {
         log("STORES bookings: update");
         const current = items.value.find((entry) => entry.cID === booking.cID);
         if (current && current.cBookDate !== booking.cBookDate) {
-            // A changed date moves the row: it used to stay where it was, out of
-            // date order until the next reload.
+            // A changed date moves the row, to keep the date order.
             items.value = items.value.filter((entry) => entry.cID !== booking.cID);
             insertSorted({...booking});
             return;
