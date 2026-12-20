@@ -153,7 +153,7 @@ export interface ServiceFetcherType {
 /**
  * Permitted service provider names.
  */
-export type ServiceName = "none" | "goyax" | "fnet" | "wstreet" | "acheck" | "ard" | "tgate";
+export type ServiceName = "none" | "goyax" | "fnet" | "wstreet" | "ard" | "tgate";
 
 /**
  * Permitted data sources for commodity/material prices and market index
@@ -169,8 +169,7 @@ export type ServiceName = "none" | "goyax" | "fnet" | "wstreet" | "acheck" | "ar
  * separate settings/types (`materialsService`/`indexesService`); merged into
  * one on request, so switching data source for one switches it for both
  * rather than leaving them to drift apart. Every other `ServiceName` (goyax,
- * acheck, ard, tgate) only ever provided stock quotes, never commodities or
- * indexes.
+ * ard, tgate) only ever provided stock quotes, never commodities or indexes.
  */
 export type MarketDataServiceName = "fnet" | "wstreet";
 

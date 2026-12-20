@@ -109,7 +109,7 @@ function extractFnetStockData(doc: Document): FetchResult {
         const lowHighString = rangeCell?.textContent ?? "";
 
         const rate = extractFnetMean(askBidString);
-        // `|| DEFAULT_CURRENCY`, matching ard/goyax/acheck/tgate.
+        // `|| DEFAULT_CURRENCY`, matching ard/goyax/tgate.
         // `detectCurrency` returns "" when the page carries no marker,
         // and a falsy `cur` is unsafe downstream: `useOnlineStockData`
         // falls back to inferring the currency from the ISIN prefix, so

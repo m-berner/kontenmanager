@@ -108,6 +108,29 @@ describe("storageAdapter", () => {
         );
     });
 
+    it("installStorageLocal() resets a quote service that no longer exists to the default", async () => {
+        // "acheck" (Aktien-Check) was removed when m.aktiencheck.de went offline.
+        browserMock.storage.local.get.mockResolvedValue({[BROWSER_STORAGE.SERVICE.key]: "acheck"});
+        const adapter = storageAdapter();
+
+        await adapter.installStorageLocal();
+
+        const [updates] = browserMock.storage.local.set.mock.calls[0];
+        expect(updates).toHaveProperty(BROWSER_STORAGE.SERVICE.key, BROWSER_STORAGE.SERVICE.value);
+    });
+
+    it("installStorageLocal() keeps a stored quote service that exists, including 'none'", async () => {
+        for (const service of ["none", "goyax"]) {
+            browserMock.storage.local.set.mockClear();
+            browserMock.storage.local.get.mockResolvedValue({[BROWSER_STORAGE.SERVICE.key]: service});
+
+            await storageAdapter().installStorageLocal();
+
+            const [updates] = browserMock.storage.local.set.mock.calls[0];
+            expect(updates).not.toHaveProperty(BROWSER_STORAGE.SERVICE.key);
+        }
+    });
+
     it("installStorageLocal() copies array defaults instead of sharing the constant's reference", async () => {
         browserMock.storage.local.get.mockResolvedValue({});
         const adapter = storageAdapter();

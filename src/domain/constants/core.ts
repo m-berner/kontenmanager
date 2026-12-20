@@ -455,11 +455,6 @@ export const FETCH = {
             HOME: "https://www.wallstreet-online.de",
             QUOTE: "https://www.wallstreet-online.de/_rpc/json/search/auto/searchInst/"
         },
-        acheck: {
-            NAME: "Aktien-Check",
-            HOME: "https://m.aktiencheck.de/",
-            QUOTE: "https://m.aktiencheck.de/quotes/suche/?search="
-        },
         ard: {
             NAME: "ARD",
             HOME: "https://www.tagesschau.de/wirtschaft/boersenkurse/",

@@ -41,11 +41,7 @@ const KNOWN_BLOCKED: Record<string, string> = {
     // Akamai answers with a ~2 KB interstitial whose script sets a cookie; the
     // extension runs no page script, so it never gets the real page. Market
     // data sometimes gets through, quotes and dates practically never.
-    fnet: "finanzen.net: Akamai bot-protection interstitial",
-    // m.aktiencheck.de no longer resolves (NXDOMAIN since 2026-12). The new
-    // aktiencheck.de renders its search results with JavaScript, so a
-    // script-less fetch cannot read quotes from it either.
-    acheck: "Aktien-Check: m.aktiencheck.de is gone, aktiencheck.de needs JavaScript"
+    fnet: "finanzen.net: Akamai bot-protection interstitial"
 };
 
 /**

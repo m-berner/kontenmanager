@@ -536,15 +536,15 @@ stores).
 
 #### Providers
 
-Six financial data providers are supported, plus a `none` entry that disables online price fetching (`FETCH.PROVIDERS`,
-keyed `none` / `wstreet` / `fnet` / `acheck` / `goyax` / `ard` / `tgate`):
+Five financial data providers are supported, plus a `none` entry that disables online price fetching (`FETCH.PROVIDERS`,
+keyed `none` / `wstreet` / `fnet` / `goyax` / `ard` / `tgate`). Aktien-Check (`acheck`) was removed in 2026-12: its
+site `m.aktiencheck.de` went offline, and a stored `acheck` setting is reset to the default at startup:
 
 | Key       | Provider          | Key data                                      |
 |-----------|-------------------|-----------------------------------------------|
 | `none`    | Disabled          | no requests — online price fetching is off    |
 | `wstreet` | Wallstreet-Online | min / current / max prices                    |
 | `fnet`    | Finanzen.Net      | min / current / max prices                    |
-| `acheck`  | Aktien-Check      | min / current / max prices                    |
 | `goyax`   | Goyax             | min / current / max prices                    |
 | `ard`     | ARD               | min / current / max prices                    |
 | `tgate`   | Tradegate         | current price only (min/max are not returned) |
@@ -932,7 +932,7 @@ test. All other files receive adapters via `useAdapters()` or the Pinia DI symbo
 
 **New market-data source (commodities/indexes)**: a related but distinct recipe — `MarketDataServiceName` /
 `settings.marketDataService` is its own, narrower selection (currently `"fnet"` / `"wstreet"`), NOT auto-generated
-from `FETCH.PROVIDERS` the way `ServiceSelector`'s list is (most `FETCH.PROVIDERS` keys, e.g. `goyax`/`acheck`,
+from `FETCH.PROVIDERS` the way `ServiceSelector`'s list is (most `FETCH.PROVIDERS` keys, e.g. `goyax`/`ard`,
 never supplied commodities or indexes). Adding a third source means: a new `providers/wstreetMaterials.ts`-shaped
 file, a branch in `fetchAdapter.ts`'s `fetchMaterialData`/`fetchIndexData`, and adding the key to
 `MarketDataServiceSelector.vue`'s hardcoded `MARKET_DATA_SERVICES` array by hand.

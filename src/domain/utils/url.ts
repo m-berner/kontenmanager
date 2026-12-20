@@ -139,11 +139,12 @@ export const UrlUtils = {
  * extension's own context. Neither depends on anything in this codebase for
  * mitigation, which is the part worth removing.
  *
- * **The repo already contains the model, three times.** Every provider that
+ * **The repo already contained the model, three times.** Every provider that
  * consumes a URL from an untrusted document validates it fail-closed:
  * `sanitizeArdDetailUrlFromOnclick` (`fetch/providers/ard.ts`),
  * `buildWStreetDetailUrl` (`wstreet.ts`) and `resolveAcheckRedirect`
- * (`acheck.ts`) — the last stating outright that it is "matching how ard.ts and
+ * (`acheck.ts`, removed with that provider in 2026-12) — the last stating
+ * outright that it is "matching how ard.ts and
  * wstreet.ts treat scraped navigation targets". So this was not an absent
  * capability but an established convention applied wherever a URL arrives from
  * *scraped* input and nowhere on the two that arrive from *user or backup*

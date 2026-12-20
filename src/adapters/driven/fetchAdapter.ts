@@ -29,7 +29,6 @@ import {
     fetchWithRetry,
     parseHTML
 } from "@/adapters/driven/fetch/httpClient";
-import {acheckFetcher} from "@/adapters/driven/fetch/providers/acheck";
 import {ardFetcher, sanitizeArdDetailUrlFromOnclick} from "@/adapters/driven/fetch/providers/ard";
 import {fnetFetcher} from "@/adapters/driven/fetch/providers/fnet";
 import {goyaxFetcher} from "@/adapters/driven/fetch/providers/goyax";
@@ -835,7 +834,6 @@ export async function fetchMinRateMaxData(
 }
 
 const serviceFetchers: Partial<Record<ServiceName, typeof ardFetcher>> = {
-    acheck: acheckFetcher,
     ard: ardFetcher,
     fnet: fnetFetcher,
     goyax: goyaxFetcher,

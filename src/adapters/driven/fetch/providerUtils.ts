@@ -109,9 +109,11 @@ export function detectCurrency(value: string): string {
  * `parseCurrency` used to classify every one of these as USD, via two
  * far-too-broad alternatives: `/\bDOLLAR\b/` (matches "Kanadischer Dollar",
  * "Australischer Dollar", …) and a bare `code.includes("$")` (matches "CA$",
- * "A$", "HK$", "S$"). Its one caller — acheck.ts's `extractAcheckStockData` —
- * feeds it RAW whole-cell text from the "Währung" row, which is exactly where
- * such a name appears. The misread then reached useOnlineStockData, which
+ * "A$", "HK$", "S$"). Its caller then — the Aktien-Check provider, removed in
+ * 2026-12 when m.aktiencheck.de went offline — fed it RAW whole-cell text from
+ * the "Währung" row, which is exactly where such a name appears. No provider
+ * calls it at the moment; it stays as the documented rule fnet.ts and
+ * wstreet.ts point to, for the next provider that reads a currency name. The misread then reached useOnlineStockData, which
  * divides a "USD" price by the USD/EUR rate: a CAD-quoted stock was silently
  * converted with the wrong rate, corrupting mValue, mChange and the depot
  * total with a plausible-looking number and no error.
@@ -172,9 +174,9 @@ export function parseCurrency(code: string): string {
     }
 
     // Step 3 — a bare "$" still means USD. Every prefixed dollar symbol (US$,
-    // CA$, A$, HK$, S$) has been consumed above, and acheck's own symbol
-    // extractor emits a lone "$" for US listings, so dropping this would have
-    // silently reclassified every USD quote as EUR.
+    // CA$, A$, HK$, S$) has been consumed above, and the (former) acheck
+    // symbol extractor emitted a lone "$" for US listings, so dropping this
+    // would have silently reclassified every USD quote as EUR.
     //
     // A bare, spelled-out "Dollar" is deliberately NOT accepted: that is exactly
     // the ambiguous form ("Kanadischer Dollar") this function used to get wrong,
