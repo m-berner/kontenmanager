@@ -23,6 +23,8 @@ export default defineConfig({
     // style one (CORS included). The providers only need DOMParser, which the
     // setup file supplies from happy-dom.
     environment: "node",
+    // Refuses a run within 30 minutes of the last one (see runGuard.ts).
+    globalSetup: ["tests/live/runGuard.ts"],
     setupFiles: ["tests/live/setup.ts"],
     include: ["tests/live/**/*.live.test.ts"],
     testTimeout: 90_000
