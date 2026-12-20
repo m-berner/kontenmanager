@@ -503,12 +503,12 @@
           },
           {
             "subTitle": "Public data",
-            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. The selected quote provider therefore learns which securities quotes are requested for, that is, which securities you hold. Other data is not shared. To avoid this, switch the quote service off in the settings.",
+            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. The selected quote provider therefore learns, together with your IP address, which securities quotes are requested for, that is, which securities you hold. The same applies to the provider of meeting and quarterly-report dates (onvista or finanzen.net), which is asked about a stock whose last known dates have passed. Other data is not shared. Setting the quote service to \"Disabled\" in the settings stops the quote requests; the date requests cannot be switched off.",
             "icon": ""
           },
           {
             "subTitle": "Internet connections",
-            "content": "Connections are established to download bank logo, exchange rate, stock price, min/max, index, and commodity data. Bank logos are looked up via Google's and DuckDuckGo's public favicon services, so the domain you type into the account form's search field — and your IP address — are visible to those providers.",
+            "content": "Connections are established to download bank logo, exchange rate, stock price, min/max, index, commodity, and meeting and quarterly-report date data. Bank logos are looked up via Google's and DuckDuckGo's public favicon services, so the domain you type into the account form's search field — and your IP address — are visible to those providers.",
             "icon": ""
           }
         ]

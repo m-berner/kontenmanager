@@ -555,12 +555,12 @@
           },
           {
             "subTitle": "Öffentliche Daten",
-            "content": "KontenManager übernimmt keine Garantie für die Richtigkeit der Daten. Beim Abruf werden URIs inklusive ISINs über das Internet versendet. Der gewählte Kursanbieter erfährt dadurch, für welche Wertpapiere Kurse abgefragt werden, also welche Wertpapiere Sie halten. Andere Daten werden nicht weitergegeben. Wer das vermeiden möchte, kann den Kursdienst in den Einstellungen abschalten.",
+            "content": "KontenManager übernimmt keine Garantie für die Richtigkeit der Daten. Beim Abruf werden URIs inklusive ISINs über das Internet versendet. Der gewählte Kursanbieter erfährt dadurch, zusammen mit Ihrer IP-Adresse, für welche Wertpapiere Kurse abgefragt werden, also welche Wertpapiere Sie halten. Dasselbe gilt für den Anbieter der Hauptversammlungs- und Quartalstermine (onvista oder finanzen.net), der zu einer Aktie gefragt wird, deren zuletzt bekannte Termine vorbei sind. Andere Daten werden nicht weitergegeben. Stellen Sie den Kursdienst in den Einstellungen auf \"Deaktiviert\", werden keine Kurse mehr abgefragt; die Terminabfragen lassen sich nicht abschalten.",
             "icon": ""
           },
           {
             "subTitle": "Internetverbindungen",
-            "content": "Verbindungen werden hergestellt, um Bank-Logos-, Wechselkurs-, Aktienkurs-, Min/Max-, Index-, Rohstoff Daten herunterzuladen. Bank-Logos werden über die öffentlichen Favicon-Dienste von Google und DuckDuckGo ermittelt. Die im Kontoformular eingegebene Domain und Ihre IP-Adresse sind daher für diese Anbieter sichtbar.",
+            "content": "Verbindungen werden hergestellt, um Bank-Logos-, Wechselkurs-, Aktienkurs-, Min/Max-, Index-, Rohstoff- und Termindaten (Hauptversammlung, Quartalszahlen) herunterzuladen. Bank-Logos werden über die öffentlichen Favicon-Dienste von Google und DuckDuckGo ermittelt. Die im Kontoformular eingegebene Domain und Ihre IP-Adresse sind daher für diese Anbieter sichtbar.",
             "icon": ""
           }
         ]
