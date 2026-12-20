@@ -20,4 +20,4 @@ test-app/**
 test-results/**
 kontenmanager@gmx.de/**
 src/TODO.txt
-coverage/
+coverage/**
