@@ -51,6 +51,8 @@ Helpers used by unit tests live in `tests/unit/support` and are imported via the
 
 - `@test/pinia`
 - `@test/usecases`
+- `@test/mount`: mounts a component with real Vuetify, i18n, Pinia and adapters (W14). A file
+  using it must call `vi.unmock("vuetify")` first.
 
 `@test/*` is intentionally **test-only**. ESLint disallows importing `@test/*` from `src/**`.
 

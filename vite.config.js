@@ -154,10 +154,9 @@ export default defineConfig(({ mode }) => {
         "tests/unit/**/*.test.ts",
         "tests/unit/**/*.spec.ts"
       ],
-      // `npm run test:coverage`. The thresholds sit just below the coverage
-      // measured when this was added (2026-12-20: 87.1% statements, 80.9%
-      // branches, 87.6% functions, 88.0% lines), so a change that drops
-      // coverage noticeably fails the run instead of going unnoticed.
+      // `npm run test:coverage`. The thresholds sit just below the measured
+      // coverage, so a change that drops it noticeably fails the run instead
+      // of going unnoticed. Raise them when coverage rises.
       coverage: {
         provider: "v8",
         // .vue files are included since the test config loads the Vue plugin
@@ -172,22 +171,23 @@ export default defineConfig(({ mode }) => {
         // text summary printed by the run is that mixed total; the thresholds
         // below are what is enforced.
         thresholds: {
+          // .ts measured 2026-12-20 after W14 step 2: 88.1% statements,
+          // 82.6% branches, 88.9% functions, 89.0% lines.
           "src/**/*.ts": {
-            statements: 86,
-            branches: 80,
-            functions: 86,
-            lines: 87
+            statements: 87,
+            branches: 81.5,
+            functions: 88,
+            lines: 88
           },
           // Components (W14). Separate and lower: only a few are mounted in
-          // unit tests yet. Set just below the numbers measured when this was
-          // added (2026-12-20: 12.1% statements, 10.0% branches, 12.3%
-          // functions, 12.3% lines, with BookingForm/AddBooking/UpdateBooking
-          // mounted), so it can only rise as more forms get mounted.
+          // unit tests yet. Measured 2026-12-20 after W14 step 2: 15.8%
+          // statements, 14.9% branches, 16.6% functions, 15.7% lines, with
+          // AddBooking/UpdateBooking (and so BookingForm) and TitleBar mounted.
           "src/**/*.vue": {
-            statements: 12,
-            branches: 9.5,
-            functions: 12,
-            lines: 12
+            statements: 15,
+            branches: 14,
+            functions: 16,
+            lines: 15
           }
         }
       }

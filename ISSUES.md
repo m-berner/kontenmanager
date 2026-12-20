@@ -316,7 +316,33 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
   rule and the string `cCount` from the mapper each fail 2 tests. The test config now loads
   the Vue and Vuetify plugins, so coverage includes `.vue` files under their own threshold
   (12% today). `.ts` keeps its old one.
-  Next: AccountForm, BookingTypeForm and StockForm with their dialogs.
+  Still open in step 1: AccountForm, BookingTypeForm and StockForm with their dialogs.
+- **Step 2 done (2026-12-20):** logic moved out of the large components into plain modules
+  with their own tests. Every move was checked by putting a key guard back wrong and seeing
+  a test fail.
+  - `TitleBar` → `useAccountSwitch` (switch, rollback, stale selections) and
+    `useConnectionStatus` (probe, online/offline events).
+  - `ShowAccounting` → `accountingRows.ts`. Old and new rendered identical tables for every
+    year selection.
+  - `HomeContent` → `useResetStorage` (the Ctrl+Alt+R flow).
+  - `DynamicList` → `useDynamicList`.
+  - `BookingForm`: the per-role field rules existed in three copies (the form's visibility,
+    `mapBookingFormToDb`, and the import's `applyBookingRoleInvariants`), kept in step by
+    a comment. Now one domain function, `bookingFieldsForRole`; a mounted test checks that
+    the form shows exactly its fields.
+  - Update dialogs → `recordToForm.ts`, round-trip tested (record → form → record is
+    unchanged for each booking role, a stock and an account).
+  - Left in place: `UpdateBookingType` (only a status-to-message switch) and `AppIndex`
+    (not in the plan; app-shell wiring).
+- **Step 3 done:** coverage counts `.vue` files under their own threshold. Both thresholds
+  were raised after step 2: `.ts` 88.1% statements, `.vue` 15.8%.
+- **Step 4 (decision):** the display-only components (`FooterBar`, `HelpContent`,
+  `PrivacyContent`, the selectors, `ContentCard`) stay with e2e. Unit tests there would only
+  restate the markup.
+- Side fix: under coverage, with the mounted Vuetify tests running in parallel,
+  `architecture.test.ts` sometimes passed the 5 s timeout. It walked and parsed `src/` once
+  per test. Now it parses once, takes milliseconds per test, and has an explicit timeout.
+
 
 ### W15 — No coverage measurement (Low, Verified)
 
