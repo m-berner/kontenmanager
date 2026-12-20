@@ -29,6 +29,7 @@ import {
     fetchMaterialData,
     fetchMinRateMaxData
 } from "@/adapters/driven/fetchAdapter";
+import {fetchEcbExchangeRates} from "@/adapters/driven/fetch/providers/ecb";
 
 const SAP = "DE0007164600";
 
@@ -102,6 +103,13 @@ describe("live market data", () => {
         const rates = await fetchExchangesData(["EURUSD"]);
         expect(rates[0]?.value).toBeGreaterThan(0.5);
         expect(rates[0]?.value).toBeLessThan(2);
+    });
+
+    it("the ECB returns EUR/USD and a reference date from the last two weeks", async () => {
+        const {date, rates} = await fetchEcbExchangeRates(["EURUSD"]);
+        expect(rates[0]?.value).toBeGreaterThan(0.5);
+        expect(rates[0]?.value).toBeLessThan(2);
+        expect(Date.now() - date).toBeLessThan(14 * 24 * 60 * 60 * 1000);
     });
 });
 

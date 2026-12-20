@@ -25,6 +25,8 @@
  * DOMParser comes from happy-dom; the providers need nothing else from a DOM.
  */
 
+import {readFile} from "node:fs/promises";
+
 import {type Browser, firefox} from "@playwright/test";
 import {Window} from "happy-dom";
 import {afterAll, beforeAll} from "vitest";
@@ -51,8 +53,22 @@ async function firefoxFetch(input: string | URL | Request, init?: RequestInit): 
     // above), and requests may run in parallel.
     const context = await browser.newContext({javaScriptEnabled: false});
     const page = await context.newPage();
+    // A file sent with `Content-Disposition: attachment` (the ECB's rates XML)
+    // makes Firefox start a download, and `goto` fails. The extension's own
+    // `fetch` ignores that header, so the download's content is the answer.
+    const download = page.waitForEvent("download", {timeout: 30_000}).catch(() => null);
     try {
-        const response = await page.goto(url, {waitUntil: "domcontentloaded", timeout: 30_000});
+        let response;
+        try {
+            response = await page.goto(url, {waitUntil: "domcontentloaded", timeout: 30_000});
+        } catch (err) {
+            const file = await download;
+            if (!file) throw err;
+            const path = await file.path();
+            const result = new Response(new Uint8Array(await readFile(path)), {status: 200});
+            Object.defineProperty(result, "url", {value: file.url()});
+            return result;
+        }
         if (!response) throw new TypeError(`live setup: no response for ${url}`);
         const body = await response.body();
         const result = new Response(new Uint8Array(body), {
