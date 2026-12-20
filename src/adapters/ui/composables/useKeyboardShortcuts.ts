@@ -47,7 +47,7 @@ export function useKeyboardShortcuts() {
         if (handler) {
             ev.preventDefault();
             // Handlers are typed synchronous, but several registered ones are
-            // actually async (e.g. HomeContent.vue's reset-storage handler,
+            // actually async (e.g. useResetStorage's handler, registered by HomeContent.vue,
             // which awaits a confirmation dialog that rejects instead of
             // resolving on a re-entrant call, e.g. from OS keyboard
             // auto-repeat while held). Without this, that rejection would

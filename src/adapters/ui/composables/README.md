@@ -75,6 +75,10 @@ convention the code did not follow.
   choice with its storage-echo announcement, and reverting both the setting and the records when a step fails,
   to the last *confirmed* account (which follows other writers of the setting). Also `accountSwitcherLabel`.
   Extracted so the rollback and stale-selection paths can be tested (W14).
+- `useResetStorage.ts`: the "reset settings" action behind `HomeContent`'s Ctrl+Alt+R — its open-dialog and
+  busy-confirmation guards, keeping the last-export time, re-adopting the first account when the reset leaves
+  none selected, and keeping settings and record stores consistent when that fails. Extracted so it can be
+  tested (W14).
 - `useConnectionStatus.ts`: `TitleBar`'s connectivity indicator — the probe, its stale-answer guard, and the
   browser's `online`/`offline` events; exposes the state with its icon, color and label. Extracted for the
   same reason.
@@ -109,6 +113,7 @@ convention the code did not follow.
 - `stockQuoteRefresh.ts`: refreshStockQuote, refreshQuoteIfIsinChanged, QuoteRefreshDeps, QuoteRefreshRuntime
 - `useAccountSwitch.ts`: useAccountSwitch, accountSwitcherLabel, AccountSwitchDeps
 - `useConnectionStatus.ts`: useConnectionStatus, ConnectionState, ConnectionStatusDeps
+- `useResetStorage.ts`: useResetStorage, ResetStorageDeps
 - `useDialogGuards.ts`: useDialogGuards
 - `useExportDialog.ts`: useExportDatabaseDialogController
 - `useFavicon.ts`: useFavicon

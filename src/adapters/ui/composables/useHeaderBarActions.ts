@@ -114,7 +114,7 @@ export function useHeaderBarActions(t: (_key: string) => string): {
         // first for the same reason the four account actions above use it:
         // booking types are account-scoped, and the record stores are NOT
         // cleared when `activeAccountId` falls back to the no-account sentinel
-        // (`HomeContent.onResetStorage` exists precisely because that leaves the
+        // (`useResetStorage`'s `onResetStorage` exists precisely because that leaves the
         // stores holding the previous account's rows). So a bare length test let
         // both dialogs open with no active account, listing a stale account's
         // types. `addBookingType` was migrated to the new predicate; these two
