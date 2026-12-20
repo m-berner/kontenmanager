@@ -212,7 +212,33 @@ translated key, or make a missing code a type error so the fallback cannot be re
   - **Wrong:** `taskAdapter.ensureConnected`'s `"Database is not connected"` never reaches the
     user. It only goes into the logged error; the alert shows the translated title and the
     message each dialog passes in. Left unchanged.
-- **S2–S5:** not addressed in this pass.
+- **S2, fixed; the finding was partly wrong.**
+  - **Wrong:** `withLoading` and `validateForm` are not dead. `submitGuard` uses both
+    internally; they only have no callers outside the composable.
+  - **Fixed:** `useDialogGuards` now returns only `isLoading` and `submitGuard`.
+    `validateForm` stays private. `withLoading`'s operation-id `Set` and counter are replaced
+    by setting `isLoading` directly in `submitGuard`, which already refuses to run twice at
+    once.
+  - **Removed:** `withRetry` (truly unused) together with `taskAdapter.withRetry` and its two
+    error codes, `USE_DIALOG_GUARDS.B`/`C`.
+- **S3, fixed.** `CreditDebitFieldset` builds both amount rules itself from the
+  `validators.creditDebitFieldset.onlyOnePositive` message. The `rules` prop and its type are
+  gone, and `BookingForm` no longer passes the six identical lambda pairs. A new `AddBooking`
+  test checks that an amount with both a credit and a debit blocks the save and shows the
+  message.
+- **S4, fixed.**
+  - `fillInfoMap(map, data, section)` replaces the three `process*Info` functions.
+  - `noFetch()` replaces the five repeated `{exchanges: false, …}` literals.
+  - `reset()`, its test, and the `records.clean`/`runtime.resetTeleport` members of
+    `AppStores` (used only by `reset()`) are removed.
+- **S5, fixed.** `settings.setActiveAccountId` is removed. While doing this, I found that
+  `src/app/usecases/README.md` showed `settingsStore.setActiveAccountId` in three call trees,
+  although the usecases call `setActiveAccountIdPersisted`. Those lines are corrected.
+- **Second verification (after S2–S5):** `npm run check` passes, with 1290/1290 unit tests.
+  That is 1299, minus the 10 tests of the removed code, plus the new `AddBooking` test.
+  `test:e2e` was not run. For S2–S5 the specs to run are `dialog-actions.spec.ts` (the
+  submitGuard loading flag and the booking amounts) and the happy path (app boot through
+  `appAdapter`).
 - **Verification:** `npm run check` passes (lint, i18n, type-check, 1299/1299 unit tests).
   `test:e2e` was not run. The specs the user should run are `dialog-actions.spec.ts` (the
   add/update forms touched by S7) and `options-page.spec.ts` (the settings store from S1).
