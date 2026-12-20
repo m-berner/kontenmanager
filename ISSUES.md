@@ -184,8 +184,8 @@ translated key, or make a missing code a type error so the fallback cannot be re
     gone.
   - A new test, "applies an external change to every persisted setting", checks the listener
     for all 15 keys.
-- **S6, partly fixed.** The history comments in the six worst files were cut down to the rule
-  that still holds:
+- **S6, fixed.** History comments were cut down to the rule that still holds. The six worst
+  files went first:
 
   | File                  | Lines before → after                |
   |-----------------------|-------------------------------------|
@@ -196,10 +196,12 @@ translated key, or make a missing code a type error so the fallback cannot be re
   | `core.ts`             | 704 → 670                           |
   | `useMenu.ts`          | 477 → 428                           |
 
-  **Still open:** the remaining files with "used to", "previously" or "no longer" comments,
-  about 70 of them. The largest are `rules.ts`, `CompanyContent.vue`, `healthChecker.ts`,
-  `accounts.ts`, `stores/bookings.ts`, `useOnlineStockData.ts`, `companyQuoteLoader.ts`,
-  `fetchAdapter.ts`, `goyax.ts` and `stockRepository.ts`.
+  Then the rest: 79 files, 1094 lines removed and 438 written. Each block keeps its rationale
+  (why the code is the way it is) and drops how it used to be wrong. References to register
+  ids of emptied ISSUES files (W4, W8, W14, F6, "round 42") were dropped too, since nothing
+  resolves them any more. What still matches "used to", "previously" or "no longer" is
+  present-tense text ("used to resolve", "the previously active account", "no longer
+  exists").
 - **S7, fixed.**
   - `createValidationAdapter` is removed. The four forms now import their rules directly.
     In `AccountForm`, the imports are aliased `createIbanRules`/`createSwiftRules` because the
