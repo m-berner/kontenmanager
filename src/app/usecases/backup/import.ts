@@ -216,14 +216,10 @@ export async function importDatabaseUsecase(
         // Announced only when it changes the value (see setActiveAccountIdPersisted).
         const announced = deps.settings.activeAccountId !== originalActiveId;
         deps.settings.activeAccountId = originalActiveId;
-        // Guarded, unlike the same call on the happy path above. A rejection
-        // here used to propagate out of importDatabaseUsecase, so `onError`
-        // never ran: the user got no import-failure message at all, and the
-        // real reason the import failed (`err`) was discarded in favor of a
-        // storage error. That is not a theoretical failure mode in this
-        // function — a rejecting `setStorage` is exactly what
-        // `setActiveAccountIdPersisted` exists to handle, and it is one of the
-        // paths that can land in this catch in the first place.
+        // Guarded, unlike the same call on the happy path above: a rejection
+        // here must not escape importDatabaseUsecase, or `onError` never runs
+        // and the real reason the import failed (`err`) is replaced by a
+        // storage error.
         //
         // The in-memory value is already restored on the line above, so a
         // failed persist only leaves memory and storage disagreeing until the

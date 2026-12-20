@@ -30,22 +30,12 @@ import {
 const LARGE_FILE_THRESHOLD_KB = 10000;
 
 /**
- * Hard cap on an export, expressed as the exact size the import path rejects.
+ * Hard cap on an export, expressed as the exact size the import path rejects
+ * (`INDEXED_DB.MAX_FILE_SIZE`, also checked by `useImportDialog.validateFile`),
+ * so the app never writes a backup it would refuse to restore.
  *
- * The two ends of the backup round trip used to use different numbers and only
- * one of them was a limit: export confirmed above ~9.8 MB and then wrote
- * whatever it was given, while import throws `IMPORT_EXPORT_SERVICE.F` above
- * `INDEXED_DB.MAX_FILE_SIZE` (64 MB) and `useImportDialog.validateFile` rejects
- * the same size client-side. So a database whose serialized form exceeded 64 MB
- * produced a backup the app would refuse to restore — the same "produces what
- * it cannot consume" shape as the dangling-`cStockID` case, by a different
- * mechanism. The confirmation gave the user a chance to notice, but it is
- * worded as a size warning rather than "this will exceed what can be
- * re-imported", and it fires at roughly one sixth of the limit that matters.
- *
- * Reachability is genuinely low — 64 MB of JSON is on the order of hundreds of
- * thousands of bookings for a personal-finance extension — which is why this is
- * a refusal at the boundary rather than a chunking scheme.
+ * 64 MB of JSON is hundreds of thousands of bookings, which is why this is a
+ * refusal at the boundary rather than a chunking scheme.
  */
 const MAX_EXPORT_SIZE_KB = INDEXED_DB.MAX_FILE_SIZE / 1024;
 
@@ -80,12 +70,10 @@ export async function exportDatabaseUsecase(
 
     const issues = findExportConsistencyIssues({accounts, bookings, stocks, bookingTypes});
     // Checked before, and separately from, the referential-integrity issues.
-    // Both end in a refusal, but they are different answers: "you have nothing
-    // to export yet" is the expected state right after install, while "your
-    // database is inconsistent" is a fault. They used to share
-    // EXPORT_DATABASE.A, so a fresh installation clicking Export was told its data
-    // had failed validation. Category is VALIDATION rather than DATABASE for
-    // the same reason — nothing is wrong with the database.
+    // Both end in a refusal, but "you have nothing to export yet" is the
+    // expected state right after install, while "your database is
+    // inconsistent" is a fault, so they get different codes. Category is
+    // VALIDATION rather than DATABASE: nothing is wrong with the database.
     if (issues.noAccounts) {
         throw appError(
             ERROR_DEFINITIONS.EXPORT_DATABASE.EMPTY.CODE,
@@ -129,12 +117,8 @@ export async function exportDatabaseUsecase(
         throw appError(ERROR_DEFINITIONS.EXPORT_DATABASE.B.CODE, ERROR_CATEGORY.DATABASE, false);
     }
 
-    // The bytes written are exactly the bytes verified above. This used to be
-    // `\n${dataString}` — a leading newline with no stated purpose, which meant
-    // verifyExportIntegrity's "this parses and validates" guarantee was made
-    // about a different string than the one that reached the file. JSON.parse
-    // tolerates the whitespace, so nothing broke, but the check was attesting
-    // to the wrong artifact.
+    // The bytes written are exactly the bytes verified above, so
+    // verifyExportIntegrity attests to the file that is written.
     const exportData = dataString;
     const estimatedSize = estimateSizeKb(exportData);
 

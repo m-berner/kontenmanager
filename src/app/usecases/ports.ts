@@ -70,11 +70,9 @@ export interface BookingTypeRepositoryPort {
     delete: (_id: number, _options?: TxOptions) => Promise<void>;
     /**
      * Declared here because two role-uniqueness guards need an account-scoped
-     * read that is correct for *any* account: `updateAccountUsecase`'s
-     * `existingRoles` and `updateBookingTypeUsecase`'s role-conflict check both
-     * used to derive it from `records.bookingTypes.items`, which holds only the
-     * **active** account's types — so the `cAccountNumberID` filter read like it
-     * made them account-agnostic when it did not.
+     * read that is correct for *any* account (`updateAccountUsecase`'s
+     * `existingRoles`, `updateBookingTypeUsecase`'s role-conflict check):
+     * `records.bookingTypes.items` holds only the **active** account's types.
      */
     findByAccount: (_accountId: number, _options?: TxOptions) => Promise<BookingTypeDb[]>;
     /**
@@ -105,15 +103,11 @@ export interface DatabaseAccountsPort {
 /**
  * A faithful whole-database read, in ONE readonly transaction.
  *
- * Declared as its own port because the difference from four separate
- * `repository.findAll()` calls is a correctness property, not a convenience:
- * `databaseAdapter.getAllRecords` reads all four stores inside a single
- * transaction "so the four stores cannot be observed at different points in
- * time" (its own doc comment). The export used to issue the four reads
- * independently. Each `findAll()` without a `tx` opens its own transaction —
- * and then ran `findExportConsistencyIssues` over the possibly-torn result,
- * which is the one check standing between the app and a backup it would later
- * refuse to re-import.
+ * Its own port because the difference from four separate
+ * `repository.findAll()` calls is a correctness property: each `findAll()`
+ * without a `tx` opens its own transaction, so the stores could be observed
+ * at different points in time, and `findExportConsistencyIssues` would check
+ * a torn snapshot.
  *
  * Note `getAccountRecords` is NOT interchangeable here: it returns every account
  * but only the *active* account's bookings/bookingTypes/stocks.
@@ -137,11 +131,8 @@ export interface ImportExportPort {
 
 /**
  * Every leaf store's `add` takes an optional `prepend` flag (stores/accounts.ts,
- * stores/stocks.ts, stores/bookingTypes.ts, stores/bookings.ts). Only
- * `bookings` used to declare it here, so `toRecordsPort` silently dropped the
- * argument for the other three and TypeScript endorsed the loss — a call site
- * could pass `true` and be quietly ignored. Declared on all four so the port
- * mirrors the stores it wraps.
+ * stores/stocks.ts, stores/bookingTypes.ts, stores/bookings.ts), declared on
+ * all four here so `toRecordsPort` passes it through.
  */
 export interface RecordsAccountsPort {
     items: Array<Pick<AccountDb, "cID">>;
