@@ -351,3 +351,37 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
   with repositories and transactions. The active account id sits in the first and points into
   the second, and keeping the two consistent (import rollback, account delete, cross-context
   echoes) has produced a steady series of fixes through 2026.
+- **Checked 2026-12-20: move everything into IndexedDB?** No. `storage.onChanged` is how
+  settings reach the other contexts (options page → app, `sDebugLogs` → background), and
+  IndexedDB has no change events; the background's `installStorageLocal` would have to open
+  the database (and could block its upgrades); settings would fail together with the data
+  (today the error screen still renders themed); import and the Ctrl+Alt+R reset would need
+  new rules; and settings could no longer move to `storage.sync` cheaply (W20).
+- **Checked 2026-12-20: move only `sActiveAccountId`?** It is the one key that points into
+  the data, and the hand-written compensation exists because of it.
+  - *No other context reacts to it.* The options page loads it but never loads accounts
+    (`options.ts:48`), the background listens only to `sDebugLogs` (`background.ts:143`), and
+    only one app tab can exist. The `storage.onChanged` path is not needed for this key.
+  - *Schema version.* A new object store means version 31. A downgrade is covered by W5, but
+    `CURRENT_VERSION` is also stamped into every backup (`exportHelpers.ts:19,35`) and older
+    builds refuse a higher one (`validator.ts:61`), so every new backup would be refused by
+    version-30 builds although its format is unchanged. A flag on the account record avoids
+    the bump (no schema change for a new field), costs two row writes per account switch, and
+    lets a backup carry the active account instead of import guessing the first one
+    (`import.ts:211`). Either way the existing value cannot be copied inside
+    `onupgradeneeded` (`storage.local` is async, the upgrade transaction would commit first);
+    it needs a one-time copy after open.
+  - *Size.* Writers: `portAdapters.setActiveAccountIdPersisted` (account add/delete, import,
+    `useImportDialog`, `HomeContent`), `TitleBar.vue:228-232`, the import rollback
+    (`import.ts:251-255`). Readers: `settings.ts` (load, change handler, setter) and the
+    `appAdapter` boot (`storageReadOk`, ~line 874). Plus an account-repository write that
+    joins the account change's transaction, and the post-open copy. About 10 source and 15
+    test files (~12 of 20 unit-test files; e2e seeding in `harness.ts:357` and
+    `happy-path.spec.ts:132`, assertions in `dialog-actions.spec.ts:438,871` and
+    `background-smoke.spec.ts:150`). Estimate 1½–2 days.
+  - *Verdict.* Worth it only if the id is written in the same IndexedDB transaction as the
+    account change; then the three compensation paths (account add, delete, import rollback)
+    and TitleBar's echo handling go away. As a separate write it only relocates the problem.
+    The current compensation code is tested and the 2026-12 audits found nothing new in it,
+    so W38 stays Info; fold the move (account-flag variant, no version bump) into the next
+    larger change to accounts or import.
