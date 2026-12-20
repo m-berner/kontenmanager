@@ -32,7 +32,7 @@ const serviceLabels = (item: ServiceName): string => {
   if (override !== undefined) {
     return override;
   }
-  // Falls back to the key, like MarketDataServiceSelector. The fallback used
+  // Falls back to the key. The fallback used
   // to be the hardcoded English "Label not found", shown untranslated.
   return FETCH.PROVIDERS[item]?.NAME ?? item;
 };

@@ -15,7 +15,6 @@ function makeDeps(overrides: {
     infoExchanges?: Map<string, number>;
     infoIndexes?: Map<string, number>;
     infoMaterials?: Map<string, number>;
-    marketDataService?: string;
 } = {}) {
     const fetchAdapter = {
         fetchExchangesData: vi.fn(async (codes: string[]) => codes.map((key) => ({key, value: 1.5}))),
@@ -31,8 +30,7 @@ function makeDeps(overrides: {
         settings: {
             exchanges: overrides.exchanges ?? [],
             indexes: overrides.indexes ?? [],
-            materials: overrides.materials ?? [],
-            marketDataService: overrides.marketDataService ?? "wstreet"
+            materials: overrides.materials ?? []
         },
         runtime: {
             infoExchanges: overrides.infoExchanges ?? new Map(),
@@ -71,26 +69,25 @@ describe("fetchMissingMarketData", () => {
 
         await fetchMissingMarketData(deps);
 
-        expect(fetchAdapter.fetchIndexData).toHaveBeenCalledWith(expect.objectContaining({keys: ["dow"]}), "wstreet");
-        expect(fetchAdapter.fetchMaterialData).toHaveBeenCalledWith(expect.objectContaining({keys: ["ag"]}), "wstreet");
+        expect(fetchAdapter.fetchIndexData).toHaveBeenCalledWith(expect.objectContaining({keys: ["dow"]}));
+        expect(fetchAdapter.fetchMaterialData).toHaveBeenCalledWith(expect.objectContaining({keys: ["ag"]}));
         expect(deps.runtime.infoIndexes.get("dow")).toBe(100);
         expect(deps.runtime.infoIndexes.get("dax")).toBe(1);
         expect(deps.runtime.infoMaterials.get(SETTINGS.MATERIALS.ag)).toBe(200);
         expect(deps.runtime.infoMaterials.get(SETTINGS.MATERIALS.au)).toBe(2);
     });
 
-    // fnet answers with its whole overview page regardless of `keys`.
+    // A source that answers with more than `keys` asked for must not
+    // overwrite values the boot fetch already holds.
     it("does not overwrite values it did not ask for", async () => {
         const {deps, fetchAdapter} = makeDeps({
             indexes: ["dax", "dow"],
-            infoIndexes: new Map([["dax", 1]]),
-            marketDataService: "fnet"
+            infoIndexes: new Map([["dax", 1]])
         });
         fetchAdapter.fetchIndexData.mockResolvedValue([{key: "dax", value: 999}, {key: "dow", value: 5}]);
 
         await fetchMissingMarketData(deps);
 
-        expect(fetchAdapter.fetchIndexData).toHaveBeenCalledWith(expect.anything(), "fnet");
         expect(deps.runtime.infoIndexes.get("dax")).toBe(1);
         expect(deps.runtime.infoIndexes.get("dow")).toBe(5);
     });

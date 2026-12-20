@@ -32,8 +32,9 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
  *
  * A quote refresh fires one request per stock on the page, and the holding
  * sweep walks every page, so a large depot sent dozens of parallel requests to
- * one site — the usual trigger for bot protection like the one that now blocks
- * finanzen.net. Four keeps a page's quotes fast while bounding the burst.
+ * one site — the usual trigger for bot protection like the one that blocked
+ * finanzen.net (removed for it in 2026-12). Four keeps a page's quotes fast
+ * while bounding the burst.
  */
 export const MAX_CONCURRENT_PER_HOST = 4;
 

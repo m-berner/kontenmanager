@@ -113,8 +113,8 @@ describe("fetchIndexDataWstreet", () => {
         );
         expect(result).toHaveLength(Object.keys(SLUGS).length);
         // Keyed by the short key ("dax"), not the display label ("DAX") -
-        // unlike fetchMaterialDataWstreet, which keys by label because that
-        // is what fetchMaterialData's finanzen.net path already does.
+        // unlike fetchMaterialDataWstreet, which keys by label (what InfoBar's
+        // infoMaterials map expects).
         expect(result.find((r) => r.key === "dax")).toBeDefined();
         expect(result.find((r) => r.key === SETTINGS.INDEXES.dax)).toBeUndefined();
     });

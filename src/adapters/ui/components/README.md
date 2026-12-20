@@ -31,7 +31,6 @@ The mission of the components layer is to:
 - `DialogPort.vue`
 - `DotMenu.vue`
 - `DynamicList.vue`
-- `MarketDataServiceSelector.vue`
 - `MenuItem.vue`
 - `ServiceSelector.vue`
 - `ThemeSelector.vue`

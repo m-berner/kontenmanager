@@ -6,7 +6,7 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {storageAdapter} from "@/adapters/driven/storageAdapter";
-import {BROWSER_STORAGE} from "@/domain/constants";
+import {BROWSER_STORAGE, RETIRED_STORAGE_KEYS} from "@/domain/constants";
 
 describe("storageAdapter", () => {
     let browserMock: {
@@ -14,6 +14,7 @@ describe("storageAdapter", () => {
             local: {
                 get: ReturnType<typeof vi.fn>;
                 set: ReturnType<typeof vi.fn>;
+                remove: ReturnType<typeof vi.fn>;
                 clear: ReturnType<typeof vi.fn>;
             };
             onChanged: {
@@ -29,6 +30,7 @@ describe("storageAdapter", () => {
                 local: {
                     get: vi.fn().mockResolvedValue({}),
                     set: vi.fn().mockResolvedValue(undefined),
+                    remove: vi.fn().mockResolvedValue(undefined),
                     clear: vi.fn().mockResolvedValue(undefined)
                 },
                 onChanged: {
@@ -117,6 +119,32 @@ describe("storageAdapter", () => {
 
         const [updates] = browserMock.storage.local.set.mock.calls[0];
         expect(updates).toHaveProperty(BROWSER_STORAGE.SERVICE.key, BROWSER_STORAGE.SERVICE.value);
+    });
+
+    it("installStorageLocal() resets a stored finanzen.net quote service to the default", async () => {
+        browserMock.storage.local.get.mockResolvedValue({[BROWSER_STORAGE.SERVICE.key]: "fnet"});
+
+        await storageAdapter().installStorageLocal();
+
+        const [updates] = browserMock.storage.local.set.mock.calls[0];
+        expect(updates).toHaveProperty(BROWSER_STORAGE.SERVICE.key, BROWSER_STORAGE.SERVICE.value);
+    });
+
+    it("installStorageLocal() deletes retired keys that are present, and only those", async () => {
+        browserMock.storage.local.get.mockResolvedValue({sMarketDataService: "fnet"});
+
+        await storageAdapter().installStorageLocal();
+
+        expect(RETIRED_STORAGE_KEYS).toContain("sDatesService");
+        expect(browserMock.storage.local.remove).toHaveBeenCalledExactlyOnceWith(["sMarketDataService"]);
+    });
+
+    it("installStorageLocal() removes nothing when no retired key is stored", async () => {
+        browserMock.storage.local.get.mockResolvedValue({});
+
+        await storageAdapter().installStorageLocal();
+
+        expect(browserMock.storage.local.remove).not.toHaveBeenCalled();
     });
 
     it("installStorageLocal() keeps a stored quote service that exists, including 'none'", async () => {

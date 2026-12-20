@@ -458,12 +458,6 @@
       "serviceNames": {
         "disabled": "Disabled"
       },
-      "marketDataSource": {
-        "hint": "Data source for commodity prices and market index levels."
-      },
-      "datesSource": {
-        "hint": "Data source for general meeting and quarterly report dates."
-      },
       "currency": {
         "hint": "Default currency for new accounts. The currency shown is the active account's."
       },
@@ -503,7 +497,7 @@
           },
           {
             "subTitle": "Public data",
-            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. The selected quote provider therefore learns, together with your IP address, which securities quotes are requested for, that is, which securities you hold. The same applies to the provider of meeting and quarterly-report dates (onvista or finanzen.net), which is asked about a stock whose last known dates have passed. Other data is not shared. Setting the quote service to \"Disabled\" in the settings stops the quote requests; the date requests cannot be switched off.",
+            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. The selected quote provider therefore learns, together with your IP address, which securities quotes are requested for, that is, which securities you hold. The same applies to the provider of meeting and quarterly-report dates (onvista), which is asked about a stock whose last known dates have passed. Other data is not shared. Setting the quote service to \"Disabled\" in the settings stops the quote requests; the date requests cannot be switched off.",
             "icon": ""
           },
           {

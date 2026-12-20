@@ -207,8 +207,9 @@ describe("FetchService", () => {
 
     describe("fetchIsOk", () => {
         it("should report online when the endpoint answers with a rejection status", async () => {
-            // The regression this exists for: finanzen.net answers the
-            // extension's fetch with Akamai's bot-protection 403 on every path.
+            // The regression this exists for: finanzen.net, the probe's first
+            // target, answered the extension's fetch with Akamai's
+            // bot-protection 403 on every path.
             // The probe used to read `response.ok` through `fetchWithRetry`, so
             // a reachable-but-unwelcoming server was indistinguishable from a
             // dead network and TitleBar showed "disconnected" for the whole
@@ -220,6 +221,7 @@ describe("FetchService", () => {
             await expect(fetchAdapter.fetchIsOk()).resolves.toBe(true);
             // One attempt only: there is nothing for a retry ladder to improve.
             expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(fetchMock.mock.calls[0]?.[0]).toBe("https://www.wallstreet-online.de");
             expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({method: "HEAD"});
         });
 
@@ -437,56 +439,6 @@ describe("FetchService", () => {
                 rate: "2.00",
                 min: "1.00",
                 max: "3.00",
-                cur: "EUR"
-            });
-        });
-    });
-
-    describe("fetchMinRateMaxData (fnet)", () => {
-        it("should extract rate, min and max from tab-region table", async () => {
-            const fnetHtml = `
-                <main>
-                  <div class="tab-region__container">
-                    <table><tbody>
-                      <tr>
-                        <td>Eröffnung / Vortag</td>
-                        <td>123,40 / 123,50 EUR</td>
-                        <td>BID / ASK</td>
-                        <td>123,40 / 123,50</td>
-                        <td>x</td><td>x</td><td>x</td><td>x</td>
-                        <td>52 Wochen (Hoch/Tief) 1,00 EUR 9,00 EUR</td>
-                      </tr>
-                    </tbody></table>
-                  </div>
-                </main>
-            `;
-
-            const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_url) => {
-                return Promise.resolve({
-                    ok: true,
-                    status: 200,
-                    url: String(_url),
-                    text: async () => fnetHtml
-                } as unknown as Response);
-            });
-
-            const result = await fetchAdapter.fetchMinRateMaxData(
-                [{id: 1, isin: "DE0000000001", min: "0", rate: "0", max: "0", cur: "EUR"}],
-                async (keys) => {
-                    const k = keys ?? [];
-                    if (k.includes(BROWSER_STORAGE.SERVICE.key)) {
-                        return {[BROWSER_STORAGE.SERVICE.key]: "fnet"};
-                    }
-                    return {};
-                }
-            );
-
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(result.data[0]).toMatchObject({
-                id: 1,
-                rate: "123.45",
-                min: "1.00",
-                max: "9.00",
                 cur: "EUR"
             });
         });
@@ -846,150 +798,22 @@ describe("FetchService", () => {
     });
 
     describe("fetchIndexData", () => {
-        it("should extract index values even when the link wraps the value in nested markup", async () => {
-            const indexHtml = `
-                <div class="index-world-map">
-                  <a title="DAX"><span><strong>18.123,45</strong></span></a>
-                  <a title="DJI">42.000,00</a>
-                </div>
-            `;
-
-            const fetchMock = vi
-                .spyOn(globalThis, "fetch")
-                .mockResolvedValue(new Response(indexHtml, {status: 200}));
-
-            const result = await fetchAdapter.fetchIndexData();
-
-            // Should not depend on exact SETTINGS mapping, but must return at least one number.
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(result.some((r) => Number.isFinite(r.value))).toBe(true);
-        });
-
-        it("ignores a link that carries no title instead of matching every index with it", async () => {
-            // `SETTINGS.INDEXES[property].includes(title || "")` degenerates to
-            // `"DAX".includes("")`, which is true — so one untitled link holding any
-            // parseable number was attributed to the first index tested, and, since
-            // it matched every other property equally, would have filled every
-            // configured index with that single bogus value.
-            const indexHtml = `
-                <div class="index-world-map">
-                  <a>99.999,99</a>
-                  <a title="DAX">18.123,45</a>
-                </div>
-            `;
-
-            vi.spyOn(globalThis, "fetch").mockResolvedValue(
-                new Response(indexHtml, {status: 200})
-            );
-
-            const result = await fetchAdapter.fetchIndexData();
-
-            // The untitled link's number must appear nowhere in the result...
-            expect(result.every((r) => r.value !== 99999.99)).toBe(true);
-            // ...and exactly one index (dax) is resolved, not all of them.
-            expect(result).toEqual([{key: "dax", value: 18123.45}]);
-        });
-
-        // The fallback match is a containment test, so a short scraped title can
-        // satisfy several configured labels — "S&P" is inside both "S&P 500"
-        // (sp) and "S&P/TSX" (tsx). Each property used to scan the links
-        // independently and take the first hit, so ONE link's value was reported
-        // as the current level of two different indexes.
-        it("does not let one link be claimed by two indexes", async () => {
-            const indexHtml = `
-                <div class="index-world-map">
-                  <a title="S&P">5.500,00</a>
-                </div>
-            `;
-
-            vi.spyOn(globalThis, "fetch").mockResolvedValue(
-                new Response(indexHtml, {status: 200})
-            );
-
-            const result = await fetchAdapter.fetchIndexData();
-
-            expect(result).toHaveLength(1);
-            expect(result[0].value).toBe(5500);
-        });
-
-        // An exact title is searched for across every candidate before falling
-        // back to containment, so the specific index wins over one that merely
-        // contains its name.
-        it("prefers an exact title match over a contained one", async () => {
-            const indexHtml = `
-                <div class="index-world-map">
-                  <a title="S&P">1,00</a>
-                  <a title="S&P 500">5.500,00</a>
-                </div>
-            `;
-
-            vi.spyOn(globalThis, "fetch").mockResolvedValue(
-                new Response(indexHtml, {status: 200})
-            );
-
-            const result = await fetchAdapter.fetchIndexData();
-
-            expect(result).toContainEqual({key: "sp", value: 5500});
-        });
-
-        // Comparison is trimmed and case-folded; it used to be neither, so a
-        // title differing from its label only in case or padding matched nothing.
-        it("matches a title that differs only in case or padding", async () => {
-            const indexHtml = `
-                <div class="index-world-map">
-                  <a title="  dax  ">18.123,45</a>
-                </div>
-            `;
-
-            vi.spyOn(globalThis, "fetch").mockResolvedValue(
-                new Response(indexHtml, {status: 200})
-            );
-
-            const result = await fetchAdapter.fetchIndexData();
-
-            expect(result).toEqual([{key: "dax", value: 18123.45}]);
-        });
-
-        it("defaults to finanzen.net when no provider is given, unchanged from before the wstreet option existed", async () => {
+        it("reads each selected index from its own wallstreet-online page", async () => {
             const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
                 new Response(
-                    `<div class="index-world-map"><a title="DAX">18.123,45</a></div>`,
+                    `<div id="quoteBoxMarker">
+                        <div class="quoteValue"><span>26.107,51</span></div>
+                    </div>`,
                     {status: 200}
                 )
             );
 
-            await fetchAdapter.fetchIndexData();
+            const result = await fetchAdapter.fetchIndexData({keys: ["dax"]});
 
-            expect(fetchMock).toHaveBeenCalledWith(
-                "https://www.finanzen.net/indizes/",
-                expect.anything()
-            );
-        });
-
-        it("delegates to the wstreet per-index fetcher when that provider is selected, without touching finanzen.net", async () => {
-            const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
-                const href = typeof url === "string" ? url : url.toString();
-                const parsedUrl = new URL(href);
-                if (parsedUrl.protocol === "https:" && parsedUrl.hostname === "www.finanzen.net") {
-                    throw new Error("must not call finanzen.net when provider is wstreet");
-                }
-                return Promise.resolve(
-                    new Response(
-                        `<div id="quoteBoxMarker">
-                            <div class="quoteValue"><span>26.107,51</span></div>
-                        </div>`,
-                        {status: 200}
-                    )
-                );
-            });
-
-            const result = await fetchAdapter.fetchIndexData(undefined, "wstreet");
-
-            expect(result.length).toBeGreaterThan(0);
-            expect(fetchMock.mock.calls.every(([url]) => {
-                const href = typeof url === "string" ? url : (url as URL).toString();
-                return href.startsWith("https://www.wallstreet-online.de/indizes/");
-            })).toBe(true);
+            expect(result).toEqual([{key: "dax", value: 26107.51}]);
+            expect(fetchMock.mock.calls.every(([url]) =>
+                String(url).startsWith("https://www.wallstreet-online.de/indizes/")
+            )).toBe(true);
         });
     });
 
@@ -1027,285 +851,10 @@ describe("FetchService", () => {
         });
     });
 
-    describe("fetchDateData (fnet)", () => {
-        it("should match row-type cells despite surrounding whitespace in the label cell", async () => {
-            const datesHtml = `
-                <div class="table">
-                  <table><tbody>
-                    <tr><th>Terminart</th><th>Schätzung EPS</th><th>Info</th><th>Datum</th></tr>
-                    <tr><td>\n  Quartalszahlen  \n</td><td>x</td><td>x</td><td>15.05.2025</td></tr>
-                    <tr><td>\n  Hauptversammlung  \n</td><td>x</td><td>x</td><td>20.06.2025</td></tr>
-                  </tbody></table>
-                </div>
-            `;
-
-            vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
-                const urlString = String(url);
-                if (urlString.includes("suchergebnis")) {
-                    return Promise.resolve({
-                        ok: true,
-                        status: 200,
-                        url: "https://www.finanzen.net/aktien/example-aktie",
-                        text: async () => ""
-                    } as unknown as Response);
-                }
-                return Promise.resolve(new Response(datesHtml, {status: 200}));
-            });
-
-            const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-
-            expect(result?.value.qf).toBe(Date.UTC(2025, 4, 15));
-            expect(result?.value.gm).toBe(Date.UTC(2025, 5, 20));
-        });
-
-        // A failed lookup must be OMITTED, not reported as {gm: 0, qf: 0}.
-        // useOnlineStockData cannot otherwise tell "the fetch failed" from
-        // "this stock genuinely has no dates": it overwrote cMeetingDay/
-        // cQuarterDay with DATE.ISO ("1970-01-01"), PERSISTED that, and pushed
-        // cAskDates 7 days out — so a transient network blip destroyed
-        // correct stored dates and then blocked any retry for a week.
-        it("omits an entry whose lookup failed, so the caller leaves its stored dates alone", async () => {
-            vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"));
-
-            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-
-            expect(result).toEqual([]);
-        });
-
-        it("treats a dates page without the expected tables as a failed lookup", async () => {
-            vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
-                const urlString = String(url);
-                if (urlString.includes("suchergebnis")) {
-                    return Promise.resolve({
-                        ok: true,
-                        status: 200,
-                        url: "https://www.finanzen.net/aktien/layout-aktie",
-                        text: async () => ""
-                    } as unknown as Response);
-                }
-                // A 200 page with a different layout (redesign, challenge page).
-                return Promise.resolve(new Response("<html><body>Bitte warten…</body></html>", {status: 200}));
-            });
-
-            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Layout"}], undefined, "fnet");
-
-            // Omitted, not {gm: 0, qf: 0}: the caller must keep the stored dates.
-            expect(result).toEqual([]);
-        });
-
-        it("still reports a successful lookup that found no dates, so its 7-day throttle applies", async () => {
-            // The upcoming-dates table is there, but holds no
-            // Quartalszahlen/Hauptversammlung rows.
-            const emptyDatesHtml = `
-                <div class="table"><table><tbody>
-                  <tr><th>Terminart</th><th>Schätzung EPS</th><th>Info</th><th>Datum</th></tr>
-                  <tr><td>Sonstiges</td><td>x</td><td>x</td><td>15.05.2025</td></tr>
-                </tbody></table></div>
-            `;
-
-            vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
-                const urlString = String(url);
-                if (urlString.includes("suchergebnis")) {
-                    return Promise.resolve({
-                        ok: true,
-                        status: 200,
-                        url: "https://www.finanzen.net/aktien/example-aktie",
-                        text: async () => ""
-                    } as unknown as Response);
-                }
-                return Promise.resolve(new Response(emptyDatesHtml, {status: 200}));
-            });
-
-            const result = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-
-            expect(result).toEqual([{key: 1, value: {gm: 0, qf: 0}}]);
-        });
-
-        // Markup shapes taken from archived finanzen.net/termine/sap pages.
-        // The upcoming table used to be picked by position (`tables[1]`),
-        // which held only while a news-teaser `.table` came first; without it
-        // (2026-05), `tables[1]` is the PAST table.
-        describe("picks the upcoming-dates table by its header", () => {
-            const upcomingTable = `
-                <table class="table"><thead class="table__thead"><tr class="table__tr">
-                  <th>Terminart</th><th>Sch&#xE4;tzung EPS</th><th>Info</th><th>Datum</th>
-                </tr></thead><tbody>
-                  <tr><td>Quartalszahlen</td><td>1,7623 EUR</td><td>Q2 2026</td><td>23.07.2026</td></tr>
-                  <tr><td>Quartalszahlen</td><td>1,9792 EUR</td><td>Q4 2026</td><td>28.01.2027<span>(e)*</span></td></tr>
-                  <tr><td>Hauptversammlung</td><td>-</td><td>FY 2026</td><td>12.05.2027 (e)*</td></tr>
-                </tbody></table>`;
-            const pastTable = `
-                <table class="table"><thead class="table__thead"><tr class="table__tr">
-                  <th>Terminart</th><th>Tats&#xE4;chliches EPS</th><th>Info</th><th>Datum</th>
-                </tr></thead><tbody>
-                  <tr><td>Hauptversammlung</td><td>6,1400 EUR</td><td>FY 2025</td><td>05.05.2026</td></tr>
-                  <tr><td>Quartalszahlen</td><td>1,6600 EUR</td><td>Q1 2026</td><td>23.04.2026</td></tr>
-                </tbody></table>`;
-            const newsTable = `<table class="table"><tbody><tr><td>Some headline</td></tr></tbody></table>`;
-
-            const mockDatesPage = (html: string) =>
-                vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
-                    if (String(url).includes("suchergebnis")) {
-                        return Promise.resolve({
-                            ok: true,
-                            status: 200,
-                            url: "https://www.finanzen.net/aktien/sap-aktie",
-                            text: async () => ""
-                        } as unknown as Response);
-                    }
-                    return Promise.resolve(new Response(html, {status: 200}));
-                });
-
-            it("reads the upcoming table when it comes first (2026 layout, no news table)", async () => {
-                mockDatesPage(upcomingTable + pastTable);
-
-                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}], undefined, "fnet");
-
-                expect(result?.value.qf).toBe(Date.UTC(2026, 6, 23));
-                expect(result?.value.gm).toBe(Date.UTC(2027, 4, 12));
-            });
-
-            it("reads the upcoming table after a news table (2024/2025 layout)", async () => {
-                mockDatesPage(newsTable + upcomingTable + pastTable);
-
-                const [result] = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}], undefined, "fnet");
-
-                expect(result?.value.qf).toBe(Date.UTC(2026, 6, 23));
-                expect(result?.value.gm).toBe(Date.UTC(2027, 4, 12));
-            });
-
-            it("treats a page with only the past table as a failed lookup", async () => {
-                mockDatesPage(newsTable + pastTable);
-
-                const result = await fetchAdapter.fetchDateData([{key: 1, value: "SAP"}], undefined, "fnet");
-
-                expect(result).toEqual([]);
-            });
-        });
-
-        it("does not retry a failed lookup on every call within the backoff window", async () => {
-            // Regression: a failure was previously not remembered at all, so
-            // under the known finanzen.net 403, every stock whose meeting/
-            // quarter day is in the past was re-requested on every page
-            // load/reload — one request per affected stock, indefinitely.
-            // A real 403 Response, not a rejected promise: fetchWithRetry
-            // treats a 403 as final (only 429/5xx are retried), so this is
-            // exactly one fetch() call per fetchDateData call, matching the
-            // real Akamai-403 scenario.
-            const fetchMock = vi
-                .spyOn(globalThis, "fetch")
-                .mockResolvedValue(new Response("forbidden", {status: 403}));
-
-            const first = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-            expect(first).toEqual([]);
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-
-            const second = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-            expect(second).toEqual([]);
-            // No new network request: the failure from the first call is
-            // still within CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS.
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-        });
-
-        // Regression: the backoff's catch could not tell a cancellation from a
-        // host failure, so it armed the 10-minute marker for both. Aborts here
-        // are ordinary, not exceptional — CompanyContent's startOnlineLoad()
-        // aborts the previous controller on every onCurrentItems emission (a
-        // page change, a re-sort, any change to the rendered row set) and on
-        // the FX-divisor watcher — so one pagination click suppressed
-        // meeting/quarter-date lookups for every in-flight stock for the next
-        // ten minutes.
-        it("does not arm the backoff when the caller cancels the lookup", async () => {
-            const controller = new AbortController();
-            const fetchMock = vi
-                .spyOn(globalThis, "fetch")
-                .mockImplementation(() => {
-                    // Mirrors a real in-flight cancellation: the caller aborts,
-                    // and fetch rejects with an AbortError.
-                    controller.abort();
-                    const err = new Error("Aborted");
-                    err.name = "AbortError";
-                    return Promise.reject(err);
-                });
-
-            const aborted = await fetchAdapter.fetchDateData(
-                [{key: 1, value: "Example"}],
-                {signal: controller.signal},
-                "fnet"
-            );
-            // Still omitted, so the caller leaves the stock's stored dates
-            // alone — the abort only changes whether the failure is REMEMBERED.
-            expect(aborted).toEqual([]);
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-
-            // A later, uncancelled call must reach the network again. If the
-            // abort had been cached, this would short-circuit and the call
-            // count would stay at 1.
-            fetchMock.mockResolvedValue(new Response("forbidden", {status: 403}));
-            const retried = await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-            expect(retried).toEqual([]);
-            expect(fetchMock).toHaveBeenCalledTimes(2);
-        });
-
-        it("retries a failed lookup again once the backoff window has passed", async () => {
-            vi.useFakeTimers();
-            try {
-                const fetchMock = vi
-                    .spyOn(globalThis, "fetch")
-                    .mockResolvedValue(new Response("forbidden", {status: 403}));
-
-                await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-                expect(fetchMock).toHaveBeenCalledTimes(1);
-
-                await vi.advanceTimersByTimeAsync(CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS + 1);
-
-                await fetchAdapter.fetchDateData([{key: 1, value: "Example"}], undefined, "fnet");
-                expect(fetchMock).toHaveBeenCalledTimes(2);
-            } finally {
-                vi.useRealTimers();
-            }
-        });
-
-        it("keeps successful entries when a sibling entry's lookup fails", async () => {
-            vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
-                const urlString = String(url);
-                if (urlString.includes("Broken")) {
-                    return Promise.reject(new Error("network down"));
-                }
-                if (urlString.includes("suchergebnis")) {
-                    return Promise.resolve({
-                        ok: true,
-                        status: 200,
-                        url: "https://www.finanzen.net/aktien/example-aktie",
-                        text: async () => ""
-                    } as unknown as Response);
-                }
-                return Promise.resolve(
-                    new Response(
-                        `<div class="table"><table><tbody>
-                           <tr><th>Terminart</th><th>Schätzung EPS</th><th>Info</th><th>Datum</th></tr>
-                           <tr><td>Quartalszahlen</td><td>x</td><td>x</td><td>15.05.2025</td></tr>
-                         </tbody></table></div>`,
-                        {status: 200}
-                    )
-                );
-            });
-
-            const result = await fetchAdapter.fetchDateData([
-                {key: 1, value: "Broken"},
-                {key: 2, value: "Example"}
-            ], undefined, "fnet");
-
-            // Only the failed one is dropped; the good one survives with its data.
-            expect(result.map((r) => r.key)).toEqual([2]);
-            expect(result[0].value.qf).toBe(Date.UTC(2025, 4, 15));
-        });
-    });
-
     // Shapes taken from onvista.de's live SAP / Apple / unknown-ISIN pages
     // (2026-12-19): the stock page embeds its data as Next.js JSON, with
     // only UPCOMING calendar events; an unknown ISIN redirects to the finder.
-    describe("fetchDateData (onvista, the default)", () => {
+    describe("fetchDateData (onvista)", () => {
         const event = (type: string, date: string, subcategory?: string) => ({
             type: "V1CalendarEvent",
             eventCategoryType: type,
@@ -1384,7 +933,7 @@ describe("FetchService", () => {
             });
         });
 
-        it("is the default provider and addresses the stock page by ISIN", async () => {
+        it("addresses the stock page by ISIN", async () => {
             const fetchMock = vi
                 .spyOn(globalThis, "fetch")
                 .mockResolvedValue(new Response(onvistaPage(sapEvents), {status: 200}));
@@ -1448,95 +997,76 @@ describe("FetchService", () => {
             expect(retried?.value.gm).toBe(Date.UTC(2027, 4, 5));
             expect(fetchMock).toHaveBeenCalledTimes(2);
         });
+
+        it("does not retry a failed request on every call within the backoff window", async () => {
+            // Regression: a failure was once not remembered at all, so under a
+            // host-wide 403 every stock whose meeting/quarter day was past was
+            // re-requested on every page load. A 403 is final (only 429/5xx
+            // are retried), so this is one fetch() per uncached call.
+            const fetchMock = vi
+                .spyOn(globalThis, "fetch")
+                .mockResolvedValue(new Response("forbidden", {status: 403}));
+
+            expect(await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}])).toEqual([]);
+            expect(await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}])).toEqual([]);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it("retries a failed lookup again once the backoff window has passed", async () => {
+            vi.useFakeTimers();
+            try {
+                const fetchMock = vi
+                    .spyOn(globalThis, "fetch")
+                    .mockResolvedValue(new Response("forbidden", {status: 403}));
+
+                await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}]);
+                expect(fetchMock).toHaveBeenCalledTimes(1);
+
+                await vi.advanceTimersByTimeAsync(CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS + 1);
+
+                await fetchAdapter.fetchDateData([{key: 1, value: "DE0007164600"}]);
+                expect(fetchMock).toHaveBeenCalledTimes(2);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it("keeps successful entries when a sibling entry's lookup fails", async () => {
+            vi.spyOn(globalThis, "fetch").mockImplementation((url) =>
+                String(url).includes("XX0000000000")
+                    ? Promise.reject(new Error("network down"))
+                    : Promise.resolve(new Response(onvistaPage(sapEvents), {status: 200}))
+            );
+
+            const result = await fetchAdapter.fetchDateData([
+                {key: 1, value: "XX0000000000"},
+                {key: 2, value: "DE0007164600"}
+            ]);
+
+            // Only the failed one is dropped; the good one survives with its data.
+            expect(result.map((r) => r.key)).toEqual([2]);
+            expect(result[0].value.qf).toBe(Date.UTC(2027, 0, 28));
+        });
     });
 
     describe("fetchMaterialData", () => {
-        it("should parse material prices using table cells (not children indices) and ignore extra columns", async () => {
-            const materialHtml = `
-                <div id="commodity_prices">
-                  <table><tbody>
-                    <tr><td>Gold</td><td>2.345,67</td><td>ignored</td></tr>
-                    <tr><td>Brent</td><td>80,12 USD</td><td>ignored</td></tr>
-                  </tbody></table>
-                </div>
-            `;
-
-            const fetchMock = vi
-                .spyOn(globalThis, "fetch")
-                .mockResolvedValue(new Response(materialHtml, {status: 200}));
-
-            const result = await fetchAdapter.fetchMaterialData();
-
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(result).toEqual(
-                expect.arrayContaining([
-                    {key: "Gold", value: 2345.67},
-                    {key: "Brent", value: 80.12}
-                ])
-            );
-        });
-
-        it("should skip a row instead of reporting a phantom 0 price when the value cell has no parseable number", async () => {
-            const materialHtml = `
-                <div id="commodity_prices">
-                  <table><tbody>
-                    <tr><td>Gold</td><td>2.345,67</td></tr>
-                    <tr><td>Silver</td><td>n/a</td></tr>
-                  </tbody></table>
-                </div>
-            `;
-
-            vi.spyOn(globalThis, "fetch").mockResolvedValue(
-                new Response(materialHtml, {status: 200})
-            );
-
-            const result = await fetchAdapter.fetchMaterialData();
-
-            expect(result).toEqual([{key: "Gold", value: 2345.67}]);
-        });
-
-        it("defaults to finanzen.net when no provider is given, unchanged from before the wstreet option existed", async () => {
+        it("reads each selected material from its own wallstreet-online page", async () => {
             const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
                 new Response(
-                    `<div id="commodity_prices"><table><tbody>
-                        <tr><td>Gold</td><td>2.345,67</td></tr>
-                    </tbody></table></div>`,
+                    `<div id="quoteBoxMarker">
+                        <div class="quoteValue"><span>2.345,67</span></div>
+                        <div class="quote_currency">USD</div>
+                    </div>`,
                     {status: 200}
                 )
             );
 
-            await fetchAdapter.fetchMaterialData();
-
-            expect(fetchMock).toHaveBeenCalledWith(
-                "https://www.finanzen.net/rohstoffe/",
-                expect.anything()
-            );
-        });
-
-        it("delegates to the wstreet per-material fetcher when that provider is selected, without touching finanzen.net", async () => {
-            const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
-                const href = typeof url === "string" ? url : url.toString();
-                if (href.startsWith("https://www.finanzen.net")) {
-                    throw new Error("must not call finanzen.net when provider is wstreet");
-                }
-                return Promise.resolve(
-                    new Response(
-                        `<div id="quoteBoxMarker">
-                            <div class="quoteValue"><span>1.234,56</span></div>
-                            <div class="quote_currency">USD</div>
-                        </div>`,
-                        {status: 200}
-                    )
-                );
-            });
-
-            const result = await fetchAdapter.fetchMaterialData(undefined, "wstreet");
+            const result = await fetchAdapter.fetchMaterialData({keys: ["au"]});
 
             expect(result.length).toBeGreaterThan(0);
-            expect(fetchMock.mock.calls.every(([url]) => {
-                const href = typeof url === "string" ? url : (url as URL).toString();
-                return href.startsWith("https://www.wallstreet-online.de/rohstoffe/");
-            })).toBe(true);
+            expect(fetchMock.mock.calls.every(([url]) =>
+                String(url).startsWith("https://www.wallstreet-online.de/rohstoffe/")
+            )).toBe(true);
         });
     });
 });

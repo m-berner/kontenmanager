@@ -18,9 +18,9 @@
  * Each request gets a fresh browser context with JavaScript off, because the
  * extension's `fetch` runs no page script and sends no cookies to these
  * cross-origin sites. A shared, scripted context was more permissive than the
- * extension: finanzen.net's Akamai interstitial (a 2 KB page whose script sets
- * a cookie and then loads the real page) ran, and later requests passed on the
- * cookie it left behind.
+ * extension: a bot-protection interstitial (finanzen.net's Akamai page, whose
+ * script set a cookie and then loaded the real page) ran, and later requests
+ * passed on the cookie it left behind.
  *
  * DOMParser comes from happy-dom; the providers need nothing else from a DOM.
  */

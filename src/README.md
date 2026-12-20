@@ -536,15 +536,15 @@ stores).
 
 #### Providers
 
-Five financial data providers are supported, plus a `none` entry that disables online price fetching (`FETCH.PROVIDERS`,
-keyed `none` / `wstreet` / `fnet` / `goyax` / `ard` / `tgate`). Aktien-Check (`acheck`) was removed in 2026-12: its
-site `m.aktiencheck.de` went offline, and a stored `acheck` setting is reset to the default at startup:
+Four financial data providers are supported, plus a `none` entry that disables online price fetching (`FETCH.PROVIDERS`,
+keyed `none` / `wstreet` / `goyax` / `ard` / `tgate`). Two were removed in 2026-12, and a stored setting for either is
+reset to the default on install/update (`installStorageLocal`): Aktien-Check (`acheck`), whose site `m.aktiencheck.de`
+went offline, and Finanzen.Net (`fnet`), whose Akamai bot protection answered the extension with a 403 on every path:
 
 | Key       | Provider          | Key data                                      |
 |-----------|-------------------|-----------------------------------------------|
 | `none`    | Disabled          | no requests — online price fetching is off    |
 | `wstreet` | Wallstreet-Online | min / current / max prices                    |
-| `fnet`    | Finanzen.Net      | min / current / max prices                    |
 | `goyax`   | Goyax             | min / current / max prices                    |
 | `ard`     | ARD               | min / current / max prices                    |
 | `tgate`   | Tradegate         | current price only (min/max are not returned) |
@@ -555,27 +555,19 @@ only — startup Phase 3 (exchanges / indexes / commodities) does not consult `s
 E2E tests additionally block external requests at the network layer (see `tests/README.md`).
 
 The active provider is stored in `settings.service`. The fetch service routes requests to the correct provider and falls
-back gracefully when a request fails. Meeting / quarterly-report dates do **not** follow the quote provider: they have
-their own setting, `settings.datesService` (`BROWSER_STORAGE.DATES_SERVICE`, key `sDatesService`, UI:
-`DatesServiceSelector` on the **Services** tab). The default `"onvista"` reads the `calendarEvents` JSON embedded in
-onvista.de's stock page, addressed by ISIN (`https://www.onvista.de/aktien/<ISIN>`); `"fnet"` uses the original
-Finanzen.Net scraper (`FNET.SEARCH` / `FNET.DATES`), which currently gets a bot-protection 403. Both live in
-`fetchDateData` in `fetchAdapter.ts`. onvista has no calendar for some (mainly US/French) stocks; those read as
-"no dates", which leaves a still-future stored date untouched.
+back gracefully when a request fails. Meeting / quarterly-report dates do **not** follow the quote provider: they always
+come from onvista.de, whose stock page (addressed by ISIN, `https://www.onvista.de/aktien/<ISIN>`) embeds a
+`calendarEvents` JSON list (`fetchDateData` / `parseOnvistaDates` in `fetchAdapter.ts`). onvista has no calendar for
+some (mainly US/French) stocks; those read as "no dates", which leaves a still-future stored date untouched.
 
-Commodity/material prices and market index levels are a further exception: they share their **own**,
-independent data-source setting, `settings.marketDataService` (`BROWSER_STORAGE.MARKET_DATA_SERVICE`, key
-`sMarketDataService`, UI: `MarketDataServiceSelector` on the **Services** tab, not on the Indexes or
-Commodities tabs) — not `settings.service`, and not affected by it. One setting for both by design: materials
-and indexes always use the same source rather than being independently selectable (they used to be two separate
-settings; merged on request). It supports two sources; wallstreet-online.de has been the default since
-2026-12-19, because finanzen.net sits behind Akamai bot protection that 403s both calls (an explicitly saved
-`"fnet"` is kept; installs that never chose get the new default):
+Commodity/material prices and market index levels do not follow `settings.service` either: they always come from
+wallstreet-online.de, one page per selected instrument. finanzen.net, the source for these and for the dates above
+until 2026-12, was removed together with its two settings (`sMarketDataService`, `sDatesService`), which
+`installStorageLocal` now deletes (`RETIRED_STORAGE_KEYS`):
 
-| Key       | Provider          | Materials (`fetchMaterialData`)                                                                                                                                                                                                                                                                                                                                                                 | Indexes (`fetchIndexData`)                                                                                                                                                                                                          |
-|-----------|-------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `fnet`    | Finanzen.Net      | Opt-in. One request, `FNET.MATERIALS` overview table.                                                                                                                                                                                                                                                                                                                                          | Opt-in. One request, `FNET.INDEXES` overview table.                                                                                                                                                                                |
-| `wstreet` | Wallstreet-Online | Default. One request per configured material (`fetchMaterialDataWstreet`, `providers/wstreetMaterials.ts`), scraping `wallstreet-online.de/rohstoffe/<slug>`. Only accepts a page whose quote is explicitly marked USD — two commodities (aluminum, lead, as of this writing) are quoted there in index points ("PKT") rather than a real price and are silently skipped rather than mislabeled. | Default. One request per configured index (`fetchIndexDataWstreet`, `providers/wstreetIndexes.ts`), scraping `wallstreet-online.de/indizes/<slug>`. No currency check needed — index levels are plain points, not a currency amount. |
+| Provider          | Materials (`fetchMaterialData`)                                                                                                                                                                                                                                                                                                                                                       | Indexes (`fetchIndexData`)                                                                                                                                                                                                |
+|-------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Wallstreet-Online | One request per configured material (`fetchMaterialDataWstreet`, `providers/wstreetMaterials.ts`), scraping `wallstreet-online.de/rohstoffe/<slug>`. Only accepts a page whose quote is explicitly marked USD — two commodities (aluminum, lead, as of this writing) are quoted there in index points ("PKT") rather than a real price and are silently skipped rather than mislabeled. | One request per configured index (`fetchIndexDataWstreet`, `providers/wstreetIndexes.ts`), scraping `wallstreet-online.de/indizes/<slug>`. No currency check needed — index levels are plain points, not a currency amount. |
 
 Both scrapers scope their DOM lookups to the page's `#quoteBoxMarker`, not a document-global selector: every
 wallstreet-online.de instrument page also carries a "Kursleiste" ticker-ribbon widget (other instruments) above
@@ -930,12 +922,11 @@ test. All other files receive adapters via `useAdapters()` or the Pinia DI symbo
    `createServiceLabelOverrides` in `domain/constants/ui/options.ts` — real providers are brand names and stay
    untranslated in every locale.
 
-**New market-data source (commodities/indexes)**: a related but distinct recipe — `MarketDataServiceName` /
-`settings.marketDataService` is its own, narrower selection (currently `"fnet"` / `"wstreet"`), NOT auto-generated
-from `FETCH.PROVIDERS` the way `ServiceSelector`'s list is (most `FETCH.PROVIDERS` keys, e.g. `goyax`/`ard`,
-never supplied commodities or indexes). Adding a third source means: a new `providers/wstreetMaterials.ts`-shaped
-file, a branch in `fetchAdapter.ts`'s `fetchMaterialData`/`fetchIndexData`, and adding the key to
-`MarketDataServiceSelector.vue`'s hardcoded `MARKET_DATA_SERVICES` array by hand.
+**New market-data source (commodities/indexes) or dates source**: these have one source each and no setting, so a
+second source needs more than a provider file: a `providers/wstreetMaterials.ts`-shaped file, a provider parameter on
+`fetchMaterialData`/`fetchIndexData` (or `fetchDateData`), a `BROWSER_STORAGE` key and settings-store ref, a selector
+on the options page's **Services** tab, and its host in `manifest.json`. Do not reuse a key from
+`RETIRED_STORAGE_KEYS` (`sMarketDataService`, `sDatesService`): `installStorageLocal` deletes those on every update.
 
 **Testing conventions:**
 

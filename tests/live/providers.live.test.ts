@@ -38,10 +38,8 @@ const SAP = "DE0007164600";
  * the run: a red suite should mean "something new broke".
  */
 const KNOWN_BLOCKED: Record<string, string> = {
-    // Akamai answers with a ~2 KB interstitial whose script sets a cookie; the
-    // extension runs no page script, so it never gets the real page. Market
-    // data sometimes gets through, quotes and dates practically never.
-    fnet: "finanzen.net: Akamai bot-protection interstitial"
+    // Empty since finanzen.net (Akamai bot protection) was removed from the
+    // app in 2026-12. Add an entry as `<provider>: "<site>: <reason>"`.
 };
 
 /**
@@ -86,16 +84,16 @@ describe("live quote providers", () => {
 });
 
 describe("live market data", () => {
-    it.each(["wstreet", "fnet"] as const)("%s returns the DAX level", async (provider) => {
-        await checkSource(provider, async () => {
-            const indexes = await fetchIndexData({keys: ["dax"]}, provider);
+    it("wstreet returns the DAX level", async () => {
+        await checkSource("wstreet", async () => {
+            const indexes = await fetchIndexData({keys: ["dax"]});
             expect(indexes.find((i) => i.key === "dax")?.value).toBeGreaterThan(1000);
         });
     });
 
-    it.each(["wstreet", "fnet"] as const)("%s returns the gold price", async (provider) => {
-        await checkSource(provider, async () => {
-            const materials = await fetchMaterialData({keys: ["au"]}, provider);
+    it("wstreet returns the gold price", async () => {
+        await checkSource("wstreet", async () => {
+            const materials = await fetchMaterialData({keys: ["au"]});
             expect(materials.find((m) => m.key === "Goldpreis")?.value).toBeGreaterThan(100);
         });
     });
@@ -108,9 +106,9 @@ describe("live market data", () => {
 });
 
 describe("live dates", () => {
-    it.each(["onvista", "fnet"] as const)("%s answers a dates lookup for SAP", async (provider) => {
-        await checkSource(provider, async () => {
-            const dates = await fetchDateData([{key: 1, value: SAP}], {}, provider);
+    it("onvista answers a dates lookup for SAP", async () => {
+        await checkSource("onvista", async () => {
+            const dates = await fetchDateData([{key: 1, value: SAP}], {});
             // A company may have no announced date yet, so only the answer
             // itself is checked: one entry, with numeric fields.
             expect(dates).toHaveLength(1);

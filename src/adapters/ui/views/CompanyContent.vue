@@ -294,7 +294,7 @@ log("VIEWS CompanyContent: setup");
         </td>
         <!--
           A 52-week low/high of exactly 0 means "not reported", not a real
-          price: tgate never supplies a range at all and fnet/goyax/wstreet fall
+          price: tgate never supplies a range at all and goyax/wstreet fall
           back to DEFAULT_VALUE ("0") when they cannot parse one. Rendering that
           as "0,00 €" presented a missing value as a real one — the same
           phantom-zero class round 31 fixed for commodity prices by skipping the

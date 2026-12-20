@@ -39,19 +39,16 @@ const WSTREET_MATERIAL_SLUGS: Readonly<Record<string, string>> = {
  *
  * Every page checked carries a `.quoteValue span` (the number) and a sibling
  * `.quote_currency` (its unit) inside `#quoteBoxMarker`. Returns `null` for
- * anything this shouldn't report, rather than a phantom 0 — matching
- * `fetchMaterialData`'s finanzen.net path, which skips an unparseable row for
- * the same reason.
+ * anything this shouldn't report, rather than a phantom 0.
  *
  * **The USD check is load-bearing, not defensive decoration.** InfoBar labels
- * every material figure as a USD price outright (`n(value, "currencyUSD")`),
- * the same assumption the finanzen.net path has always made. Two of this
+ * every material figure as a USD price outright (`n(value, "currencyUSD")`).
+ * Two of this
  * site's ten commodity pages (aluminum, lead, as of this writing) carry a
  * "PKT" unit instead of "USD" — an index-points figure, not an actual
  * per-tonne dollar price. So accepting them here would silently mislabel an
  * unrelated number as a USD price, corrupting the USD/local-currency figures
- * InfoBar renders. Skipping them is the same choice this codebase already
- * made for an unparseable finanzen.net row: report nothing rather than a
+ * InfoBar renders. Skipping them reports nothing rather than a
  * wrong-but-plausible value.
  */
 function parseWstreetMaterialPage(doc: Document): number | null {
@@ -83,14 +80,13 @@ function parseWstreetMaterialPage(doc: Document): number | null {
 /**
  * Fetches current commodity prices from wallstreet-online.de.
  *
- * Unlike finanzen.net's single overview table, this is one request per
- * configured material — `Promise.allSettled` so one bad/blocked page (or one
+ * One request per configured material — `Promise.allSettled` so one bad/blocked page (or one
  * quoted in "PKT" rather than USD, see `parseWstreetMaterialPage`) does not
  * take the rest down with it.
  *
  * @returns Array of material names (matching `SETTINGS.MATERIALS`' German
- *          labels, the same keying `fetchMaterialData`'s finanzen.net path
- *          uses) and their USD prices.
+ *          labels, the keys of InfoBar's `infoMaterials` map) and their USD
+ *          prices.
  */
 export async function fetchMaterialDataWstreet(
     options?: { signal?: AbortSignal; keys?: readonly string[] }

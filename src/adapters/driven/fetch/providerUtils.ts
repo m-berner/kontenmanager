@@ -102,7 +102,7 @@ export function detectCurrency(value: string): string {
     // which still means USD once every prefixed symbol is consumed. This used
     // to be a plain
     // `includes("$")`, so "CA$", "A$", "HK$" and "S$" quotes from
-    // wstreet/goyax/fnet/ard were all reported as USD and converted with the
+    // wstreet/goyax/ard were all reported as USD and converted with the
     // USD rate — a wrong price instead of an unconverted one.
     if (/\bUSD\b/.test(value) || value.includes("US$")) return "USD";
     for (const {code, pattern} of DOLLAR_CURRENCIES) {

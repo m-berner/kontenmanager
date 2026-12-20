@@ -4,7 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {BROWSER_STORAGE, ERROR_CATEGORY, FETCH} from "@/domain/constants";
+import {BROWSER_STORAGE, ERROR_CATEGORY, FETCH, RETIRED_STORAGE_KEYS} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS, serializeError} from "@/domain/errors";
 import type {StorageDataType, StorageValueType} from "@/domain/types";
 
@@ -95,13 +95,15 @@ export function storageAdapter() {
     }
 
     /**
-     * Ensures that all required keys in local storage are initialized, and
-     * resets a stock-quote service that no longer exists.
+     * Ensures that all required keys in local storage are initialized, resets
+     * a stock-quote service that no longer exists, and deletes retired keys
+     * (`RETIRED_STORAGE_KEYS`).
      *
      * Runs on install and on every extension update (background `onInstall`).
      * A provider removed from `FETCH.PROVIDERS` (Aktien-Check, 2026-12) would
      * otherwise stay selected, and every quote refresh would fail with a
      * non-recoverable "unknown service" error; the default takes its place.
+     * The same applies to finanzen.net (removed 2026-12).
      */
     async function installStorageLocal(): Promise<void> {
         try {
@@ -122,6 +124,11 @@ export function storageAdapter() {
 
             if (Object.keys(updates).length > 0) {
                 await browser.storage.local.set(updates);
+            }
+
+            const retired = RETIRED_STORAGE_KEYS.filter((key) => storageLocal[key] !== undefined);
+            if (retired.length > 0) {
+                await browser.storage.local.remove(retired);
             }
         } catch (err) {
             throw appError(

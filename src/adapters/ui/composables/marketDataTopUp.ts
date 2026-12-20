@@ -24,7 +24,7 @@
  */
 
 import {SETTINGS} from "@/domain/constants";
-import type {ExchangeData, MarketDataServiceName, StringNumberPair} from "@/domain/types";
+import type {ExchangeData, StringNumberPair} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 export type MarketDataTopUpDeps = {
@@ -32,7 +32,6 @@ export type MarketDataTopUpDeps = {
         exchanges: readonly string[];
         indexes: readonly string[];
         materials: readonly string[];
-        marketDataService: string;
     };
     runtime: {
         infoExchanges: Map<string, number>;
@@ -41,14 +40,8 @@ export type MarketDataTopUpDeps = {
     };
     fetchAdapter: {
         fetchExchangesData: (_codes: string[], _options?: { signal?: AbortSignal }) => Promise<ExchangeData[]>;
-        fetchIndexData: (
-            _options?: { signal?: AbortSignal; keys?: readonly string[] },
-            _provider?: MarketDataServiceName
-        ) => Promise<StringNumberPair[]>;
-        fetchMaterialData: (
-            _options?: { signal?: AbortSignal; keys?: readonly string[] },
-            _provider?: MarketDataServiceName
-        ) => Promise<StringNumberPair[]>;
+        fetchIndexData: (_options?: { signal?: AbortSignal; keys?: readonly string[] }) => Promise<StringNumberPair[]>;
+        fetchMaterialData: (_options?: { signal?: AbortSignal; keys?: readonly string[] }) => Promise<StringNumberPair[]>;
     };
 };
 
@@ -65,7 +58,6 @@ export async function fetchMissingMarketData(
     signal?: AbortSignal
 ): Promise<number> {
     const {settings, runtime, fetchAdapter} = deps;
-    const provider: MarketDataServiceName = settings.marketDataService === "fnet" ? "fnet" : "wstreet";
 
     const exchanges = settings.exchanges.filter((code) => !runtime.infoExchanges.has(code));
     const indexes = settings.indexes.filter(
@@ -80,8 +72,8 @@ export async function fetchMissingMarketData(
 
     const [exchangeData, indexData, materialData] = await Promise.allSettled([
         exchanges.length > 0 ? fetchAdapter.fetchExchangesData(exchanges, {signal}) : Promise.resolve([]),
-        indexes.length > 0 ? fetchAdapter.fetchIndexData({signal, keys: indexes}, provider) : Promise.resolve([]),
-        materials.length > 0 ? fetchAdapter.fetchMaterialData({signal, keys: materials}, provider) : Promise.resolve([])
+        indexes.length > 0 ? fetchAdapter.fetchIndexData({signal, keys: indexes}) : Promise.resolve([]),
+        materials.length > 0 ? fetchAdapter.fetchMaterialData({signal, keys: materials}) : Promise.resolve([])
     ]);
     if (signal?.aborted) return 0;
 
@@ -97,8 +89,8 @@ export async function fetchMissingMarketData(
             return;
         }
         for (const {key, value} of result.value) {
-            // Only what was missing: fnet answers with its whole overview page,
-            // which must not overwrite values the boot fetch already holds.
+            // Only what was missing: a source that answers with more than was
+            // asked must not overwrite values the boot fetch already holds.
             if (wanted.has(key) && Number.isFinite(value)) {
                 target.set(key, value);
                 written++;

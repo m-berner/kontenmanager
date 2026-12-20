@@ -750,10 +750,9 @@ CompanyContent.vue onMounted / page change
         │   │   ├─ httpClient.get(providerURL)   [with retry & response caching]
         │   │   └─ parse HTML/JSON for mMin, mValue, mMax per ISIN
         │   │
-        │   fetchAdapter.fetchDateData(isinDatesNeeded, {signal}, settings.datesService)
-        │       └─ onvista (default: ONVISTA.STOCK + ISIN, `__NEXT_DATA__` calendarEvents)
-        │          or Finanzen.Net (FNET.SEARCH / FNET.DATES) → meeting / quarterly report dates
-        │           (own setting `settings.datesService`, independent of `settings.service`)
+        │   fetchAdapter.fetchDateData(isinDatesNeeded, {signal})
+        │       └─ onvista (ONVISTA.STOCK + ISIN, `__NEXT_DATA__` calendarEvents)
+        │          → meeting / quarterly report dates (independent of `settings.service`)
         │ ])
         │
         ├─ Currency conversion (EUR ↔ USD, target = active account's cCurrency)
@@ -835,8 +834,8 @@ of the same fix.
 Cache is in-memory only; it is cleared on import, provider switch, and page reload.
 
 The failure row is a negative-result backoff, not a body cache: `fetchDateData` remembers a failed
-lookup (keyed `datefail:<lookupUrl>`, for either date source) so a host-level failure — e.g. finanzen.net's Akamai
-protection hard-403ing the extension — doesn't cost a fresh network request for every stock whose
+lookup (keyed `datefail:<lookupUrl>`) so a host-level failure — e.g. bot protection answering the
+extension with a 403, as finanzen.net's did before it was removed — doesn't cost a fresh network request for every stock whose
 meeting/quarter day has passed on every single page load. Before this, there was no backoff at
 all: only the (separate, still-correct) refusal to overwrite a stock's stored dates with a
 failure. The onvista path caches only its two extracted dates (`dates:<url>`, 5 minutes), never
@@ -1194,11 +1193,8 @@ These four lists have no store setter: unlike `skin` / `service` / pagination, t
 `browser.storage.local` directly and the settings store picks the change back up through its storage listener (the same
 path that syncs the app tab when the options page changes a setting).
 
-The data **source** for indexes and materials (`fnet` vs `wstreet`) is a separate, single setting —
-`settings.marketDataService` — with a real store setter (`setMarketDataService`), same shape as `skin`/`service`.
-It lives on the **Services** tab (`MarketDataServiceSelector`, next to `ServiceSelector`), not on the
-Indexes or Commodities tab: materials and indexes always use the same source, so there is nothing to configure
-per-tab. See `/src/README.md`'s "Fetch Adapter & Online Data" section for the two sources themselves.
+Indexes and materials have a single data source, wallstreet-online.de, with no setting (a finanzen.net option
+existed until 2026-12). See `/src/README.md`'s "Fetch Adapter & Online Data" section.
 
 ---
 

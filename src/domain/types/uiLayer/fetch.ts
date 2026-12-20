@@ -73,14 +73,6 @@ export interface FetchConfigType {
             QUOTE: string;
         };
     };
-    /** Finance Net specific endpoints. */
-    FNET: {
-        INDEXES: string;
-        DATES: string;
-        MATERIALS: string;
-        ONLINE_TEST: string;
-        SEARCH: string;
-    };
     /** Exchange rate service endpoints. */
     FX: {
         NAME: string;
@@ -153,39 +145,7 @@ export interface ServiceFetcherType {
 /**
  * Permitted service provider names.
  */
-export type ServiceName = "none" | "goyax" | "fnet" | "wstreet" | "ard" | "tgate";
-
-/**
- * Permitted data sources for commodity/material prices and market index
- * levels — one shared setting for both.
- *
- * Deliberately a separate, narrower type from {@link ServiceName}: this
- * covers `fetchMaterialData` and `fetchIndexData`, which are independent of
- * the stock-quote `service` setting and only ever supported finanzen.net.
- * `wstreet` is a second source scraping wallstreet-online.de's per-instrument
- * pages (`https://www.wallstreet-online.de/rohstoffe/<slug>` for materials,
- * `/indizes/<slug>` for indexes — see `WSTREET_MATERIAL_SLUGS` /
- * `WSTREET_INDEX_SLUGS`). Materials and indexes used to have their own
- * separate settings/types (`materialsService`/`indexesService`); merged into
- * one on request, so switching data source for one switches it for both
- * rather than leaving them to drift apart. Every other `ServiceName` (goyax,
- * ard, tgate) only ever provided stock quotes, never commodities or indexes.
- */
-export type MarketDataServiceName = "fnet" | "wstreet";
-
-/**
- * Source of a stock's next general-meeting and quarterly-report dates
- * (`fetchDateData`) — independent of `ServiceName` (the stock-quote provider)
- * and of `MarketDataServiceName`.
- *
- * `onvista` (the default) reads the `calendarEvents` list embedded in
- * onvista.de's stock page, addressed directly by ISIN. `fnet` is the original
- * finanzen.net scraper (search redirect + `/termine/` table), kept selectable:
- * finanzen.net's bot protection has been answering the extension with a flat
- * 403, but it covers some (mainly US/French) stocks onvista has no calendar
- * for.
- */
-export type DatesServiceName = "onvista" | "fnet";
+export type ServiceName = "none" | "goyax" | "wstreet" | "ard" | "tgate";
 
 /**
  * Represents a stock item that combines database fields with calculated RAM-only values.

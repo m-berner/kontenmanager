@@ -19,7 +19,7 @@ export const createThemes = (t: (_key: string) => string): Record<string, string
 
 export const createServiceLabelOverrides = (t: (_key: string) => string): Record<string, string> => ({
     // Only the "none" pseudo-provider is translated; the others are external
-    // provider brand names (Goyax, Fnet, ...) and stay as-is in every locale.
+    // provider brand names (Goyax, Tradegate, ...) and stay as-is in every locale.
     none: t(TRANSLATION_KEYS.SERVICE_DISABLED)
 });
 

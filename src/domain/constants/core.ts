@@ -445,11 +445,6 @@ export const FETCH = {
             HOME: "https://www.goyax.de/",
             QUOTE: "https://www.goyax.de/aktien/"
         },
-        fnet: {
-            NAME: "Finanzen.Net",
-            HOME: "https://www.finanzen.net/aktienkurse/",
-            QUOTE: "https://www.finanzen.net/suchergebnis.asp?_search="
-        },
         wstreet: {
             NAME: "Wallstreet-Online",
             HOME: "https://www.wallstreet-online.de",
@@ -639,6 +634,17 @@ export const SETTINGS: StoresConfigType = {
     }
 } as const;
 
+/**
+ * Settings keys no longer used. `installStorageLocal` deletes them on install
+ * and update, so a profile does not carry dead settings forever.
+ *
+ * - `sMarketDataService`, `sDatesService`: chose finanzen.net or the default
+ *   source for commodities/indexes and for meeting/report dates. finanzen.net
+ *   was removed in 2026-12 (its bot protection answered the extension with a
+ *   403), leaving one source each, so both settings went with it.
+ */
+export const RETIRED_STORAGE_KEYS: readonly string[] = ["sMarketDataService", "sDatesService"];
+
 export const BROWSER_STORAGE = {
     ACTIVE_ACCOUNT_ID: {key: "sActiveAccountId", value: -1},
     SKIN: {key: "sSkin", value: "ocean"},
@@ -667,25 +673,6 @@ export const BROWSER_STORAGE = {
     INDEXES: {key: "sIndexes", value: ["dax", "dow"]},
     MARKETS: {key: "sMarkets", value: ["Frankfurt", "XETRA"]},
     MATERIALS: {key: "sMaterials", value: ["au", "brent"]},
-    /**
-     * Data source shared by commodity/material prices and market index
-     * levels — independent of `SERVICE` (the stock-quote provider). Defaults
-     * to "wstreet" (wallstreet-online.de) since 2026-12-19: "fnet"
-     * (finanzen.net), the original source, answers the extension with a
-     * bot-protection 403. "fnet" stays selectable. Installs that never saved
-     * this setting move to "wstreet" with the default; an explicitly saved
-     * "fnet" is kept. One setting for both by design: materials and indexes
-     * always use the same source, so this never lets the two drift onto
-     * different providers.
-     */
-    MARKET_DATA_SERVICE: {key: "sMarketDataService", value: "wstreet"},
-    /**
-     * Source of meeting/quarterly-report dates — see `DatesServiceName`.
-     * Defaults to "onvista": finanzen.net, the only source these dates ever
-     * had, answers the extension with a bot-protection 403. "fnet" stays
-     * selectable as the alternative.
-     */
-    DATES_SERVICE: {key: "sDatesService", value: "onvista"},
     /**
      * Runtime override for `log()`'s production gate (`domain/utils/utils.ts`).
      *

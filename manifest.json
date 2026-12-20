@@ -24,7 +24,6 @@
   "host_permissions": [
     "https://www.tradegatebsx.com/*",
     "https://www.tradegate.de/*",
-    "https://www.finanzen.net/*",
     "https://fx-rate.net/*",
     "https://www.goyax.de/*",
     "https://www.wallstreet-online.de/*",

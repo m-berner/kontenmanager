@@ -51,14 +51,12 @@ const WSTREET_INDEX_SLUGS: Readonly<Record<string, string>> = {
  * `.quote_currency` spans DO (used there for the %-change figure), which is
  * exactly what emptied the materials InfoBar. There is no currency check
  * needed here at all: unlike materials, index levels are plain points, not
- * a value InfoBar treats as a currency amount — `fetchIndexData`'s
- * finanzen.net path never captured or checked one either. Scoping
+ * a value InfoBar treats as a currency amount. Scoping
  * everything to `#quoteBoxMarker` regardless keeps this file from being the
  * next place that same document-global-lookup mistake gets made.
  *
- * Returns `null` for anything unparseable, matching `fetchIndexData`'s
- * finanzen.net path, which drops a match with no parseable number instead
- * of reporting a phantom 0.
+ * Returns `null` for anything unparseable, so the index is left out instead
+ * of being reported as a phantom 0.
  */
 function parseWstreetIndexPage(doc: Document): number | null {
     const quoteBox = doc.querySelector("#quoteBoxMarker");
@@ -74,15 +72,13 @@ function parseWstreetIndexPage(doc: Document): number | null {
 /**
  * Fetches current index levels from wallstreet-online.de.
  *
- * Unlike finanzen.net's single overview page, this is one request per
- * configured index — `Promise.allSettled` so one bad/blocked page does not
+ * One request per configured index — `Promise.allSettled` so one bad/blocked page does not
  * take the rest down with it.
  *
  * @returns Array of index levels keyed by the SHORT `SETTINGS.INDEXES` key
- *          (e.g. "dax"), matching `fetchIndexData`'s finanzen.net path —
- *          NOT the display label, unlike `fetchMaterialDataWstreet`, which
- *          keys by label because that is what `fetchMaterialData`'s
- *          finanzen.net path already does for materials.
+ *          (e.g. "dax") — NOT the display label, unlike
+ *          `fetchMaterialDataWstreet`, which keys by label (what InfoBar's
+ *          `infoMaterials` map expects).
  */
 export async function fetchIndexDataWstreet(
     options?: { signal?: AbortSignal; keys?: readonly string[] }

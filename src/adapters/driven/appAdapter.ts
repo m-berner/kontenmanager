@@ -11,7 +11,6 @@ import type {
     AccountDb,
     AppStatus,
     ExchangeData,
-    MarketDataServiceName,
     RecordsDbData,
     StorageDataType
 } from "@/domain/types";
@@ -56,11 +55,6 @@ export type AppStores = {
         /** The user's configured commodity list; read by `getStatus`. */
         materials?: string[];
         service?: string;
-        /**
-         * Data source shared by commodity/material prices and market index
-         * levels; see `MarketDataServiceName`.
-         */
-        marketDataService?: string;
         /** App-level default currency; the fallback when no account is active. */
         currency: string;
     };
@@ -656,14 +650,6 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             return {exchanges: false, indexes: false, materials: false};
         }
 
-        // Independent of `settings.service` (the stock-quote provider), and
-        // shared by both materials and indexes — see `MarketDataServiceName`.
-        // An unset/unrecognized value falls back to the default,
-        // `BROWSER_STORAGE.MARKET_DATA_SERVICE` ("wstreet"); only an explicit
-        // "fnet" selects finanzen.net.
-        const marketDataProvider: MarketDataServiceName =
-            stores.settings.marketDataService === "fnet" ? "fnet" : "wstreet";
-
         // Forward the signal: these four are the only calls app boot makes
         // unconditionally, and without cancellation an aborted startup left
         // them running (and retrying) against the network with nothing able to
@@ -672,11 +658,10 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             await Promise.allSettled([
                 fetch.fetchExchangesData(basePairs, {signal}),
                 fetch.fetchExchangesData(infoPairs, {signal}),
-                // Only the selected ones: wstreet fetches one page each. fnet
-                // reads a single overview page and ignores `keys`. A selection
-                // changed later is fetched by AppIndex's market-data watcher.
-                fetch.fetchIndexData({signal, keys: stores.settings.indexes}, marketDataProvider),
-                fetch.fetchMaterialData({signal, keys: stores.settings.materials}, marketDataProvider)
+                // Only the selected ones: one page each. A selection changed
+                // later is fetched by AppIndex's market-data watcher.
+                fetch.fetchIndexData({signal, keys: stores.settings.indexes}),
+                fetch.fetchMaterialData({signal, keys: stores.settings.materials})
             ]);
 
         if (signal?.aborted) {

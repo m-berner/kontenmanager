@@ -20,7 +20,7 @@ export const CACHE_POLICY = {
      * How long a failed meeting/quarterly-date lookup (fetchDateData) is
      * remembered so it isn't retried on every page load. Deliberately longer
      * than QUOTE_TTL_MS: a lookup failure here is typically host-level (e.g.
-     * finanzen.net's Akamai protection hard-403ing the extension), not a
+     * bot protection answering the extension with a 403), not a
      * transient blip that clears within a minute, and every stock whose
      * meeting/quarter day has passed is retried on every `loadOnlineData`
      * call otherwise — one request per affected stock, indefinitely, with no

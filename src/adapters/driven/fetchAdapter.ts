@@ -4,14 +4,12 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {BROWSER_STORAGE, CACHE_POLICY, ERROR_CATEGORY, FETCH, SETTINGS} from "@/domain/constants";
+import {BROWSER_STORAGE, CACHE_POLICY, ERROR_CATEGORY, FETCH} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS, serializeError} from "@/domain/errors";
 import type {
     CompanyData,
     DateData,
-    DatesServiceName,
     ExchangeData,
-    MarketDataServiceName,
     NumberStringPair,
     OnlineStorageData,
     ServiceName,
@@ -19,7 +17,7 @@ import type {
     StorageDataType,
     StringNumberPair
 } from "@/domain/types";
-import {log, toNumber} from "@/domain/utils/utils";
+import {log} from "@/domain/utils/utils";
 
 import {clearCache, getCache, getCacheStats, setCache} from "@/adapters/driven/fetch/httpCache";
 import {
@@ -30,20 +28,18 @@ import {
     parseHTML
 } from "@/adapters/driven/fetch/httpClient";
 import {ardFetcher, sanitizeArdDetailUrlFromOnclick} from "@/adapters/driven/fetch/providers/ard";
-import {fnetFetcher} from "@/adapters/driven/fetch/providers/fnet";
 import {goyaxFetcher} from "@/adapters/driven/fetch/providers/goyax";
 import {tgateFetcher} from "@/adapters/driven/fetch/providers/tgate";
 import {wstreetFetcher} from "@/adapters/driven/fetch/providers/wstreet";
 import {fetchIndexDataWstreet} from "@/adapters/driven/fetch/providers/wstreetIndexes";
 import {fetchMaterialDataWstreet} from "@/adapters/driven/fetch/providers/wstreetMaterials";
 
-const FNET = {
-    INDEXES: "https://www.finanzen.net/indizes/",
-    DATES: "https://www.finanzen.net/termine/",
-    MATERIALS: "https://www.finanzen.net/rohstoffe/",
-    ONLINE_TEST: "https://www.finanzen.net",
-    SEARCH: "https://www.finanzen.net/suchergebnis.asp?_search="
-};
+/**
+ * Target of the connectivity probe (`fetchIsOk`). Any host the manifest grants
+ * works, since any answer proves connectivity; wallstreet-online is the default
+ * quote provider, so the request goes nowhere a normal session does not.
+ */
+const CONNECTIVITY_PROBE_URL = "https://www.wallstreet-online.de";
 /**
  * onvista.de stock pages, addressed by bare ISIN: `/aktien/<ISIN>` redirects
  * to the canonical `/aktien/<Name>-Aktie-<ISIN>` page, and an unknown ISIN
@@ -177,8 +173,7 @@ export async function fetchCompanyData(isin: string): Promise<CompanyData> {
  * `GENERAL_MEETING` also covers investor/analyst conferences, so a meeting is
  * only taken when its company-event subcategory says "Hauptversammlung" (when
  * onvista supplies one). `RESULT_REPORTS` covers quarterly, half-year and
- * annual reports alike — all of them are the "next figures" date, which is
- * what finanzen.net's "Quartalszahlen" rows meant too.
+ * annual reports alike — all of them are the "next figures" date.
  *
  * Exported for unit tests only.
  *
@@ -247,33 +242,19 @@ export function parseOnvistaDates(
  * Fetches upcoming company event dates (general meetings, quarterly reports).
  *
  * @param obj - Array of company identifiers (`key`) and ISINs (`value`)
+ * Read from onvista.de's stock pages (see `parseOnvistaDates`). finanzen.net,
+ * the original source, was removed in 2026-12: its bot protection answered the
+ * extension with a flat 403.
+ *
+ * @param obj - Array of company identifiers (`key`) and ISINs (`value`)
  * @param options
- * @param provider - Date source; see `DatesServiceName`. Defaults to onvista.
  * @returns Array of date data with timestamps for GM and quarterly reports
  */
 export async function fetchDateData(
     obj: NumberStringPair[],
-    options?: { signal?: AbortSignal },
-    provider: DatesServiceName = "onvista"
+    options?: { signal?: AbortSignal }
 ): Promise<DateData[]> {
     if (obj.length === 0) return [];
-
-    const parseGermanDate = (germanDateString: string): number => {
-        const parts = germanDateString.match(/(\d+)/g) ?? ["01", "01", "1970"];
-        const year =
-            parts.length === 3 && parts[2].length === 4 ? parts[2] : "1970";
-        const month = parts.length === 3 ? parts[1].padStart(2, "0") : "01";
-        const day = parts.length === 3 ? parts[0].padStart(2, "0") : "01";
-        // Use UTC to avoid timezone/DST shifts affecting the date.
-        const y = Number.parseInt(year, 10);
-        const m = Number.parseInt(month, 10);
-        const d = Number.parseInt(day, 10);
-        return Date.UTC(
-            Number.isFinite(y) ? y : 1970,
-            Number.isFinite(m) ? m - 1 : 0,
-            Number.isFinite(d) ? d : 1
-        );
-    };
 
     // A per-entry `null` means "the lookup FAILED", which callers must treat
     // differently from a successful lookup that simply found no dates
@@ -287,17 +268,12 @@ export async function fetchDateData(
     // consumer leaves the stock untouched.
     const settled = await Promise.all(
         obj.map(async (entry: NumberStringPair): Promise<DateData | null> => {
-            const gmqf = {gm: 0, qf: 0};
-
-            const searchUrl =
-                provider === "onvista"
-                    ? `${ONVISTA.STOCK}${encodeURIComponent(entry.value)}`
-                    : `${FNET.SEARCH}${entry.value}`;
-            // Prefixed like `redirectCacheKey` below, to keep this bare-flag
+            const searchUrl = `${ONVISTA.STOCK}${encodeURIComponent(entry.value)}`;
+            // Prefixed, like `resultCacheKey` below, to keep this bare-flag
             // cache entry out of the shared HTTP-text cache's key namespace.
             // Remembers a failed lookup for CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS
-            // so a host-level failure (e.g. finanzen.net's Akamai protection
-            // hard-403ing the extension) does not cost a fresh network
+            // so a host-level failure (e.g. bot protection answering the
+            // extension with a 403) does not cost a fresh network
             // request for every affected stock on every page load/reload —
             // there was previously no backoff at all, only the (correct, but
             // separate) refusal to overwrite stored dates with a failure.
@@ -307,115 +283,31 @@ export async function fetchDateData(
             }
 
             try {
-                if (provider === "onvista") {
-                    // Only the two extracted dates are cached, not the
-                    // ~700 KB page (see `fetchTextNoCache`).
-                    const resultCacheKey = `dates:${searchUrl}`;
-                    const cachedResult = getCache(resultCacheKey, CACHE_POLICY.DEFAULT_HTTP_TTL_MS);
-                    let found: { gm: number; qf: number } | null;
-                    if (cachedResult !== null) {
-                        found = JSON.parse(cachedResult) as { gm: number; qf: number };
-                    } else {
-                        const {text} = await fetchTextNoCache(searchUrl, {signal: options?.signal});
-                        found = parseOnvistaDates(text);
-                        if (found) setCache(resultCacheKey, JSON.stringify(found));
-                    }
-                    if (!found) {
-                        log(
-                            "SERVICES fetch: unexpected onvista page (unknown ISIN or layout change)",
-                            {entry},
-                            "warn"
-                        );
-                        setCache(failureCacheKey, "1", CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS);
-                        return null;
-                    }
-                    return {key: entry.key, value: found};
-                }
-
-                // Prefixed to keep this URL-string cache entry out of the
-                // shared HTTP-text cache's key namespace (used elsewhere for
-                // cached HTML bodies, not bare URLs).
-                const redirectCacheKey = `redirect:${searchUrl}`;
-                const cachedRedirectUrl = getCache(redirectCacheKey, CACHE_POLICY.DEFAULT_HTTP_TTL_MS);
-                let redirectUrl: string;
-                if (cachedRedirectUrl) {
-                    redirectUrl = cachedRedirectUrl;
+                // Only the two extracted dates are cached, not the
+                // ~700 KB page (see `fetchTextNoCache`).
+                const resultCacheKey = `dates:${searchUrl}`;
+                const cachedResult = getCache(resultCacheKey, CACHE_POLICY.DEFAULT_HTTP_TTL_MS);
+                let found: { gm: number; qf: number } | null;
+                if (cachedResult !== null) {
+                    found = JSON.parse(cachedResult) as { gm: number; qf: number };
                 } else {
-                    const searchResponse = await fetchWithRetry(searchUrl, {signal: options?.signal});
-                    redirectUrl = searchResponse.url;
-                    setCache(redirectCacheKey, redirectUrl);
+                    const {text} = await fetchTextNoCache(searchUrl, {signal: options?.signal});
+                    found = parseOnvistaDates(text);
+                    if (found) setCache(resultCacheKey, JSON.stringify(found));
                 }
-                const atoms = redirectUrl.split("/");
-                const stockName = atoms[atoms.length - 1].replace("-aktie", "");
-
-                const html = await fetchWithCache(
-                    `${FNET.DATES}${stockName}`,
-                    CACHE_POLICY.DEFAULT_HTTP_TTL_MS,
-                    {signal: options?.signal}
-                );
-                const doc = await parseHTML(html);
-                const tables = [...doc.querySelectorAll(".table")];
-                // The UPCOMING dates table is the one headed "Schätzung EPS";
-                // the past one is headed "Tatsächliches EPS". It used to be
-                // picked by position (`tables[1]`), which held only while a
-                // news-teaser `.table` came first (archived pages 2024-08 and
-                // 2025-08). Without that teaser (archive 2026-05), `tables[1]`
-                // is the PAST table, so every stock got its last, already-held
-                // AGM and quarterly report as its "next" dates.
-                const upcoming = tables.find((table) =>
-                    /schätzung/i.test(table.querySelector("tr")?.textContent ?? "")
-                );
-
-                // Not the dates page we know (a redesign, a bot-challenge page,
-                // an unresolved search redirect): that is a failed lookup, not
-                // "this stock has no dates". Returning {gm: 0, qf: 0} here made
-                // the caller overwrite stored future dates with 1970-01-01,
-                // persist that, and throttle re-fetching for 7 days.
-                if (!upcoming) {
+                if (!found) {
                     log(
-                        "SERVICES fetch: unexpected date page layout",
-                        {entry, tables: tables.length},
+                        "SERVICES fetch: unexpected onvista page (unknown ISIN or layout change)",
+                        {entry},
                         "warn"
                     );
                     setCache(failureCacheKey, "1", CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS);
                     return null;
                 }
-
-                const rows = upcoming.querySelectorAll("tr");
-                let stopGm = false;
-                let stopQf = false;
-
-                for (const row of rows) {
-                    if (!row.cells[3]) continue;
-
-                    const dateText =
-                        row.cells[3].textContent?.replaceAll("(e)*", "").trim() ??
-                        "01.01.1970";
-                    const rowType = row.cells[0]?.textContent?.trim();
-
-                    if (
-                        rowType === "Quartalszahlen" &&
-                        !stopQf &&
-                        dateText !== "01.01.1970" &&
-                        dateText.length === 10
-                    ) {
-                        gmqf.qf = parseGermanDate(dateText);
-                        stopQf = true;
-                    } else if (
-                        rowType === "Hauptversammlung" &&
-                        !stopGm &&
-                        dateText !== "01.01.1970" &&
-                        dateText.length === 10
-                    ) {
-                        gmqf.gm = parseGermanDate(dateText);
-                        stopGm = true;
-                    }
-
-                    if (stopQf && stopGm) break;
-                }
+                return {key: entry.key, value: found};
             } catch (error) {
                 // A cancellation is NOT a failed lookup, and must not arm the
-                // backoff below. `fetchWithRetry` rethrows immediately on
+                // backoff below. The fetch rethrows immediately on
                 // caller abort, and aborts here are routine rather than
                 // exceptional: `CompanyContent`'s `startOnlineLoad()` aborts
                 // the previous controller on every `onCurrentItems` emission —
@@ -433,8 +325,9 @@ export async function fetchDateData(
                 // stock's stored dates untouched — just without the marker.
                 //
                 // The caller's own signal is the whole test, and it is exact
-                // rather than approximate. Every network call on this path goes
-                // through `fetchWithRetry`, which rethrows a raw AbortError in
+                // rather than approximate. The network call on this path goes
+                // through `fetchTextNoCache`, which shares `fetchWithRetry`'s
+                // core (`fetchAndRead`); that rethrows a raw AbortError in
                 // one case only: `controller.signal.aborted && reason !==
                 // timeoutReason`, i.e. caller cancellation. Its own 30 s
                 // timeout aborts the INTERNAL controller with an AppError
@@ -457,13 +350,11 @@ export async function fetchDateData(
                     "warn"
                 );
                 setCache(failureCacheKey, "1", CACHE_POLICY.DATE_LOOKUP_FAILURE_TTL_MS);
-                // Do NOT fall through to the success return below: the caller
-                // would read {gm: 0, qf: 0} as "this stock genuinely has no
-                // dates" and wipe whatever it already had stored.
+                // Not {gm: 0, qf: 0}: the caller would read that as "this
+                // stock genuinely has no dates" and wipe whatever it already
+                // had stored.
                 return null;
             }
-
-            return {key: entry.key, value: gmqf};
         })
     );
 
@@ -546,92 +437,17 @@ export async function fetchExchangesData(
 }
 
 /**
- * Fetches current values for major stock market indices.
+ * Fetches current values for major stock market indices, from
+ * wallstreet-online.de (one page per index; see `fetchIndexDataWstreet` for
+ * its caveats). finanzen.net, the original source, was removed in 2026-12.
  *
- * @param options
- * @param provider - Which site to scrape. "fnet" (finanzen.net, the
- *        long-standing default) reads a single overview page; "wstreet"
- *        (wallstreet-online.de) is a per-index alternative added for the
- *        same reason `fetchMaterialData` got one — see
- *        `fetchIndexDataWstreet` for its own caveats.
+ * @param options - `keys` limits the request to the selected indexes.
  * @returns Array of index names and current values
  */
 export async function fetchIndexData(
-    options?: { signal?: AbortSignal; keys?: readonly string[] },
-    provider: MarketDataServiceName = "fnet"
+    options?: { signal?: AbortSignal; keys?: readonly string[] }
 ): Promise<StringNumberPair[]> {
-    if (provider === "wstreet") {
-        return fetchIndexDataWstreet(options);
-    }
-
-    log("SERVICES fetch: Fetching index data");
-
-    const html = await fetchWithCache(FNET.INDEXES, CACHE_POLICY.DEFAULT_HTTP_TTL_MS, {signal: options?.signal});
-    const doc = await parseHTML(html);
-    const links = doc.querySelectorAll(".index-world-map a");
-
-    // A link with no `title` cannot identify an index and is dropped up front.
-    // `getAttribute` returns null when the attribute is absent, and the old
-    // `title || ""` fallback turned the membership test into
-    // `"DAX".includes("")` — which is `true`. One untitled link carrying any
-    // parseable number therefore matched the first index property tested, and,
-    // since it matched every other property just as well, would have filled all
-    // configured indexes with that single value.
-    //
-    // Titles are trimmed and case-folded here rather than compared raw: the
-    // comparison used to be neither, so a title differing from its label only in
-    // case or padding did not match at all.
-    const titledLinks = [...links]
-        .map((link) => ({link, title: link.getAttribute("title")?.trim().toLowerCase() ?? ""}))
-        .filter((entry) => entry.title !== "");
-
-    const indexes: StringNumberPair[] = [];
-    // A link may be claimed by at most ONE index. The fallback below is a
-    // containment test, so a short scraped title can satisfy several configured
-    // labels — "S&P" is contained in both "S&P 500" and "S&P/TSX" — and the old
-    // loop took the first link each property matched independently. So one
-    // link's value could be reported as the current level of two different
-    // indexes.
-    const claimed = new Set<Element>();
-
-    for (const property of Object.keys(SETTINGS.INDEXES)) {
-        const label = (SETTINGS.INDEXES[property] ?? "").trim().toLowerCase();
-        if (label === "") continue;
-
-        const candidates = titledLinks.filter((entry) => !claimed.has(entry.link));
-        // An exact title wins over a merely-contained one, and is looked for
-        // across ALL candidates before falling back — rather than accepting
-        // whichever partial match happened to appear earliest in the document.
-        const match =
-            candidates.find((entry) => entry.title === label) ??
-            candidates.find((entry) => label.includes(entry.title));
-        if (!match) continue;
-
-        // finanzen.net markup changes occasionally; be resilient:
-        // - sometimes value is in a nested element
-        // - sometimes it's included directly in the link text
-        const valueText =
-            match.link.querySelector(":scope > *")?.textContent ??
-            match.link.textContent ??
-            "";
-        const numberText = valueText.match(/[-+]?\d[\d.,]*/)?.[0] ?? "";
-        if (!numberText) continue;
-
-        claimed.add(match.link);
-        indexes.push({
-            key: property,
-            // Locale pinned to "de", matching every sibling that reads this same
-            // host: `providers/fnet.ts` runs `normalizeNumber(value, "de")` on
-            // finanzen.net markup, and ard/wstreet/goyax pin their (equally
-            // German) sources too. Bare `toNumber` fell through to
-            // `detectNumberFormat`, whose one-dot-no-comma branch reads "24.123"
-            // as English — so a DAX quoted without decimals came back as 24.123
-            // and `InfoBar`'s `n(value, "integer")` rendered it as "24".
-            value: toNumber(numberText, {locale: "de"})
-        });
-    }
-
-    return indexes;
+    return fetchIndexDataWstreet(options);
 }
 
 /**
@@ -640,11 +456,11 @@ export async function fetchIndexData(
  * **Any HTTP response means we are online — including a rejection.** This used
  * to go through `fetchWithRetry` and return `response.ok`, which conflated two
  * different facts: "there is no internet" and "that one server refused us".
- * finanzen.net sits behind Akamai bot protection and answers an extension's
- * fetch (no site cookies, a `moz-extension://` origin) with a flat
- * `403 Forbidden` + `Set-Cookie: Bot-Information=…` — every path, not just this
- * one. `fetchWithRetry` treats 403 as final, threw, and TitleBar showed the
- * "disconnected" icon permanently to a user whose connection was fine. A 403 is
+ * The probe's first target, finanzen.net, sat behind Akamai bot protection and
+ * answered an extension's fetch (no site cookies, a `moz-extension://` origin)
+ * with a flat `403 Forbidden` on every path. `fetchWithRetry` treats 403 as
+ * final, threw, and TitleBar showed the "disconnected" icon permanently to a
+ * user whose connection was fine. A 403 is
  * proof of connectivity: the packets reached Akamai and came back. Only a
  * request that never completes at all — DNS failure, no route, timeout — says
  * anything about the network.
@@ -675,10 +491,10 @@ export async function fetchIsOk(options?: { signal?: AbortSignal }): Promise<boo
     }
 
     try {
-        // `HEAD`, because the body is never read: a `GET` downloaded the entire
-        // finanzen.net homepage on every app start and discarded it. A server
-        // that refuses HEAD answers 405, which still proves the point.
-        await fetch(FNET.ONLINE_TEST, {method: "HEAD", signal: controller.signal});
+        // `HEAD`, because the body is never read: a `GET` downloaded a whole
+        // homepage on every app start and discarded it. A server that refuses
+        // HEAD answers 405, which still proves the point.
+        await fetch(CONNECTIVITY_PROBE_URL, {method: "HEAD", signal: controller.signal});
         return true;
     } catch (err) {
         // This is a non-critical connectivity probe; callers only need a boolean.
@@ -691,63 +507,18 @@ export async function fetchIsOk(options?: { signal?: AbortSignal }): Promise<boo
 }
 
 /**
- * Fetches current commodity and material prices.
+ * Fetches current commodity and material prices, from wallstreet-online.de
+ * (one page per material; see `fetchMaterialDataWstreet` for its caveats,
+ * notably two commodities it cannot supply a USD price for). finanzen.net, the
+ * original source, was removed in 2026-12.
  *
- * @param options
- * @param provider - Which site to scrape. "fnet" (finanzen.net, the
- *        long-standing default) reads a single overview table; "wstreet"
- *        (wallstreet-online.de) is a per-material alternative added because
- *        finanzen.net sits behind Akamai bot protection that intermittently
- *        403s this call — see `fetchMaterialDataWstreet` for its own caveats
- *        (notably: two commodities it cannot supply a USD price for at all).
+ * @param options - `keys` limits the request to the selected materials.
  * @returns Array of material names and prices
  */
 export async function fetchMaterialData(
-    options?: { signal?: AbortSignal; keys?: readonly string[] },
-    provider: MarketDataServiceName = "fnet"
+    options?: { signal?: AbortSignal; keys?: readonly string[] }
 ): Promise<StringNumberPair[]> {
-    if (provider === "wstreet") {
-        return fetchMaterialDataWstreet(options);
-    }
-
-    log("SERVICES fetch: Fetching material data");
-
-    const html = await fetchWithCache(FNET.MATERIALS, CACHE_POLICY.DEFAULT_HTTP_TTL_MS, {signal: options?.signal});
-    const doc = await parseHTML(html);
-    const rows = doc.querySelectorAll("#commodity_prices > table > tbody tr");
-
-    const materials: StringNumberPair[] = [];
-    for (const row of rows) {
-        const cells = row.querySelectorAll("td");
-        const nameCell = cells[0];
-        const valueCell = cells[1];
-
-        if (nameCell && valueCell) {
-            const name = nameCell.textContent?.trim();
-            const valueText = valueCell.textContent ?? "";
-            const numberText = valueText.match(/[-+]?\d[\d.,]*/)?.[0] ?? "";
-
-            if (name && numberText) {
-                // Locale pinned to "de" for the same reason as
-                // `fetchIndexData` above: this is finanzen.net markup, and
-                // auto-detection misreads a decimal-less thousands value
-                // ("2.650" -> 2.65, rendered by InfoBar as "2,65 €").
-                materials.push({key: name, value: toNumber(numberText, {locale: "de"})});
-            } else if (name) {
-                // Row matched but no parseable number in the value cell (e.g. a
-                // temporarily missing quote, or the price column shifted after a
-                // markup change) - skip instead of silently reporting a phantom
-                // 0 price for this material.
-                log(
-                    "SERVICES fetch: fetchMaterialData could not parse value",
-                    {name, valueText},
-                    "warn"
-                );
-            }
-        }
-    }
-
-    return materials;
+    return fetchMaterialDataWstreet(options);
 }
 
 /**
@@ -835,7 +606,6 @@ export async function fetchMinRateMaxData(
 
 const serviceFetchers: Partial<Record<ServiceName, typeof ardFetcher>> = {
     ard: ardFetcher,
-    fnet: fnetFetcher,
     goyax: goyaxFetcher,
     tgate: tgateFetcher,
     wstreet: wstreetFetcher
