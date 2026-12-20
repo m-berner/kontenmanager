@@ -132,7 +132,13 @@ refresh, or this full sweep):
 5. **Convert currency**: `resolveDisplayCurrency(accounts.items, settings.activeAccountId,
    settings.currency)` resolves the **active account's** currency as the conversion
    target — never derived from the browser's locale, since a user's UI language says
-   nothing about what currency their holdings are actually denominated in.
+   nothing about what currency their holdings are actually denominated in. A USD or EUR
+   quote is divided by `runtime.curUsd`/`curEur`; for any other quote currency (GBP, CHF,
+   …) `fetchOtherDivisors` fetches the rate per load via `fetchAdapter.fetchExchangesData`
+   (through the HTTP cache, keyed by the full pair, so an account switch never reuses the
+   previous account's rate). A pair that fails stays absent and its quotes are shown
+   unconverted rather than failing the load; an abort during this fetch stops the load
+   before anything is written.
 6. **Write `mMin`/`mValue`/`mMax` in place** onto the stocks store (not `mChange`, which
    `portfolio.active` derives fresh on every read instead — see the comment in
    `useOnlineStockData.ts` for why writing it here would let two independent formulas
@@ -174,7 +180,9 @@ sequenceDiagram
         OD->>Prov: fetchMinRateMaxData + fetchDateData
         Prov-->>OD: quotes + dates
         OD->>OD: claim still current? (per stock)
-        OD->>St: write mMin/mValue/mMax in place
+        OD->>FA: fetchExchangesData(pairs) — quote currencies other than USD/EUR/account's
+        FA-->>OD: divisors (a failed pair stays unconverted)
+        OD->>St: write mMin/mValue/mMax in place (converted)
         OD->>Repo: stocks.updateDates(id, isin, dates) per stock
         OD->>RT: markStocksLoaded(ownedIds)
     end

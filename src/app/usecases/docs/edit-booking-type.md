@@ -97,29 +97,37 @@ const res = await updateBookingTypeUsecase(
 1. **Duplicate check** — `isDuplicateName(cName, cID)`, excluding the type's own id so
    renaming a type to its own unchanged name doesn't flag itself. Returns
    `{status: "duplicate"}` without writing.
-2. **Role-conflict check** — only when the new `cRole` is **not** `OTHER`. Reads
+2. **Role-conflict check** — reads
    `repositories.bookingTypes.findByAccount(cAccountNumberID)` (the repository, not
    `records.bookingTypes.items` — for the identical account-scoping reason documented in
-   [Edit Account](edit-account.md) §5) and checks whether any *other* type in the account
-   already holds that role. If so, returns `{status: "roleConflict"}` without writing. A
+   [Edit Account](edit-account.md) §5); only when the new `cRole` is **not** `OTHER`, it
+   checks whether any *other* type in the account already holds that role. If so, returns `{status: "roleConflict"}` without writing. A
    `buy`/`sell`/`dividend` role must stay unique per account because
    `resolveTypeIdByRole` (`domain/logic.ts`) only ever resolves the *first* match — a
    second same-role type would silently drop every booking recorded under it from
    portfolio, invest, and dividend totals. `other` is exempt: arbitrarily many custom
    types are fine.
-3. **Persist**: `repositories.bookingTypes.save(input.bookingType)`.
-4. **Update the store**: `records.bookingTypes.update(input.bookingType)`.
-5. `runtime.resetTeleport()` closes the dialog.
-6. `runtime.clearStocksPages()` — **only reached on the success path**, since the
-   duplicate/roleConflict returns above write nothing and so have nothing to invalidate.
-   Changing a type's role changes which bookings count toward a stock's holdings (calculations resolve Buy/Sell/Dividend
-   by the type's *current* `cRole`, not a fixed
-   id), which can move a stock across pages.
+3. **Role-protected check** — a stored type's role is fixed: if the same `findByAccount`
+   result holds this `cID` with a different `cRole`, returns `{status: "roleProtected"}`
+   without writing. This is the update counterpart of
+   [Delete Booking Type](delete-booking-type.md)'s guard: re-roling the Buy type to
+   `other` dropped every buy from the holdings (later sells read as oversold, export
+   refused the account), and `other` → a role silently pulled that type's bookings into
+   portfolio figures. The dialog has no role control and copies `cRole` from the stored
+   record, so this is defense in depth.
+4. **Persist**: `repositories.bookingTypes.save(input.bookingType)`.
+5. **Update the store**: `records.bookingTypes.update(input.bookingType)`.
+6. `runtime.resetTeleport()` closes the dialog.
+7. `runtime.clearStocksPages()` — **only reached on the success path**, since the
+   duplicate/roleConflict/roleProtected returns above write nothing and so have nothing to
+   invalidate. Holdings depend on booking types (calculations resolve Buy/Sell/Dividend by
+   the type's `cRole`, not a fixed id); a stored type's role can no longer change, but a
+   record not yet in the repository's view still writes its role, so the cache is cleared.
 
 ### 5. Feedback per outcome
 
-`UpdateBookingType.vue` branches on `res.status` to show the matching message (`duplicate`, `roleConflict`, or
-`success`) — unlike
+`UpdateBookingType.vue` branches on `res.status` to show the matching message (`duplicate`, `roleConflict`,
+`roleProtected`, or `success`) — unlike
 [Add Booking Type](add-booking-type.md), none of these use `rateLimitMs: 0`, since this
 dialog closes on success (`runtime.resetTeleport()` inside the usecase) rather than
 staying open for repeated entry.
@@ -154,8 +162,10 @@ sequenceDiagram
     UB->>UB: check edit selected, id present
     UB->>UC: updateBookingTypeUsecase({bookingType, isDuplicateName})
     UC->>UC: isDuplicateName(name, id)?
-    UC->>UC: role !== OTHER? check roleConflict via findByAccount
-    alt duplicate or roleConflict
+    UC->>Repo: bookingTypes.findByAccount(accountId)
+    UC->>UC: role !== OTHER? another type holds it → roleConflict
+    UC->>UC: stored cRole differs? → roleProtected
+    alt duplicate, roleConflict or roleProtected
         UC-->>UB: {status}
         UB->>U: matching info toast
     else updated

@@ -25,7 +25,7 @@ See also: [Edit Stock](edit-stock.md) · [Delete Stock](delete-stock.md)
 | Repository             | `/src/adapters/driven/database/repositories/stockRepository.ts`                                                                                | Persists to IndexedDB; omits blank ISIN/symbol rather than storing `""`                      |
 | Record validation      | `/src/domain/validation/validators.ts` (`validateStock`)                                                                                       | Normalizes/whitelists the record, dropping RAM-only `m*` fields                              |
 | Pinia store            | `/src/adapters/ui/stores/stocks.ts` (`useStocksStore`)                                                                                         | In-memory reactive stock list; `add()` merges `INDEXED_DB.STORE.STOCK_MEMORY` defaults       |
-| Post-save refresh      | `/src/adapters/ui/composables/useOnlineStockData.ts` (`refreshOnlineData`)                                                                     | Fetches live price/min/max for the just-added stock, isolated from the save's own error path |
+| Post-save refresh      | `/src/adapters/ui/composables/stockQuoteRefresh.ts` (`refreshStockQuote`) → `useOnlineStockData.ts` (`refreshOnlineData`)                      | Fetches live price/min/max for the just-added stock, isolated from the save's own error path |
 
 ## Step by step
 
@@ -135,12 +135,18 @@ duplicate message `StockForm`'s own rules are meant to catch first.
 Back in `AddStock.vue`, after the success toast and `reset()`:
 
 ```ts
+await refreshStockQuote({runtime, refreshOnlineData}, res.page, res.id, "COMPONENTS DIALOGS AddStock");
+```
+
+`refreshStockQuote` (`/src/adapters/ui/composables/stockQuoteRefresh.ts`) never throws:
+
+```ts
 runtime.beginDownload();
 runtime.beginStockLoading();
 try {
-    await refreshOnlineData(res.page, {stockIds: [res.id]});
+    await refreshOnlineData(page, {stockIds: [stockId]});
 } catch (refreshErr) {
-    log("COMPONENTS DIALOGS AddStock: post-save quote refresh failed", refreshErr, "warn");
+    log(`${logContext}: post-save quote refresh failed`, refreshErr, "warn");
 } finally {
     runtime.endStockLoading();
     runtime.endDownload();
@@ -179,6 +185,7 @@ sequenceDiagram
     participant DB as IndexedDB
     participant PA as toRecordsPort
     participant St as stocks store
+    participant QR as stockQuoteRefresh.ts
     participant OD as useOnlineStockData
 
     U->>HB: click "Add Stock"
@@ -203,8 +210,9 @@ sequenceDiagram
     UC->>UC: resetTeleport() + clearStocksPages()
     UC-->>AS: {id, page}
     AS->>U: success toast — dialog closes
-    AS->>OD: refreshOnlineData(page, {stockIds: [id]})
-    OD-->>AS: live mValue/mMin/mMax (or logged failure)
+    AS->>QR: refreshStockQuote(deps, page, id, logContext)
+    QR->>OD: refreshOnlineData(page, {stockIds: [id]}) — inside begin/end loading flags
+    OD-->>QR: live mValue/mMin/mMax (or a failure QR only logs)
 ```
 
 ## Related documents

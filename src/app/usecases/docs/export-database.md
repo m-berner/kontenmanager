@@ -136,6 +136,14 @@ Both `notifyEstimatedSize` and `confirmLargeFile` are supplied by
 "not confirmed" rather than propagated as an export failure; any other rejection (the
 alert sink being unavailable at all) still propagates.
 
+### 6. Recording the export — feeds the backup reminder
+
+After the usecase returns, `run()` calls the dialog's `recordExport` callback
+(`ExportDatabase.vue`: `settings.setLastExport(Date.now())`) unless the result is
+`{cancelled: true}`. That date is what `AppIndex.vue`'s start-up backup reminder
+(`isBackupReminderDue`) compares against. A failure here is only logged, not reported:
+the backup itself already succeeded.
+
 ## Sequence diagram
 
 ```mermaid
@@ -179,6 +187,9 @@ sequenceDiagram
         FS-->>UC: true, or false if the "Save as" dialog was canceled
         UC->>UC: resetTeleport()
         UC-->>ED: {estimatedSizeKb, cancelled: !written}
+        opt not cancelled
+            EC->>ED: recordExport() → settings.setLastExport(now) (failure only logged)
+        end
         ED->>U: dialog closes / browser download prompt
     end
 ```

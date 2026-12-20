@@ -81,10 +81,14 @@ const stock = mapStockFormToDb(activeAccountId.value) as StockDb;
 const previousIsin = records.stocks.getById(stock.cID as number)?.cISIN ?? "";
 await updateStockUsecase({repositories, records: toRecordsPort(records), runtime}, {stock});
 await alertAdapter.feedbackSuccess(t(...), t("components.dialogs.updateStock.messages.success"));
-if ((stock.cISIN ?? "") !== previousIsin) {
-    // bracketed by begin/endDownload + begin/endStockLoading; a failure is only logged
-    await refreshOnlineData(runtime.stocksPage, {stockIds: [stock.cID as number]});
-}
+// refreshes only if the ISIN changed; bracketed by begin/endDownload +
+// begin/endStockLoading, and a failure is only logged
+await refreshQuoteIfIsinChanged({runtime, refreshOnlineData}, {
+    previousIsin,
+    nextIsin: stock.cISIN ?? "",
+    stockId: stock.cID as number,
+    page: runtime.stocksPage
+});
 ```
 
 Editing meeting/quarter dates, the URL or the flags doesn't change the live quote, so
@@ -105,12 +109,21 @@ usecases:
 
 ```ts
 export async function updateStockUsecase(deps, input: {stock: StockDb}): Promise<void> {
-    await deps.repositories.stocks.save(input.stock);
-    deps.records.stocks.update(input.stock);
+    const stock = resetDatesOnIsinChange(deps.records.stocks.items, input.stock);
+    await deps.repositories.stocks.save(stock);
+    deps.records.stocks.update(stock);
     deps.runtime.resetTeleport();
     deps.runtime.clearStocksPages();
 }
 ```
+
+`resetDatesOnIsinChange` handles an ISIN correction: the fetched meeting/quarter dates
+belong to the previous security, like the quote fields `stocks.update` drops. It always
+resets the `cAskDates` throttle, so the next quote load fetches the new security's dates,
+and resets a meeting or quarter date only if the edit left it unchanged (a date the user
+typed in during the same edit is kept). Without it, the old dates stayed on screen until
+they passed, since `loadOnlineData` asks for dates only once one is past and the 7-day
+throttle has run out.
 
 No guards — an existing stock's `cAccountNumberID` was already validated when the stock
 was created, and this form has no way to reassign it to a different account. The one
@@ -138,6 +151,7 @@ sequenceDiagram
     participant DB as IndexedDB
     participant PA as toRecordsPort
     participant St as stocks store
+    participant QR as stockQuoteRefresh.ts
 
     U->>DM: click row → Edit
     DM->>UM: executeAction("updateStock", recordId)
@@ -155,6 +169,7 @@ sequenceDiagram
     US->>FM: mapStockFormToDb(accountId)
     FM-->>US: StockDb (with cID)
     US->>UC: updateStockUsecase({stock})
+    UC->>UC: resetDatesOnIsinChange(stocks.items, stock) — ISIN changed? reset dates + cAskDates
     UC->>Repo: stocks.save(stock)
     Repo->>Repo: validateStock(data)
     Repo->>DB: put(record)
@@ -162,8 +177,9 @@ sequenceDiagram
     PA->>St: update(stock) — drops the quote fields if cISIN changed
     UC->>RT: resetTeleport() + clearStocksPages()
     US->>U: success toast
+    US->>QR: refreshQuoteIfIsinChanged(deps, {previousIsin, nextIsin, stockId, page})
     opt cISIN changed
-        US->>US: refreshOnlineData(stocksPage, {stockIds: [cID]})
+        QR->>QR: refreshStockQuote → refreshOnlineData(stocksPage, {stockIds: [cID]})
     end
     US->>U: dialog closes
 ```
