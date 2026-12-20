@@ -45,6 +45,13 @@ export function useImportDatabaseDialogController(input: {
         databaseAdapter: Pick<DatabaseAdapter, "atomicImport" | "getAllRecords">;
         fetchAdapter?: FetchService;
     };
+    /**
+     * Called once the import is confirmed and about to write. The import
+     * replaces every store, so the dialog withdraws a pending undo of an
+     * earlier deletion here: run afterwards, it would write old rows into the
+     * new data.
+     */
+    onBeforeWrite?: () => void;
 }) {
     const files = ref<File[] | File | null>(null);
     const fileBlob = ref<Blob>(new Blob());
@@ -308,6 +315,7 @@ export function useImportDatabaseDialogController(input: {
         let rollbackData: RollbackData | null = null;
 
         const prepareRollback = async (): Promise<boolean> => {
+            input.onBeforeWrite?.();
             rollbackData = await createRollbackPoint();
             if (rollbackData) return true;
 

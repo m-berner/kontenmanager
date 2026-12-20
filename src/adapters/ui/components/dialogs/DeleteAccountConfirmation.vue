@@ -7,7 +7,7 @@
 <script lang="ts" setup>
 import {useI18n} from "vue-i18n";
 
-import {deleteActiveAccountUsecase} from "@/app/usecases/accounts";
+import {deleteActiveAccountUsecase, restoreAccountUsecase} from "@/app/usecases/accounts";
 import {toRecordsPort, toSettingsPort} from "@/app/usecases/portAdapters";
 
 import {log} from "@/domain/utils/utils";
@@ -17,6 +17,7 @@ import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
+import {useUndoStore} from "@/adapters/ui/stores/undo";
 
 const {t} = useI18n();
 const {databaseAdapter, alertAdapter, storageAdapter} = useAdapters();
@@ -24,6 +25,7 @@ const {setStorage} = storageAdapter();
 const settings = useSettingsStore();
 const runtime = useRuntimeStore();
 const records = useRecordsStore();
+const undo = useUndoStore();
 const {isLoading, submitGuard} = useDialogGuards(t);
 
 const onClickOk = async (): Promise<void> => {
@@ -60,25 +62,30 @@ const onClickOk = async (): Promise<void> => {
         return;
       }
 
-      await deleteActiveAccountUsecase(
-          {
-            databaseAdapter,
-            records: toRecordsPort(records),
-            settings: toSettingsPort(settings),
-            runtime,
-            setStorage
-          },
-          {
-            initMessages: {
-              title: t("mixed.smImportOnly.title"),
-              message: t("mixed.smImportOnly.message")
-            }
-          }
-      );
+      const deps = {
+        databaseAdapter,
+        records: toRecordsPort(records),
+        settings: toSettingsPort(settings),
+        runtime,
+        setStorage
+      };
+      // Resolved now: the undo runs after this dialog has closed.
+      const initMessages = {
+        title: t("mixed.smImportOnly.title"),
+        message: t("mixed.smImportOnly.message")
+      };
+      const {deleted} = await deleteActiveAccountUsecase(deps, {initMessages});
 
-      await alertAdapter.feedbackInfo(
-          t("components.dialogs.deleteAccountConfirmation.title"),
-          t("components.dialogs.deleteAccountConfirmation.messages.success")
+      // The undo toast replaces the former success alert, which was modal
+      // and would cover the Undo button.
+      undo.offer(
+          t("components.dialogs.deleteAccountConfirmation.messages.success"),
+          async () => {
+            await restoreAccountUsecase(
+                {...deps, atomicImport: databaseAdapter.atomicImport},
+                {deleted, initMessages}
+            );
+          }
       );
     }
   });

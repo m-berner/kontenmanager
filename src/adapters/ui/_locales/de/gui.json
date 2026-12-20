@@ -217,13 +217,19 @@
     },
     "alertOverlay": {
       "pendingAlerts": "Weitere ausstehende Meldungen: {count}"
+    },
+    "undoSnackbar": {
+      "title": "Rückgängig machen",
+      "undo": "Rückgängig",
+      "close": "Schließen"
     }
   },
   "composables": {
     "useMenu": {
       "title": "Menü",
       "messages": {
-        "delete": "Datensatz wurde gelöscht",
+        "bookingDeleted": "Buchung gelöscht",
+        "stockDeleted": "Unternehmen gelöscht",
         "noDelete": "Datensatz konnte nicht gelöscht werden. Es existieren zugeordnete Buchungen.",
         "noLink": "Keine externe URL konfiguriert",
         "invalidCode": "Ungültiger Fehlercode",

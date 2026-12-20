@@ -71,8 +71,11 @@ await submitGuard({
             await alertAdapter.feedbackInfo(t(...), t("views.headerBar.messages.noAccount"));
             return;
         }
-        await deleteActiveAccountUsecase({databaseAdapter, records: toRecordsPort(records), settings: toSettingsPort(settings), runtime, setStorage}, {initMessages});
-        await alertAdapter.feedbackInfo(t(...), t("components.dialogs.deleteAccountConfirmation.messages.success"));
+        const {deleted} = await deleteActiveAccountUsecase(deps, {initMessages});
+        // A toast with an Undo button instead of the former modal success alert;
+        // `deleted` holds the account and everything the delete cascaded to.
+        undo.offer(t("components.dialogs.deleteAccountConfirmation.messages.success"),
+            async () => { await restoreAccountUsecase({...deps, atomicImport: databaseAdapter.atomicImport}, {deleted, initMessages}); });
     }
 });
 ```
@@ -158,7 +161,7 @@ sequenceDiagram
         UC-->>DA: throw captured error (after cleanup)
         DA->>U: error alert (submitGuard)
     else persisted
-        DA->>U: success toast — dialog closes
+        DA->>U: undo toast (see undo-delete.md) — dialog closes
     end
 ```
 

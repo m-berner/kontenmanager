@@ -47,7 +47,14 @@ async deleteStock(recordId: number) {
         return;
     }
 
-    await alertAdapter.feedbackInfo(resolveMessage("composables.useMenu.title"), resolveMessage("composables.useMenu.messages.delete"));
+    // The toast "Company deleted" with an Undo button (see undo-delete.md).
+    const {deleted} = result;
+    if (deleted) {
+        undo.offer(
+            resolveMessage("composables.useMenu.messages.stockDeleted"),
+            () => restoreStockUsecase(restoreDeps(), {stock: deleted})
+        );
+    }
 },
 ```
 
@@ -154,7 +161,7 @@ sequenceDiagram
             UC->>PA: stocks.remove(stockId)
             PA->>St: remove(stockId)
             UC->>RT: resetTeleport() + clearStocksPages()
-            UM->>U: success toast
+            UM->>U: undo toast ("Company deleted" + Undo)
         end
     end
 ```

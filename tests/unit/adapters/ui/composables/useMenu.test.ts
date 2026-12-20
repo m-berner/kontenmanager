@@ -17,6 +17,9 @@ const feedbackError = vi.fn().mockResolvedValue(undefined);
 // "user confirmed" so the existing happy-path assertions keep exercising the
 // deletion itself, and override per-test to cover the decline path.
 const feedbackConfirm = vi.fn().mockResolvedValue(true);
+const bookingsFindById = vi.fn().mockResolvedValue(null);
+const stocksFindById = vi.fn().mockResolvedValue(null);
+const atomicImport = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("@/adapters/context", () => ({
     useAdapters: () => ({
@@ -24,15 +27,22 @@ vi.mock("@/adapters/context", () => ({
         browserAdapter: {getMessage: (k: string) => k, getUserLocale: () => "de-DE"},
         fetchAdapter: {fetchMinRateMaxData: vi.fn(), fetchDateData: vi.fn(), clearCache: vi.fn()},
         storageAdapter: () => ({getStorage: vi.fn().mockResolvedValue({})}),
+        // atomicImport writes an undo's restore (W4).
+        databaseAdapter: {atomicImport},
         repositories: {
             // findById/findByStock feed removeBookingUsecase's oversell guard;
             // "not found" means nothing to check, so the delete proceeds.
             bookings: {
                 delete: bookingsDelete,
-                findById: vi.fn().mockResolvedValue(null),
+                findById: bookingsFindById,
                 findByStock: vi.fn().mockResolvedValue([])
             },
-            stocks: {delete: stocksDelete}
+            // Read by restoreBookingUsecase's "still exists" checks.
+            bookingTypes: {
+                findByAccount: vi.fn().mockResolvedValue([]),
+                findById: vi.fn().mockResolvedValue({cID: 1})
+            },
+            stocks: {delete: stocksDelete, findById: stocksFindById}
         }
     })
 }));
@@ -41,6 +51,8 @@ import {useMenuAction, useMenuHighlight} from "@/adapters/ui/composables/useMenu
 import {useBookingsStore} from "@/adapters/ui/stores/bookings";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
+import {useSettingsStore} from "@/adapters/ui/stores/settings";
+import {useUndoStore} from "@/adapters/ui/stores/undo";
 import {makeBookingDb, makeStockDb} from "@test/usecases";
 
 describe("useMenuHighlight", () => {
@@ -242,6 +254,72 @@ describe("useMenuAction", () => {
         // Removing a stock changes the holdings list, so quote freshness
         // resets with it, like every other stock/booking write.
         expect(runtime.loadedStocksAt.size).toBe(0);
+    });
+
+    describe("undo toast (W4)", () => {
+        beforeEach(() => {
+            // vi.clearAllMocks() keeps queued values, so reset the reads.
+            bookingsFindById.mockReset().mockResolvedValue(null);
+            stocksFindById.mockReset().mockResolvedValue(null);
+        });
+
+        it("deleteBooking offers an undo that puts the booking back into the database and the store", async () => {
+            const booking = makeBookingDb({cID: 1, cAccountNumberID: 3, cStockID: 0});
+            const bookings = useBookingsStore();
+            const undo = useUndoStore();
+            useSettingsStore().activeAccountId = 3;
+            bookings.add(booking);
+            // First read: the snapshot before the delete. Second: "is the id free?"
+            bookingsFindById.mockResolvedValueOnce(booking);
+            const {executeAction} = useMenuAction((k) => k);
+
+            await executeAction("deleteBooking", 1);
+
+            expect(bookings.items).toHaveLength(0);
+            expect(undo.current?.message).toBe("composables.useMenu.messages.bookingDeleted");
+            // The toast replaces the former modal "deleted" alert.
+            expect(feedbackInfo).not.toHaveBeenCalled();
+
+            await undo.take()!();
+
+            expect(atomicImport).toHaveBeenCalledWith([
+                {storeName: "bookings", operations: [{type: "add", data: booking}]}
+            ]);
+            expect(bookings.items.map((b) => b.cID)).toEqual([1]);
+            expect(undo.current).toBeNull();
+        });
+
+        it("deleteBooking offers no undo when the booking was already gone", async () => {
+            const undo = useUndoStore();
+            const {executeAction} = useMenuAction((k) => k);
+
+            await executeAction("deleteBooking", 1);
+
+            expect(undo.current).toBeNull();
+        });
+
+        it("deleteStock offers an undo with the stored stock", async () => {
+            const stock = makeStockDb({cID: 1, cAccountNumberID: 3});
+            const records = useRecordsStore();
+            const undo = useUndoStore();
+            records.accounts.add({cID: 3, cSwift: "", cIban: "DE3", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"});
+            useSettingsStore().activeAccountId = 3;
+            records.stocks.add(stock);
+            stocksFindById.mockResolvedValueOnce(stock);
+            const {executeAction} = useMenuAction((k) => k);
+
+            await executeAction("deleteStock", 1);
+
+            expect(records.stocks.items).toHaveLength(0);
+            expect(undo.current?.message).toBe("composables.useMenu.messages.stockDeleted");
+
+            await undo.take()!();
+
+            expect(atomicImport).toHaveBeenCalledWith([
+                {storeName: "stocks", operations: [{type: "add", data: stock}]}
+            ]);
+            expect(records.stocks.items.map((s) => s.cID)).toEqual([1]);
+        });
     });
 
     it("deleteBooking asks for confirmation and does nothing when the user declines", async () => {

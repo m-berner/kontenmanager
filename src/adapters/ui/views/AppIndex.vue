@@ -22,6 +22,7 @@ import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
+import UndoSnackbar from "@/adapters/ui/components/UndoSnackbar.vue";
 import {watchCompanyViewGuard} from "@/adapters/ui/composables/companyViewGuard";
 import {fetchMissingMarketData} from "@/adapters/ui/composables/marketDataTopUp";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
@@ -445,5 +446,6 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
       </v-main>
     </template>
     <AlertOverlay/>
+    <UndoSnackbar/>
   </v-app>
 </template>

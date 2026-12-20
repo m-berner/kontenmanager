@@ -98,6 +98,7 @@ Cross-cutting infrastructure shared by every flow above, rather than a flow of i
 | Topic                     | Doc                                                |
 |---------------------------|-----------------------------------------------------|
 | Alerts, toasts, confirms  | [`docs/alerts-popup.md`](docs/alerts-popup.md)       |
+| Undo a deletion           | [`docs/undo-delete.md`](docs/undo-delete.md)         |
 
 ## Workflows
 

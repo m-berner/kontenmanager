@@ -112,6 +112,45 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
         }
     });
 
+    test("deleteAccountConfirmation: Undo restores the account and everything it held (W4)", async ({page}) => {
+        const repoRoot = process.cwd();
+        const server = await startStaticServer(getBuildDir());
+        try {
+            await bootWithFixtureImported(page, repoRoot, server.baseUrl);
+            const ids = async (store: string) =>
+                (await readStore<{ cID: number }>(page, store)).map((r) => r.cID).sort((a, b) => a - b);
+            const before = {
+                accounts: await ids("accounts"),
+                bookings: await ids("bookings"),
+                bookingTypes: await ids("bookingTypes"),
+                stocks: await ids("stocks")
+            };
+
+            await page.locator("#deleteAccountConfirmation").click({force: true});
+            const dialog = page.locator(".v-dialog").last();
+            await expect(dialog).toBeVisible({timeout: 10_000});
+            await dialog.locator(".v-card-actions button").first().click();
+            await waitForDialogsClosed(page);
+            await closeAllAlerts(page);
+            expect(await ids("accounts")).not.toContain(1);
+
+            const undo = page.locator("#undo-delete");
+            await expect(undo).toBeVisible({timeout: 10_000});
+            await undo.click();
+            await closeAllAlerts(page);
+
+            await expect(page.locator("tr.table-row", {hasText: "BUY AAPL"})).toBeVisible({timeout: 10_000});
+            expect({
+                accounts: await ids("accounts"),
+                bookings: await ids("bookings"),
+                bookingTypes: await ids("bookingTypes"),
+                stocks: await ids("stocks")
+            }).toEqual(before);
+        } finally {
+            await server.close();
+        }
+    });
+
     test("addBookingType: creates a new booking type", async ({page}) => {
         const repoRoot = process.cwd();
         const server = await startStaticServer(getBuildDir());
@@ -605,6 +644,32 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
 
             const bookings = await readStore<BookingRow>(page, "bookings");
             expect(bookings.find((b) => b.cID === 1)).toBeUndefined();
+        } finally {
+            await server.close();
+        }
+    });
+
+    test("deleteBooking: Undo in the toast restores the booking (W4)", async ({page}) => {
+        const repoRoot = process.cwd();
+        const server = await startStaticServer(getBuildDir());
+        try {
+            await bootWithFixtureImported(page, repoRoot, server.baseUrl);
+
+            const row = page.locator("tr.table-row", {hasText: "BUY AAPL"});
+            await row.getByRole("button", {name: /(Open menu|Menü öffnen)/i}).click({force: true});
+            await page.locator("#delete-booking").click();
+            await confirmDestructiveDialog(page);
+
+            await expect(page.locator("tr.table-row", {hasText: "BUY AAPL"})).toHaveCount(0);
+            const undo = page.locator("#undo-delete");
+            await expect(undo).toBeVisible({timeout: 10_000});
+            await undo.click();
+
+            await expect(page.locator("tr.table-row", {hasText: "BUY AAPL"})).toBeVisible({timeout: 10_000});
+            const bookings = await readStore<BookingRow>(page, "bookings");
+            // Same id as before the delete, so its references stay intact.
+            expect(bookings.find((b) => b.cID === 1)).toBeDefined();
+            await expect(undo).toBeHidden();
         } finally {
             await server.close();
         }

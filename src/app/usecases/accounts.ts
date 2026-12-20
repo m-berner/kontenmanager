@@ -14,12 +14,13 @@ import type {
     SettingsPort,
     TxOptions
 } from "@/app/usecases/ports";
+import {type AtomicWritePort, insertWithOriginalIds, undoConflict} from "@/app/usecases/restore";
 
 import type {BookingTypeRoleType} from "@/domain/constants";
 import {BOOKING_TYPE_ROLE, ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {createPlaceholderStock} from "@/domain/logic";
-import type {AccountDb, BookingTypeDb, StorageValueType} from "@/domain/types";
+import type {AccountDb, BookingTypeDb, RecordsDbData, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 import {isDuplicateBookingTypeName} from "@/domain/validation/duplicates";
 import {normalizeBookingTypeName} from "@/domain/validation/validators";
@@ -40,6 +41,8 @@ export type DeleteAccountUsecaseDeps = {
     runtime: RuntimePort;
     setStorage: (key: string, value: StorageValueType) => Promise<void>;
 };
+
+export type RestoreAccountUsecaseDeps = DeleteAccountUsecaseDeps & AtomicWritePort;
 
 export type UpdateAccountUsecaseDeps = PersistDeps & {
     databaseAdapter: DatabaseAccountsPort;
@@ -221,8 +224,15 @@ export async function deleteActiveAccountUsecase(
     input: {
         initMessages: { title: string; message: string };
     }
-): Promise<{ newActiveAccountId: number }> {
+): Promise<{ newActiveAccountId: number; deleted: RecordsDbData }> {
     const accountToDelete = deps.settings.activeAccountId;
+    // Everything the cascade below removes, for an undo (`restoreAccountUsecase`).
+    // `getAccountRecords` returns every account, so keep only the deleted one.
+    const snapshot = await deps.databaseAdapter.getAccountRecords(accountToDelete);
+    const deleted: RecordsDbData = {
+        ...snapshot,
+        accountsDB: snapshot.accountsDB.filter((account) => account.cID === accountToDelete)
+    };
     await deps.databaseAdapter.deleteAccountRecords(accountToDelete);
     deps.records.accounts.remove(accountToDelete);
 
@@ -254,7 +264,43 @@ export async function deleteActiveAccountUsecase(
 
     deps.runtime.resetTeleport();
     if (persistError !== undefined) throw persistError;
-    return {newActiveAccountId};
+    return {newActiveAccountId, deleted};
+}
+
+/**
+ * Undoes `deleteActiveAccountUsecase`: puts the account and everything the
+ * delete cascaded to (bookings, booking types, stocks) back with their
+ * original ids in one transaction, and makes it the active account again.
+ *
+ * Refused with `xx_undo_conflict` when its id or its IBAN has been taken
+ * since the delete; nothing is written then.
+ *
+ * If only switching to it fails, the account is restored and listed but the
+ * previously active account stays active; the error is rethrown.
+ */
+export async function restoreAccountUsecase(
+    deps: RestoreAccountUsecaseDeps,
+    input: {
+        deleted: RecordsDbData;
+        initMessages: { title: string; message: string };
+    }
+): Promise<{ accountId: number }> {
+    const account = input.deleted.accountsDB[0];
+    if (account === undefined) {
+        throw undoConflict({entity: "account", reason: "nothing to restore"});
+    }
+    if (deps.records.accounts.items.some((entry) => entry.cID === account.cID)) {
+        throw undoConflict({entity: "account", reason: "id taken"});
+    }
+
+    await insertWithOriginalIds(deps, input.deleted);
+    deps.records.accounts.add(account);
+
+    await setActiveAccountIdPersisted(deps, account.cID);
+    const storesDB = await deps.databaseAdapter.getAccountRecords(account.cID);
+    await deps.records.init(storesDB, input.initMessages);
+    deps.runtime.resetTeleport();
+    return {accountId: account.cID};
 }
 
 export async function updateAccountUsecase(

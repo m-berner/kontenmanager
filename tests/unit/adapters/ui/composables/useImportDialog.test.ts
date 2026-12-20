@@ -31,6 +31,7 @@ function makeController(input: {
     atomicImportImpl?: () => Promise<void>;
     feedbackErrorImpl?: () => Promise<void>;
     setStorageImpl?: () => Promise<void>;
+    onBeforeWrite?: () => void;
     /** Whole-database snapshot the rollback point is now read from (see getAllRecords). */
     dbRecords?: {
         accountsDB: unknown[];
@@ -109,7 +110,8 @@ function makeController(input: {
         runtime,
         settings,
         records,
-        services: services as unknown as Parameters<typeof useImportDatabaseDialogController>[0]["services"]
+        services: services as unknown as Parameters<typeof useImportDatabaseDialogController>[0]["services"],
+        onBeforeWrite: input.onBeforeWrite
     });
     return {controller, services, records, runtime, settings};
 }
@@ -282,6 +284,31 @@ describe("useImportDatabaseDialogController", () => {
             expect(
                 summary.match(/components\.dialogs\.importDatabase\.messages\.importInfo\.account/g)
             ).toHaveLength(1);
+        });
+
+        // The dialog passes `undo.dismiss` here: an undo of a deletion made
+        // before the import would write old rows into the new data (W4).
+        it("calls onBeforeWrite once confirmed, before the write, and not when declined", async () => {
+            const order: string[] = [];
+            const onBeforeWrite = vi.fn(() => order.push("onBeforeWrite"));
+            const {controller} = makeController({
+                onBeforeWrite,
+                atomicImportImpl: async () => {
+                    order.push("atomicImport");
+                }
+            });
+            await controller.onChange(makeFile("backup.json", "{}"));
+
+            await controller.runImport();
+
+            expect(order).toEqual(["onBeforeWrite", "atomicImport"]);
+
+            const declined = vi.fn();
+            const {controller: other, services} = makeController({onBeforeWrite: declined});
+            (services.alertAdapter.feedbackConfirm as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+            await other.onChange(makeFile("backup.json", "{}"));
+            await other.runImport();
+            expect(declined).not.toHaveBeenCalled();
         });
 
         it("does not import when the user declines the confirmation", async () => {

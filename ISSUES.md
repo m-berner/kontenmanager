@@ -74,6 +74,7 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 | # | Fix | Verified by |
 |---|-----|-------------|
 | W1 | New setting `sLastExport`, written after an export that was not cancelled (a cancelled "Save as" does not count). At app start, with data present, a persistent reminder appears when no export was ever made or the last one is 30+ days old (`isBackupReminderDue` in `domain/logic.ts`). The Ctrl+Alt+R settings reset keeps the export date. | logic tests (rule), useExportDialog tests (recorded after export, not after cancel, failure does not fail the export) |
+| W4 | After a booking, company or account is deleted, a toast offers **Undo** for 10 s (it replaces the former modal "deleted" alert; the confirmation before the delete stays). Undo puts the records back with their original ids in one transaction of `add`s, never `put`, so a taken id fails instead of overwriting; an account comes back with all its bookings, booking types and stocks and becomes active again. Refused with "data has changed since" when its booking type, stock or account is gone, or its id, IBAN or ISIN is taken; a booking that would now oversell is refused like a save. Only the last deletion can be undone, once; an import withdraws a pending undo. See `src/app/usecases/docs/undo-delete.md`. | usecase tests (restore, conflicts, constraint mapping, other-account restore), undo store tests (expiry, replace, once), useMenu tests (offer + restore), import test (withdrawn before the write); 2 new e2e tests (booking, account) |
 | W5 | A `VersionError` on open gets its own code (`#dcv`), passes through `appAdapter` unwrapped, and AppIndex shows "data created by a newer version" without the Retry button. | connectionManager and appAdapter tests |
 | W6, W7 | Privacy page: states that the quote provider learns which securities are held and how to avoid it, and that data and backups are not encrypted. | text only |
 | W12 | The bookings store groups bookings by stock once per bookings change; the per-stock getters read only that stock's group. | bookings store test (adds, moves, removals) |
@@ -88,7 +89,7 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 
 ### Deferred by the user's choice
 
-- **Features:** W2 (per-account restore), W4 (undo), W7 (encryption beyond the privacy
+- **Features:** W2 (per-account restore), W7 (encryption beyond the privacy
   notice), W10 (more account currencies), W16 (CSV export), W18 (integer cents), W20 (sync),
   W21 (optional host permissions), W31 (other browsers), W32 (more languages), W17 (module
   split).
@@ -139,6 +140,7 @@ run locally; the new CI e2e job passed 34/34 on its first run after `dev-809` wa
 - **Weakness:** One confirmation, then gone. Together with W1 and W2, a mistaken account
   delete is recoverable only by a full restore that loses everything entered since the backup.
 - **Direction:** A soft-delete or an "undo" toast for the last deletion.
+- **Fixed 2026-12-20:** undo toast, see *Fix status*.
 
 ### W5 — A downgrade cannot open the database (Low, Verified)
 

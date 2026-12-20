@@ -4,7 +4,8 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import type {PersistDeps} from "@/app/usecases/ports";
+import type {PersistDeps, SettingsPort} from "@/app/usecases/ports";
+import {type AtomicWritePort, insertWithOriginalIds, undoConflict} from "@/app/usecases/restore";
 
 import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
@@ -17,6 +18,10 @@ export type AddBookingUsecaseDeps = PersistDeps;
 export type RemoveBookingUsecaseDeps = PersistDeps;
 
 export type UpdateBookingUsecaseDeps = PersistDeps;
+
+export type RestoreBookingUsecaseDeps = PersistDeps & AtomicWritePort & {
+    settings: Pick<SettingsPort, "activeAccountId">;
+};
 
 /**
  * Stand-in `cID` for a booking that is not saved yet. IndexedDB auto-increment
@@ -147,22 +152,60 @@ export async function addBookingUsecase(
     return {id: addBookingID};
 }
 
+/**
+ * Deletes one booking.
+ *
+ * @returns The booking as it was stored, for an undo
+ *   (`restoreBookingUsecase`); `null` when it was already gone.
+ */
 export async function removeBookingUsecase(
     deps: RemoveBookingUsecaseDeps,
     input: { bookingId: number }
-): Promise<void> {
+): Promise<{ deleted: BookingDb | null }> {
+    const stored = await deps.repositories.bookings.findById(input.bookingId);
     // Deleting a BUY can leave a later SELL selling shares that were never
     // bought. A missing record (already gone) has nothing to check.
-    await assertNoNewOversell(
-        deps,
-        {next: null, previous: await deps.repositories.bookings.findById(input.bookingId)},
-        "xx_oversold_delete"
-    );
+    await assertNoNewOversell(deps, {next: null, previous: stored}, "xx_oversold_delete");
 
     await deps.repositories.bookings.delete(input.bookingId);
     deps.records.bookings.remove(input.bookingId);
     deps.runtime.resetTeleport();
     // Removing a booking changes the stock's holdings (mPortfolio).
+    deps.runtime.clearStocksPages();
+    return {deleted: stored};
+}
+
+/**
+ * Undoes `removeBookingUsecase`: puts the booking back with its original id.
+ *
+ * Refused with `xx_undo_conflict` when the data has moved on since the delete:
+ * its booking type or stock is gone, or its id is taken. Refused like any
+ * save (`xx_oversold_sale`) when, after edits made in the meantime, it would
+ * now oversell a stock.
+ *
+ * The booking goes into the store only when its account is the active one;
+ * the store holds no other account's bookings.
+ */
+export async function restoreBookingUsecase(
+    deps: RestoreBookingUsecaseDeps,
+    input: { booking: BookingDb }
+): Promise<void> {
+    const {booking} = input;
+    if (await deps.repositories.bookings.findById(booking.cID)) {
+        throw undoConflict({entity: "booking", reason: "id taken"});
+    }
+    if (!(await deps.repositories.bookingTypes.findById(booking.cBookingTypeID))) {
+        throw undoConflict({entity: "booking", reason: "booking type gone"});
+    }
+    if (booking.cStockID > 0 && !(await deps.repositories.stocks.findById(booking.cStockID))) {
+        throw undoConflict({entity: "booking", reason: "stock gone"});
+    }
+    await assertNoNewOversell(deps, {next: booking, previous: null}, "xx_oversold_sale");
+
+    await insertWithOriginalIds(deps, {bookingsDB: [booking]});
+    if (booking.cAccountNumberID === deps.settings.activeAccountId) {
+        deps.records.bookings.add(booking, true);
+    }
     deps.runtime.clearStocksPages();
 }
 

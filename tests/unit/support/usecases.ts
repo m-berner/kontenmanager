@@ -218,7 +218,10 @@ export function createRepositoriesPortMock(overrides: RepositoriesPortOverrides 
         },
         stocks: {
             save: vi.fn().mockResolvedValue(1),
-            delete: vi.fn().mockResolvedValue(undefined)
+            delete: vi.fn().mockResolvedValue(undefined),
+            // Read by removeStockUsecase (the undo snapshot) and by
+            // restoreBookingUsecase's "stock still exists" check.
+            findById: vi.fn().mockResolvedValue(null)
         }
     };
 

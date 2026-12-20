@@ -91,8 +91,8 @@ UI code's job:
 
 ## Concrete example: deleting a booking
 
-This traces one full alert lifecycle end to end — a confirmation dialog followed by a
-success toast — for the row-level **Delete** action on a booking (see
+This traces one full alert lifecycle end to end — a confirmation dialog, then what is
+shown afterwards — for the row-level **Delete** action on a booking (see
 [Delete Booking](delete-booking.md) for the full deletion flow; this section focuses only
 on the alerting parts of it).
 
@@ -141,14 +141,16 @@ returns `true`, `confirmDestructive` returns `true`, and the delete proceeds:
 async deleteBooking(recordId: number) {
     if (!(await confirmDestructive(...))) return;
 
-    await removeBookingUsecase(
+    const {deleted} = await removeBookingUsecase(
         {repositories, records: toRecordsPort(records), runtime},
         {bookingId: recordId}
     );
-    await alertAdapter.feedbackInfo(
-        resolveMessage("composables.useMenu.title"),
-        resolveMessage("composables.useMenu.messages.delete")
-    );
+    if (deleted) {
+        undo.offer(
+            resolveMessage("composables.useMenu.messages.bookingDeleted"),
+            () => restoreBookingUsecase(restoreDeps(), {booking: deleted})
+        );
+    }
 }
 ```
 
@@ -158,7 +160,15 @@ surrounding `try/catch` in `executeAction` reports it via `feedbackError` instea
 no `submitGuard` here since this flow has no form and no OK button routed through
 `DialogPort.vue`.
 
-### 4. The success toast
+### 4. After the delete: the undo toast, not an alert
+
+A deletion used to end with an info alert ("Record has been deleted"). It now offers an
+undo instead (see [Undo a Deletion](undo-delete.md)): `UndoSnackbar.vue`, a `v-snackbar`
+outside this alert system. The reason is the overlay itself: `AlertOverlay` is modal, so
+its scrim would cover the page and sit on top of the Undo button.
+
+Every other info alert still takes the path below, for example the "cannot delete"
+notice when a company still has bookings (`composables.useMenu.messages.noDelete`):
 
 `feedbackInfo` → not rate-limited (first time this title/message pair has fired) →
 `getAlertSinkSafe()` (the `Safe` variant this time — a toast that can't be shown is simply
@@ -194,15 +204,12 @@ sequenceDiagram
     AA-->>UM: true
     UM->>UC: removeBookingUsecase({bookingId})
     UC-->>UM: (no alert calls — pure data work)
-    UM->>AA: feedbackInfo(title, "Booking deleted")
-    AA->>St: info(title, message, 4000)
-    St-->>AO: currentAlert set (overlay visible)
-    Note over St: auto-dismiss timer (4000 ms)
-    St-->>AO: currentAlert reset (overlay hidden)
+    Note over UM: no alert: undo.offer("Booking deleted", restore) shows UndoSnackbar.vue
 ```
 
 ## Related documents
 
 - [Delete Booking](delete-booking.md) — the full flow this example's data side belongs to
+- [Undo a Deletion](undo-delete.md) — the toast that follows a deletion
 - [`/src/app/usecases/README.md`](/src/app/usecases/README.md) §14 — one-paragraph summary
 - `/src/README.md` — architecture-level mention of the alert system

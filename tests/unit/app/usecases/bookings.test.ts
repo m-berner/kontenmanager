@@ -6,13 +6,19 @@
 
 import {describe, expect, it, vi} from "vitest";
 import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
-import {addBookingUsecase, removeBookingUsecase, updateBookingUsecase} from "@/app/usecases/bookings";
+import {
+    addBookingUsecase,
+    removeBookingUsecase,
+    restoreBookingUsecase,
+    updateBookingUsecase
+} from "@/app/usecases/bookings";
 import {
     createRecordsPortMock,
     createRepositoriesPortMock,
     createRuntimePortMock,
     makeBookingDb,
-    makeBookingTypeDb
+    makeBookingTypeDb,
+    makeStockDb
 } from "@test/usecases";
 
 describe("usecases/bookings", () => {
@@ -303,6 +309,108 @@ describe("usecases/bookings", () => {
             // And the repair itself goes through.
             await updateBookingUsecase(d, {booking: {...oversold, cCount: 10}});
             expect(save).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe("undo (restoreBookingUsecase)", () => {
+        const BUY = 1;
+        const SELL = 2;
+        const bookingTypes = [
+            makeBookingTypeDb({cID: BUY, cRole: BOOKING_TYPE_ROLE.BUY}),
+            makeBookingTypeDb({cID: SELL, cRole: BOOKING_TYPE_ROLE.SELL})
+        ];
+        const buy10 = makeBookingDb({cID: 10, cStockID: 5, cBookingTypeID: BUY, cCount: 10, cBookDate: "2024-01-01"});
+        const sell10 = makeBookingDb({cID: 11, cStockID: 5, cBookingTypeID: SELL, cCount: 10, cBookDate: "2024-02-01"});
+
+        function setup(opts: {
+            byStock?: Record<number, ReturnType<typeof makeBookingDb>[]>;
+            idTaken?: boolean;
+            typeExists?: boolean;
+            stockExists?: boolean;
+            activeAccountId?: number;
+        } = {}) {
+            const atomicImport = vi.fn().mockResolvedValue(undefined);
+            const records = createRecordsPortMock();
+            const runtime = createRuntimePortMock();
+            const deps = {
+                atomicImport,
+                records,
+                runtime,
+                settings: {activeAccountId: opts.activeAccountId ?? 1},
+                repositories: createRepositoriesPortMock({
+                    bookings: {
+                        findByStock: vi.fn(async (id: number) => opts.byStock?.[id] ?? []),
+                        findById: vi.fn().mockResolvedValue(opts.idTaken ? buy10 : null)
+                    },
+                    bookingTypes: {
+                        findByAccount: vi.fn().mockResolvedValue(bookingTypes),
+                        findById: vi.fn().mockResolvedValue(opts.typeExists === false ? null : bookingTypes[0])
+                    },
+                    stocks: {
+                        findById: vi.fn().mockResolvedValue(opts.stockExists === false ? null : makeStockDb({cID: 5}))
+                    }
+                })
+            };
+            return {deps, atomicImport, records, runtime};
+        }
+
+        it("removeBookingUsecase returns the stored booking for the undo", async () => {
+            const {deps} = setup();
+            (deps.repositories.bookings.findById as ReturnType<typeof vi.fn>).mockResolvedValue(sell10);
+
+            await expect(removeBookingUsecase(deps, {bookingId: sell10.cID})).resolves.toEqual({deleted: sell10});
+        });
+
+        it("re-adds the booking with its original id and puts it back into the store", async () => {
+            const {deps, atomicImport, records, runtime} = setup({byStock: {5: [buy10]}});
+
+            await restoreBookingUsecase(deps, {booking: sell10});
+
+            expect(atomicImport).toHaveBeenCalledWith([
+                {storeName: INDEXED_DB.STORE.BOOKINGS.NAME, operations: [{type: "add", data: sell10}]}
+            ]);
+            expect(records.bookings.add).toHaveBeenCalledWith(sell10, true);
+            expect(runtime.clearStocksPages).toHaveBeenCalled();
+        });
+
+        it("restores into the database only when the booking's account is not the active one", async () => {
+            const {deps, atomicImport, records} = setup({byStock: {5: [buy10]}, activeAccountId: 2});
+
+            await restoreBookingUsecase(deps, {booking: sell10});
+
+            expect(atomicImport).toHaveBeenCalled();
+            expect(records.bookings.add).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["its id is taken", {idTaken: true}],
+            ["its booking type is gone", {typeExists: false}],
+            ["its stock is gone", {stockExists: false}]
+        ])("refuses with xx_undo_conflict when %s, and writes nothing", async (_label, opts) => {
+            const {deps, atomicImport, records} = setup({byStock: {5: [buy10]}, ...opts});
+
+            await expect(restoreBookingUsecase(deps, {booking: sell10}))
+                .rejects.toMatchObject({code: "xx_undo_conflict"});
+            expect(atomicImport).not.toHaveBeenCalled();
+            expect(records.bookings.add).not.toHaveBeenCalled();
+        });
+
+        it("does not check a stock for a booking without one", async () => {
+            const {deps, atomicImport} = setup({stockExists: false});
+
+            await restoreBookingUsecase(deps, {booking: makeBookingDb({cID: 20, cStockID: 0})});
+
+            expect(deps.repositories.stocks.findById).not.toHaveBeenCalled();
+            expect(atomicImport).toHaveBeenCalled();
+        });
+
+        it("refuses a sale that edits made since the delete would leave oversold", async () => {
+            // The buy was lowered to 5 after the sale of 10 was deleted.
+            const {deps, atomicImport} = setup({byStock: {5: [{...buy10, cCount: 5}]}});
+
+            await expect(restoreBookingUsecase(deps, {booking: sell10}))
+                .rejects.toMatchObject({code: "xx_oversold_sale"});
+            expect(atomicImport).not.toHaveBeenCalled();
         });
     });
 });

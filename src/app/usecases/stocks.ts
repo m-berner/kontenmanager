@@ -4,7 +4,8 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import type {PersistDeps, RecordsPort, RepositoriesPort, RuntimePort} from "@/app/usecases/ports";
+import type {PersistDeps, RecordsPort, RepositoriesPort, RuntimePort, SettingsPort} from "@/app/usecases/ports";
+import {type AtomicWritePort, insertWithOriginalIds, undoConflict} from "@/app/usecases/restore";
 
 import {DATE, ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
@@ -20,6 +21,10 @@ export type AddStockUsecaseDeps = {
 export type RemoveStockUsecaseDeps = PersistDeps;
 
 export type UpdateStockUsecaseDeps = PersistDeps;
+
+export type RestoreStockUsecaseDeps = PersistDeps & AtomicWritePort & {
+    settings: Pick<SettingsPort, "activeAccountId">;
+};
 
 export async function addStockUsecase(
     deps: AddStockUsecaseDeps,
@@ -94,17 +99,43 @@ export async function removeStockUsecase(
         stockId: number;
         canDelete: (_stockId: number) => boolean;
     }
-): Promise<{ status: "not_allowed" } | { status: "deleted" }> {
+): Promise<{ status: "not_allowed" } | { status: "deleted"; deleted: StockDb | null }> {
     if (!input.canDelete(input.stockId)) {
         return {status: "not_allowed"};
     }
 
+    // Read from the repository, not the store: the store's copy carries the
+    // RAM-only quote fields (m*), which must not be written back on undo.
+    const stored = await deps.repositories.stocks.findById(input.stockId);
     await deps.repositories.stocks.delete(input.stockId);
     deps.records.stocks.remove(input.stockId);
     deps.runtime.resetTeleport();
     // Removing a stock shifts every later stock one position forward.
     deps.runtime.clearStocksPages();
-    return {status: "deleted"};
+    return {status: "deleted", deleted: stored};
+}
+
+/**
+ * Undoes `removeStockUsecase`: puts the stock back with its original id.
+ *
+ * Refused with `xx_undo_conflict` when its account is gone, or when its id or
+ * its ISIN/symbol has been taken in that account since the delete. The stock
+ * goes into the store only when its account is the active one.
+ */
+export async function restoreStockUsecase(
+    deps: RestoreStockUsecaseDeps,
+    input: { stock: StockDb }
+): Promise<void> {
+    const {stock} = input;
+    if (!deps.records.accounts.items.some((account) => account.cID === stock.cAccountNumberID)) {
+        throw undoConflict({entity: "stock", reason: "account gone"});
+    }
+
+    await insertWithOriginalIds(deps, {stocksDB: [stock]});
+    if (stock.cAccountNumberID === deps.settings.activeAccountId) {
+        deps.records.stocks.add(stock);
+    }
+    deps.runtime.clearStocksPages();
 }
 
 /**

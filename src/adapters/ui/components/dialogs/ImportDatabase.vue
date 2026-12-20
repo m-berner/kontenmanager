@@ -20,6 +20,7 @@ import {useImportDatabaseDialogController} from "@/adapters/ui/composables/useIm
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
+import {useUndoStore} from "@/adapters/ui/stores/undo";
 
 const {t} = useI18n();
 const {browserAdapter, alertAdapter, storageAdapter, importExportAdapter, databaseAdapter, fetchAdapter} =
@@ -28,6 +29,7 @@ const {isLoading, submitGuard} = useDialogGuards(t);
 const runtime = useRuntimeStore();
 const settings = useSettingsStore();
 const records = useRecordsStore();
+const undo = useUndoStore();
 
 const {
   files,
@@ -40,7 +42,8 @@ const {
   runtime,
   settings,
   records,
-  services: {browserAdapter, alertAdapter, storageAdapter, importExportAdapter, databaseAdapter, fetchAdapter}
+  services: {browserAdapter, alertAdapter, storageAdapter, importExportAdapter, databaseAdapter, fetchAdapter},
+  onBeforeWrite: () => undo.dismiss()
 });
 
 const onClickOk = async (): Promise<void> => {

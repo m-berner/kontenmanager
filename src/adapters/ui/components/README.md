@@ -35,5 +35,6 @@ The mission of the components layer is to:
 - `MenuItem.vue`
 - `ServiceSelector.vue`
 - `ThemeSelector.vue`
+- `UndoSnackbar.vue`
 - `ValidationMessage.vue`
 

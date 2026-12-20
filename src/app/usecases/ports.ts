@@ -225,6 +225,7 @@ export interface SettingsPort {
 export interface StockRepositoryPort {
     save: (_data: StockDb | Omit<StockDb, "cID">, _options?: TxOptions) => Promise<number>;
     delete: (_id: number, _options?: TxOptions) => Promise<void>;
+    findById: (_id: number, _options?: TxOptions) => Promise<StockDb | null>;
 }
 
 export interface StoragePort {

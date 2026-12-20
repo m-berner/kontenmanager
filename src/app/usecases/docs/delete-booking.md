@@ -41,18 +41,24 @@ async deleteBooking(recordId: number) {
         return;
     }
 
-    await removeBookingUsecase(
+    const {deleted} = await removeBookingUsecase(
         {repositories, records: toRecordsPort(records), runtime},
         {bookingId: recordId}
     );
-    await alertAdapter.feedbackInfo(resolveMessage("composables.useMenu.title"), resolveMessage("composables.useMenu.messages.delete"));
+    if (deleted) {
+        undo.offer(
+            resolveMessage("composables.useMenu.messages.bookingDeleted"),
+            () => restoreBookingUsecase(restoreDeps(), {booking: deleted})
+        );
+    }
 },
 ```
 
 ### 2. Confirmation — `confirmDestructive`, not a teleport dialog
 
-Deleting a booking is irreversible with no undo, so `useMenu.ts` asks for confirmation
-first via its own `confirmDestructive` helper:
+Deleting a booking sits one click deep in a row menu, so `useMenu.ts` asks for
+confirmation first via its own `confirmDestructive` helper. (The undo toast afterwards is
+the second safety net, not a replacement; see [Undo a Deletion](undo-delete.md).)
 
 ```ts
 const confirmDestructive = async (message: string): Promise<boolean> => {
@@ -121,8 +127,10 @@ This is the simplest of the three booking usecases: one guard, no form mapping, 
 
 ### 4. Feedback
 
-Back in `useMenu.ts`, a single success toast follows (`composables.useMenu.messages.delete`). There is no per-outcome
-branching the way
+Back in `useMenu.ts`, the usecase returns the stored booking it removed, and the handler
+offers an undo with it: a toast "Booking deleted" with an **Undo** button for 10 seconds
+(`composables.useMenu.messages.bookingDeleted`; see [Undo a Deletion](undo-delete.md)).
+It replaces the former modal "deleted" alert. There is no per-outcome branching the way
 `deleteStock`'s sibling handler has (which distinguishes "has bookings, can't delete"
 from success). The only refusal, the oversell guard, arrives as an error (below), after
 the user has already confirmed.
@@ -158,11 +166,11 @@ sequenceDiagram
     UC->>PA: records.bookings.remove(bookingId)
     PA->>St: remove(bookingId)
     UC->>RT: resetTeleport() + clearStocksPages()
-    UM->>U: success toast
+    UM->>U: undo toast ("Booking deleted" + Undo)
 ```
 
 ## Related documents
 
-- [Add Booking](add-booking.md) · [Edit Booking](edit-booking.md)
+- [Add Booking](add-booking.md) · [Edit Booking](edit-booking.md) · [Undo a Deletion](undo-delete.md)
 - [`/src/app/usecases/README.md`](/src/app/usecases/README.md) §3.3
 - `/tests/e2e/dialog-actions.spec.ts` — `deleteBooking: removes the booking via the row menu (no confirmation step)`

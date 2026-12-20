@@ -81,6 +81,14 @@ Manages the application’s notification system.
 - Provides a queue-based system for success, error, warning, and info messages.
 - Implements asynchronous confirmation dialogs (promises).
 
+### ↩️ `undo.ts` (`useUndoStore`)
+
+Holds the one pending "undo" of the last deletion (booking, company or account).
+
+- A new offer replaces the old one; an offer expires after 10 seconds.
+- `take()` hands the restore out once, so a double click cannot restore twice.
+- Shown by `UndoSnackbar.vue`; see [`docs/undo-delete.md`](/src/app/usecases/docs/undo-delete.md).
+
 ## Directory Structure
 
 ### Files
@@ -97,4 +105,5 @@ Manages the application’s notification system.
 - `runtime.ts`: useRuntimeStore
 - `settings.ts`: useSettingsStore
 - `stocks.ts`: useStocksStore
+- `undo.ts`: useUndoStore, UNDO_DURATION_MS
 

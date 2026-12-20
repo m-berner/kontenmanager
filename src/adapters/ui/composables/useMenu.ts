@@ -6,9 +6,9 @@
 
 import {computed, onUnmounted, readonly, ref} from "vue";
 
-import {removeBookingUsecase} from "@/app/usecases/bookings";
+import {removeBookingUsecase, restoreBookingUsecase} from "@/app/usecases/bookings";
 import {toRecordsPort} from "@/app/usecases/portAdapters";
-import {removeStockUsecase} from "@/app/usecases/stocks";
+import {removeStockUsecase, restoreStockUsecase} from "@/app/usecases/stocks";
 
 import {isConfirmDialogBusyError} from "@/domain/errors";
 import {hasBookings} from "@/domain/logic";
@@ -20,6 +20,8 @@ import {useAdapters} from "@/adapters/context";
 import type {BrowserAdapter} from "@/adapters/driven/types";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
+import {useSettingsStore} from "@/adapters/ui/stores/settings";
+import {useUndoStore} from "@/adapters/ui/stores/undo";
 
 /**
  * Manages the temporary highlight color of a row's menu button.
@@ -162,7 +164,22 @@ export function useMenuAction(translate?: (_key: string) => string) {
     // `fetchAdapter` and `useOnlineStockData` were dependencies of the dead
     // `updateQuote` handler only. Quote refreshing lives in
     // `useHeaderBarActions`, which is where its dispatcher is.
-    const {alertAdapter, browserAdapter, repositories} = useAdapters();
+    const {alertAdapter, browserAdapter, databaseAdapter, repositories} = useAdapters();
+    const settings = useSettingsStore();
+    const undo = useUndoStore();
+
+    /**
+     * What the restore usecases need. Built when Undo is clicked, not when the
+     * row was deleted, so it reads the active account at that moment: a
+     * restored row joins the store only if its account is still the one shown.
+     */
+    const restoreDeps = () => ({
+        repositories,
+        records: toRecordsPort(records),
+        runtime,
+        settings,
+        atomicImport: databaseAdapter.atomicImport
+    });
 
     /**
      * Opens a dialog using runtime teleport state.
@@ -286,8 +303,9 @@ export function useMenuAction(translate?: (_key: string) => string) {
             },
 
             async deleteBooking(recordId: number) {
-                // Deleting a booking is irreversible and sits one click deep in a row's
-                // DotMenu, with no undo. Every other destructive action in the app
+                // Deleting a booking sits one click deep in a row's DotMenu. The undo
+                // toast below is a second safety net, not a replacement for this
+                // confirmation: it lasts 10 s. Every other destructive action in the app
                 // already confirms first (deleteAccount routes through
                 // DeleteAccountConfirmation; HomeContent's reset-storage shortcut got a
                 // confirmation for exactly this reason); this one did not.
@@ -297,11 +315,19 @@ export function useMenuAction(translate?: (_key: string) => string) {
                     return;
                 }
 
-                await removeBookingUsecase(
+                const {deleted} = await removeBookingUsecase(
                     {repositories, records: toRecordsPort(records), runtime},
                     {bookingId: recordId}
                 );
-                await alertAdapter.feedbackInfo(resolveMessage("composables.useMenu.title"), resolveMessage("composables.useMenu.messages.delete"));
+                // The toast replaces the former "deleted" alert: that alert is
+                // modal and would cover the Undo button. `deleted` is null only
+                // when the booking was already gone, with nothing to restore.
+                if (deleted) {
+                    undo.offer(
+                        resolveMessage("composables.useMenu.messages.bookingDeleted"),
+                        () => restoreBookingUsecase(restoreDeps(), {booking: deleted})
+                    );
+                }
             },
 
             // Stock Actions
@@ -341,7 +367,13 @@ export function useMenuAction(translate?: (_key: string) => string) {
                     return;
                 }
 
-                await alertAdapter.feedbackInfo(resolveMessage("composables.useMenu.title"), resolveMessage("composables.useMenu.messages.delete"));
+                const {deleted} = result;
+                if (deleted) {
+                    undo.offer(
+                        resolveMessage("composables.useMenu.messages.stockDeleted"),
+                        () => restoreStockUsecase(restoreDeps(), {stock: deleted})
+                    );
+                }
             },
 
             // Info & Display Actions

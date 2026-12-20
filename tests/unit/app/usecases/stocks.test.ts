@@ -6,7 +6,7 @@
 
 import {describe, expect, it, vi} from "vitest";
 import {DATE, INDEXED_DB} from "@/domain/constants";
-import {addStockUsecase, removeStockUsecase, updateStockUsecase} from "@/app/usecases/stocks";
+import {addStockUsecase, removeStockUsecase, restoreStockUsecase, updateStockUsecase} from "@/app/usecases/stocks";
 import {createRecordsPortMock, createRepositoriesPortMock, createRuntimePortMock, makeStockDb} from "@test/usecases";
 
 describe("usecases/stocks", () => {
@@ -180,16 +180,21 @@ describe("usecases/stocks", () => {
         const records = createRecordsPortMock();
         const runtime = createRuntimePortMock();
 
+        const stored = {cID: 3, cAccountNumberID: 1, cISIN: "DE0007164600"};
+        const findById = vi.fn().mockResolvedValue(stored);
+
         const res = await removeStockUsecase(
             {
-                repositories: createRepositoriesPortMock({stocks: {delete: del}}),
+                repositories: createRepositoriesPortMock({stocks: {delete: del, findById}}),
                 records,
                 runtime
             },
             {stockId: 3, canDelete: () => true}
         );
 
-        expect(res).toEqual({status: "deleted"});
+        // The stored row (no RAM-only m* fields), for the undo.
+        expect(res).toEqual({status: "deleted", deleted: stored});
+        expect(findById.mock.invocationCallOrder[0]).toBeLessThan(del.mock.invocationCallOrder[0]);
         expect(del).toHaveBeenCalledWith(3);
         expect(records.stocks.remove).toHaveBeenCalledWith(3);
         expect(runtime.resetTeleport).toHaveBeenCalled();
@@ -238,5 +243,63 @@ describe("usecases/stocks", () => {
         );
 
         expect(canDelete).toHaveBeenCalledWith(42);
+    });
+
+    describe("restoreStockUsecase", () => {
+        const stock = makeStockDb({cID: 3, cAccountNumberID: 1});
+
+        function setup(accountIds: number[], activeAccountId = 1) {
+            const atomicImport = vi.fn().mockResolvedValue(undefined);
+            const records = createRecordsPortMock({accountIds});
+            const runtime = createRuntimePortMock();
+            return {
+                atomicImport,
+                records,
+                runtime,
+                deps: {
+                    atomicImport,
+                    records,
+                    runtime,
+                    repositories: createRepositoriesPortMock(),
+                    settings: {activeAccountId}
+                }
+            };
+        }
+
+        it("re-adds the stock with its original id and puts it back into the store", async () => {
+            const {deps, atomicImport, records, runtime} = setup([1]);
+
+            await restoreStockUsecase(deps, {stock});
+
+            expect(atomicImport).toHaveBeenCalledWith([
+                {storeName: INDEXED_DB.STORE.STOCKS.NAME, operations: [{type: "add", data: stock}]}
+            ]);
+            expect(records.stocks.add).toHaveBeenCalledWith(stock);
+            expect(runtime.clearStocksPages).toHaveBeenCalled();
+        });
+
+        it("restores into the database only when another account is active", async () => {
+            const {deps, atomicImport, records} = setup([1, 2], 2);
+
+            await restoreStockUsecase(deps, {stock});
+
+            expect(atomicImport).toHaveBeenCalled();
+            expect(records.stocks.add).not.toHaveBeenCalled();
+        });
+
+        it("refuses with xx_undo_conflict when the stock's account is gone", async () => {
+            const {deps, atomicImport} = setup([2], 2);
+
+            await expect(restoreStockUsecase(deps, {stock})).rejects.toMatchObject({code: "xx_undo_conflict"});
+            expect(atomicImport).not.toHaveBeenCalled();
+        });
+
+        it("maps a taken ISIN (ConstraintError) to xx_undo_conflict and leaves the store alone", async () => {
+            const {deps, atomicImport, records} = setup([1]);
+            atomicImport.mockRejectedValue({name: "ConstraintError"});
+
+            await expect(restoreStockUsecase(deps, {stock})).rejects.toMatchObject({code: "xx_undo_conflict"});
+            expect(records.stocks.add).not.toHaveBeenCalled();
+        });
     });
 });

@@ -7,7 +7,12 @@
 import {describe, expect, it, vi} from "vitest";
 import {INDEXED_DB} from "@/domain/constants";
 import type {RecordsDbData} from "@/domain/types";
-import {addAccountUsecase, deleteActiveAccountUsecase, updateAccountUsecase} from "@/app/usecases/accounts";
+import {
+    addAccountUsecase,
+    deleteActiveAccountUsecase,
+    restoreAccountUsecase,
+    updateAccountUsecase
+} from "@/app/usecases/accounts";
 import {
     createDatabaseAccountsPortMock,
     createRecordsPortMock,
@@ -476,6 +481,126 @@ describe("usecases/accounts", () => {
         expect(setStorage).toHaveBeenCalled();
         expect(records.init).toHaveBeenCalled();
         expect(runtime.resetTeleport).toHaveBeenCalled();
-        expect(res).toEqual({newActiveAccountId: 2});
+        expect(res.newActiveAccountId).toBe(2);
+    });
+
+    it("deleteActiveAccountUsecase returns the deleted account's records, read before the delete", async () => {
+        const order: string[] = [];
+        const snapshot: RecordsDbData = {
+            accountsDB: [
+                {cID: 1, cSwift: "", cIban: "DE1", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"},
+                {cID: 2, cSwift: "", cIban: "DE2", cLogoUrl: "", cWithDepot: false, cCurrency: "EUR"}
+            ] as RecordsDbData["accountsDB"],
+            bookingsDB: [{cID: 7} as RecordsDbData["bookingsDB"][number]],
+            bookingTypesDB: [{cID: 5} as RecordsDbData["bookingTypesDB"][number]],
+            stocksDB: [{cID: 9} as RecordsDbData["stocksDB"][number]]
+        };
+        const databaseAdapter = createDatabaseAccountsPortMock({
+            getAccountRecords: vi.fn(async (id: number) => {
+                order.push(`read ${id}`);
+                return snapshot;
+            }),
+            deleteAccountRecords: vi.fn(async () => {
+                order.push("delete");
+            })
+        });
+
+        const res = await deleteActiveAccountUsecase(
+            {
+                databaseAdapter,
+                records: createRecordsPortMock({accountIds: [2]}),
+                settings: createSettingsPortMock(1),
+                runtime: createRuntimePortMock(),
+                setStorage: createSetStorageMock()
+            },
+            {initMessages: {title: "IT", message: "IM"}}
+        );
+
+        expect(order.slice(0, 2)).toEqual(["read 1", "delete"]);
+        // Only the deleted account, not every account getAccountRecords lists.
+        expect(res.deleted.accountsDB.map((a) => a.cID)).toEqual([1]);
+        expect(res.deleted.bookingsDB).toBe(snapshot.bookingsDB);
+        expect(res.deleted.bookingTypesDB).toBe(snapshot.bookingTypesDB);
+        expect(res.deleted.stocksDB).toBe(snapshot.stocksDB);
+    });
+
+    describe("restoreAccountUsecase", () => {
+        const account = {cID: 4, cSwift: "", cIban: "DE4", cLogoUrl: "", cWithDepot: true, cCurrency: "EUR"};
+        const deleted = {
+            accountsDB: [account],
+            bookingsDB: [{cID: 7}],
+            bookingTypesDB: [{cID: 5}],
+            stocksDB: [{cID: 9}]
+        } as unknown as RecordsDbData;
+
+        function setup(accountIds: number[] = [2]) {
+            const atomicImport = vi.fn().mockResolvedValue(undefined);
+            const databaseAdapter = createDatabaseAccountsPortMock();
+            const records = createRecordsPortMock({accountIds});
+            const settings = createSettingsPortMock(2);
+            const runtime = createRuntimePortMock();
+            const setStorage = createSetStorageMock();
+            return {atomicImport, databaseAdapter, records, settings, runtime, setStorage};
+        }
+
+        it("re-adds all four stores with their original ids in one write and makes the account active", async () => {
+            const deps = setup();
+
+            const res = await restoreAccountUsecase(deps, {deleted, initMessages: {title: "IT", message: "IM"}});
+
+            expect(deps.atomicImport).toHaveBeenCalledTimes(1);
+            const descriptors = deps.atomicImport.mock.calls[0][0] as Array<{
+                storeName: string;
+                operations: Array<{ type: string; data: { cID: number } }>
+            }>;
+            expect(descriptors.map((d) => d.storeName)).toEqual([
+                INDEXED_DB.STORE.ACCOUNTS.NAME,
+                INDEXED_DB.STORE.BOOKING_TYPES.NAME,
+                INDEXED_DB.STORE.STOCKS.NAME,
+                INDEXED_DB.STORE.BOOKINGS.NAME
+            ]);
+            // `add`, never `put`: a taken id must fail, not be overwritten.
+            expect(descriptors.flatMap((d) => d.operations.map((o) => o.type))).toEqual(["add", "add", "add", "add"]);
+            expect(descriptors.flatMap((d) => d.operations.map((o) => o.data.cID))).toEqual([4, 5, 9, 7]);
+
+            expect(deps.records.accounts.add).toHaveBeenCalledWith(account);
+            expect(deps.settings.activeAccountId).toBe(4);
+            expect(deps.databaseAdapter.getAccountRecords).toHaveBeenCalledWith(4);
+            expect(deps.records.init).toHaveBeenCalled();
+            expect(res).toEqual({accountId: 4});
+        });
+
+        it("refuses with xx_undo_conflict and writes nothing when the id is taken", async () => {
+            const deps = setup([2, 4]);
+
+            await expect(restoreAccountUsecase(deps, {deleted, initMessages: {title: "IT", message: "IM"}}))
+                .rejects.toMatchObject({code: "xx_undo_conflict"});
+            expect(deps.atomicImport).not.toHaveBeenCalled();
+            expect(deps.settings.activeAccountId).toBe(2);
+        });
+
+        it("maps an IndexedDB ConstraintError (e.g. the IBAN taken since) to xx_undo_conflict", async () => {
+            const deps = setup();
+            deps.atomicImport.mockRejectedValue({
+                name: "AppError",
+                code: "#x",
+                category: "database",
+                context: {originalError: {name: "ConstraintError"}}
+            });
+
+            await expect(restoreAccountUsecase(deps, {deleted, initMessages: {title: "IT", message: "IM"}}))
+                .rejects.toMatchObject({code: "xx_undo_conflict"});
+            expect(deps.records.accounts.add).not.toHaveBeenCalled();
+            expect(deps.settings.activeAccountId).toBe(2);
+        });
+
+        it("passes any other database error through unchanged", async () => {
+            const deps = setup();
+            const failure = new Error("connection lost");
+            deps.atomicImport.mockRejectedValue(failure);
+
+            await expect(restoreAccountUsecase(deps, {deleted, initMessages: {title: "IT", message: "IM"}}))
+                .rejects.toBe(failure);
+        });
     });
 });
