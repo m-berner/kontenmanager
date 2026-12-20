@@ -98,13 +98,14 @@ run locally, and the new CI e2e job has not run yet.
   model; W33 now detects breakage), W9, W11, W14 (e2e in CI covers the dialogs), W22, W24, W25,
   W26, W34, W38.
 
-### New findings from the first `test:live` run (open)
+### Findings from the `test:live` runs
 
 | # | Severity | Tag | Finding |
 |---|----------|-----|---------|
-| L1 | Medium | Verified | **The Aktien-Check quote provider is dead.** `m.aktiencheck.de` no longer exists (NXDOMAIN, also from 1.1.1.1); `www.aktiencheck.de` still resolves. Anyone with "Aktien-Check" selected gets no quotes. Needs a new scraper for the www site, or removing the provider. |
-| L2 | High if confirmed | Reasoned | **fx-rate.net now answers with a Cloudflare challenge** (`403`, `cf-mitigated: challenge`, "Just a moment…"), also with a Firefox user agent. Not confirmed for the extension itself: Cloudflare also scores the TLS fingerprint, which differs between Node and Firefox. If Firefox is challenged too, every exchange rate falls back to 1 and USD/EUR quotes are shown unconverted. Check in the app: the degraded-fetch banner lists "exchanges". |
-| L3 | Info | Verified | Correction to W9: finanzen.net still serves the DAX and gold price; only its quotes and dates fail. |
+| L1 | Medium | Verified | **Open. The Aktien-Check quote provider is dead.** `m.aktiencheck.de` no longer exists (NXDOMAIN, also from 1.1.1.1). The new `aktiencheck.de` renders its search results with JavaScript, which the extension's script-less fetch cannot run, so a rewritten scraper is not possible either. Anyone with "Aktien-Check" selected gets no quotes. Decision needed: remove the provider (and move users who chose it to another). Listed in `KNOWN_BLOCKED` in the live suite. |
+| L2 | — | Verified | **Not a bug (withdrawn).** fx-rate.net challenged Node's `fetch` (Cloudflare, TLS fingerprint), but real Firefox gets the page with the rate. The live suite now sends every request through Playwright's Firefox, without page scripts and without carried-over cookies, as the extension does; fx-rate.net passes. |
+| L3 | Info | Verified | Correction to W9: finanzen.net blocks script-less requests with an Akamai interstitial. Its market data gets through sometimes, quotes and dates practically never (the first run's "DAX and gold work" came from Node and did not hold up in Firefox). Listed in `KNOWN_BLOCKED`. |
+| L4 | Info | Verified | Running the live suite about six times within minutes made wallstreet-online's bot protection (Myra) challenge the whole connection, the installed extension included. The suite's header now warns against repeated runs. |
 
 ---
 
