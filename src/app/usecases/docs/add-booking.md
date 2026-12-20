@@ -121,8 +121,8 @@ await submitGuard({
 
 `submitGuard`:
 
-1. Guards against re-entrancy (`isLoading`) and wraps everything in `withLoading` so the
-   OK button is disabled for the whole flow, not just the DB write.
+1. Guards against re-entrancy and holds `isLoading` for the whole flow, so the OK button
+   is disabled during validation and the connection check too, not just the DB write.
 2. Runs `formRef.validate()` (Vuetify's own form validation, triggering every rule from
    step 3). **Fail-closed**: a `null`/missing `formRef` is treated as invalid, not as
    "nothing to validate" — a dialog that genuinely has no form must say so explicitly via

@@ -25,13 +25,8 @@ type ShowSystemNotificationFn = (
  *
  * @param translate - Optional translation function to resolve localized messages. If not provided,
  *                    falls back to the default message resolver.
- * @returns An object containing utility methods and state references:
- *         - `isLoading`: A reactive boolean indicating whether any operation is currently loading.
- *         - `loadingOperations`: A reactive set tracking active operation identifiers.
- *         - `ensureConnected`: Ensures the database is connected, with error notifications if disconnected.
- *         - `validateForm`: Validates a Vuetify form instance and returns the validation result.
- *         - `withLoading`: Executes an async operation while managing its loading state.
- *         - `withRetry`: Executes an async operation with configurable automatic retry logic.
+ * @returns
+ *         - `isLoading`: A reactive boolean, true while `submitGuard` runs.
  *         - `submitGuard`: Encapsulates a "save flow" for dialogs with validation, connection check,
  *                        loading state, and consistent error handling.
  */
@@ -60,14 +55,6 @@ type DialogGuardsDeps = {
     };
     browserAdapter: Pick<BrowserAdapter, "getMessage">;
     taskAdapter: {
-        withRetry: <T>(
-            operation: () => Promise<T>,
-            options?: {
-                maxRetries?: number;
-                delay?: number;
-                onRetry?: (_attempt: number, _error: Error) => void;
-            }
-        ) => Promise<T>;
         ensureConnected: (_isConnected: boolean, _errorMessage?: string) => void;
     };
 };
@@ -78,12 +65,8 @@ export function useDialogGuards(
 ) {
     const {alertAdapter, browserAdapter, taskAdapter} = deps ?? useAdapters();
 
-    /** Global loading flag for the dialog. */
+    /** True while `submitGuard` runs; the OK button binds `:disabled` to it. */
     const isLoading = ref<boolean>(false);
-    /** Set of active operation identifiers. */
-    const loadingOperations = ref<Set<string>>(new Set());
-    /** Counter for generating unique operation IDs. */
-    let operationCounter = 0;
     /**
      * Resolves the message for a given key by attempting to retrieve a translated version
      * if translation is enabled. If no translation is available or the translation matches
@@ -138,30 +121,6 @@ export function useDialogGuards(
     }
 
     /**
-     * Executes an async operation while managing the loading state.
-     * Tracks concurrent operations using unique IDs.
-     *
-     * @param operation - The async function to execute.
-     * @param operationId - Optional identifier for the operation.
-     * @returns A promise resolving to the operation result.
-     */
-    async function withLoading<T>(
-        operation: () => Promise<T>,
-        operationId?: string
-    ): Promise<T> {
-        const id = operationId || `op-${++operationCounter}`;
-        isLoading.value = true;
-        loadingOperations.value.add(id);
-
-        try {
-            return await operation();
-        } finally {
-            loadingOperations.value.delete(id);
-            isLoading.value = loadingOperations.value.size > 0;
-        }
-    }
-
-    /**
      * Triggers validation on a Vuetify form and returns detailed results.
      *
      * @param form - The Vuetify form instance (NOT a `Ref` - see the note on
@@ -184,25 +143,6 @@ export function useDialogGuards(
                 {originalError: serializeError(err)}
             );
         }
-    }
-
-    /**
-     * Executes an async operation with automatic retries on failure.
-     *
-     * @param operation - The async function to retry.
-     * @param options - Configuration for max retries, delay, and retry callback.
-     * @returns A promise resolving to the operation result.
-     * @throws AppError if all retries fail.
-     */
-    async function withRetry<T>(
-        operation: () => Promise<T>,
-        options: {
-            maxRetries?: number;
-            delay?: number;
-            onRetry?: (_attempt: number, _error: Error) => void;
-        } = {}
-    ): Promise<T> {
-        return taskAdapter.withRetry(operation, options);
     }
 
     /**
@@ -274,48 +214,21 @@ export function useDialogGuards(
         // regardless of the UI.
         if (isLoading.value) return;
 
-        // `withLoading` must wrap the *entire* flow, not just `operation`:
-        // it sets `isLoading` synchronously before its first await, which is
-        // what the OK button's `:disabled="isLoading"` binding relies on to
-        // block a second click. Scoping it to only `operation` (as before)
-        // left the button enabled for the full duration of `validateForm`/
-        // `ensureConnected` - both genuinely async - so a rapid double-click
-        // could pass validation twice and run `operation` twice concurrently
-        // (e.g. creating a duplicate account/booking/stock from one click).
-        await withLoading(async () => {
-            // Fail closed: unless the caller has *declared* it has no form,
-            // `validateForm(formRef ?? null)` runs — and its `form === null`
-            // branch, which treats a missing form as invalid, does its job. That
-            // branch was previously unreachable from its only caller: two
-            // functions in the same file disagreed about what a missing form
-            // means, and the live path took the permissive answer. Absence of a
-            // form is now "could not validate", not "nothing to validate".
+        // Set synchronously, before the first await, and held for the whole
+        // flow: validation and the connection check are async too, and a
+        // double-click must not pass them twice.
+        isLoading.value = true;
+        try {
+            // Fail closed: unless the caller declared it has no form, a missing
+            // form means "could not validate", not "nothing to validate".
             if (!skipValidation) {
                 const validation = await validateForm(formRef ?? null);
                 if (!validation.valid) {
-                    // Returning silently here made a failed validation
-                    // indistinguishable from a dead OK button: the offending
-                    // field renders its own error, but that is invisible if it
-                    // is scrolled out of view or if the user believes the value
-                    // is fine. That is exactly how the count-field bug
-                    // (validationAdapter.countRules rejecting every typed share
-                    // count) presented — "clicking OK does nothing" — which is
-                    // why it survived undiagnosed.
-                    //
-                    // Deliberately not rendering validation.errors: the declared
-                    // FormValidateResultType says `string[]`, but Vuetify's real
-                    // VForm.validate() resolves ValidationResult objects
-                    // ({id, errorMessages}), so printing them would show
-                    // "[object Object]". A generic prompt is honest at both
-                    // call sites (Vuetify forms and validateForm's own
-                    // null-form fallback).
-                    // rateLimitMs: 0 — the title and message here are fixed
-                    // strings, so the alert adapter's default 1500 ms window
-                    // (keyed on kind|title|message) suppressed the warning on a
-                    // second OK click against a still-invalid form. That is the
-                    // precise symptom this branch exists to prevent: a silent
-                    // return that makes a failed validation look like a dead
-                    // button. Re-showing it on every click is the point.
+                    // Warn, so a failed validation never looks like a dead OK
+                    // button (the field's own error may be scrolled away).
+                    // Generic text: Vuetify's validate() resolves objects, not
+                    // the declared strings. rateLimitMs: 0, so every click
+                    // against a still-invalid form warns again.
                     await alertAdapter.feedbackWarning?.(
                         errorTitle ?? "",
                         resolveMessage("xx_form_invalid"),
@@ -343,16 +256,13 @@ export function useDialogGuards(
             } finally {
                 onFinally?.();
             }
-        });
+        } finally {
+            isLoading.value = false;
+        }
     }
 
     return {
         isLoading,
-        loadingOperations,
-        ensureConnected,
-        validateForm,
-        withLoading,
-        withRetry,
         submitGuard
     };
 }

@@ -19,51 +19,9 @@ describe("useDialogGuards", () => {
             getMessage: (k: string) => k
         },
         taskAdapter: {
-            withRetry: async <T>(op: () => Promise<T>) => op(),
             ensureConnected: () => undefined
         }
     };
-
-    it("should use a counter for operation IDs in withLoading", async () => {
-        const {withLoading, loadingOperations} = useDialogGuards(undefined, deps);
-
-        const op1 = withLoading(async () => {
-            expect(loadingOperations.value.has("op-1")).toBe(true);
-            await new Promise((resolve) => setTimeout(resolve, 10));
-        });
-
-        const op2 = withLoading(async () => {
-            expect(loadingOperations.value.has("op-2")).toBe(true);
-            await new Promise((resolve) => setTimeout(resolve, 10));
-        });
-
-        await Promise.all([op1, op2]);
-
-        expect(loadingOperations.value.size).toBe(0);
-    });
-
-    it("should reset the counter for each useDialogGuards call", async () => {
-        const {withLoading: withLoading1, loadingOperations: ops1} =
-            useDialogGuards(undefined, deps);
-        const {withLoading: withLoading2, loadingOperations: ops2} =
-            useDialogGuards(undefined, deps);
-
-        await withLoading1(async () => {
-            expect(ops1.value.has("op-1")).toBe(true);
-        });
-
-        await withLoading2(async () => {
-            expect(ops2.value.has("op-1")).toBe(true);
-        });
-    });
-
-    it("should allow providing a custom operationId", async () => {
-        const {withLoading, loadingOperations} = useDialogGuards(undefined, deps);
-
-        await withLoading(async () => {
-            expect(loadingOperations.value.has("custom-id")).toBe(true);
-        }, "custom-id");
-    });
 
     describe("submitGuard's connection gate", () => {
         const disconnectedDeps = {
@@ -236,7 +194,7 @@ describe("useDialogGuards", () => {
             expect(operation).not.toHaveBeenCalled();
         });
 
-        it("should treat a null formRef (form not yet mounted) as a validation failure, matching validateForm's own contract", async () => {
+        it("should treat a null formRef (form not yet mounted) as a validation failure", async () => {
             const {submitGuard} = useDialogGuards(undefined, deps);
             const operation = vi.fn().mockResolvedValue(undefined);
 
@@ -246,32 +204,7 @@ describe("useDialogGuards", () => {
                 operation
             });
 
-            // `validateForm(formRef ?? null)` now runs, so its `form === null ->
-            // invalid` branch does its job. That branch used to be unreachable
-            // from its only caller: two functions in the same file disagreed
-            // about what a missing form means, and the live path took the
-            // permissive answer while the dead one documented the strict one.
             expect(operation).not.toHaveBeenCalled();
-        });
-    });
-
-    describe("validateForm", () => {
-        it("should return invalid when the form instance is null", async () => {
-            const {validateForm} = useDialogGuards(undefined, deps);
-
-            const result = await validateForm(null);
-
-            expect(result.valid).toBe(false);
-        });
-
-        it("should delegate to the form's own validate() when present", async () => {
-            const {validateForm} = useDialogGuards(undefined, deps);
-            const validate = vi.fn().mockResolvedValue({valid: true, errors: []});
-
-            const result = await validateForm({validate});
-
-            expect(validate).toHaveBeenCalledTimes(1);
-            expect(result.valid).toBe(true);
         });
     });
 });

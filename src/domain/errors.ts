@@ -42,9 +42,7 @@ export const ERROR_DEFINITIONS = {
     },
 
     USE_DIALOG_GUARDS: {
-        A: {CODE: "#wqa", MSG: "Dialog guard failed"},
-        B: {CODE: "#wqb", MSG: "Form submit failed"},
-        C: {CODE: "#wqc", MSG: "Database connection check failed"}
+        A: {CODE: "#wqa", MSG: "Dialog guard failed"}
     },
 
     USE_MENU: {

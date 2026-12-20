@@ -124,6 +124,6 @@ handling.
 - `importExportAdapter.ts`: validateBackupData, readJsonFile, stringifyDatabase, verifyExportIntegrity,
   createImportExportAdapter, ...
 - `storageAdapter.ts`: storageAdapter
-- `taskAdapter.ts`: withRetry, ensureConnected, createTaskAdapter, TaskAdapter
+- `taskAdapter.ts`: ensureConnected, createTaskAdapter, TaskAdapter
 - `types.ts`
 

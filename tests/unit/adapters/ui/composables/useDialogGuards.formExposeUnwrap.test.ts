@@ -63,7 +63,6 @@ describe("submitGuard + defineExpose formRef (real Vue component-instance wiring
             },
             browserAdapter: {getMessage: (k: string) => k},
             taskAdapter: {
-                withRetry: async <T, >(op: () => Promise<T>) => op(),
                 ensureConnected: () => undefined
             }
         });

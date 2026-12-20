@@ -5,76 +5,7 @@
  */
 
 import {ERROR_CATEGORY} from "@/domain/constants";
-import {appError, ERROR_DEFINITIONS, isAppError, serializeError, toError} from "@/domain/errors";
-
-/**
- * Executes an async operation with automatic retries on failure.
- *
- * @param operation - The async function to retry.
- * @param options - Configuration for max retries, delay, and retry callback.
- * @returns A promise resolving to the operation result.
- * @throws AppError if all retries fail.
- */
-export async function withRetry<T>(
-    operation: () => Promise<T>,
-    options: {
-        maxRetries?: number;
-        delay?: number;
-        onRetry?: (_attempt: number, _error: Error) => void;
-    } = {}
-): Promise<T> {
-    const {maxRetries = 3, delay = 1000, onRetry} = options;
-    let lastError: unknown;
-
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        try {
-            return await operation();
-        } catch (err) {
-            lastError = err;
-            const asError = toError(err);
-
-            // If a domain-level AppError is thrown, preserve it; retries are only useful
-            // for transient failures.
-            if (isAppError(err) && !err.recoverable) {
-                throw err;
-            }
-
-            if (attempt === maxRetries) {
-                // Rethrow an AppError unchanged so callers keep the ability to
-                // branch on what actually failed. Previously every final failure
-                // was replaced by a generic USE_DIALOG_GUARDS.B error, with the
-                // cause surviving only inside serialized `details`.
-                if (isAppError(err)) {
-                    throw err;
-                }
-                throw appError(
-                    ERROR_DEFINITIONS.USE_DIALOG_GUARDS.B.CODE,
-                    ERROR_CATEGORY.VALIDATION,
-                    true,
-                    {
-                        maxRetries,
-                        attempt,
-                        lastError: serializeError(lastError)
-                    }
-                );
-            }
-
-            onRetry?.(attempt, asError);
-            await new Promise((resolve) => setTimeout(resolve, delay * attempt));
-        }
-    }
-
-    // The loop above always returns or throws on its final iteration, so this
-    // is unreachable — but TypeScript cannot see that, and a bare fallthrough
-    // would silently resolve `undefined`. Kept as an explicit invariant guard.
-    /* istanbul ignore next */
-    throw appError(
-        ERROR_DEFINITIONS.USE_DIALOG_GUARDS.C.CODE,
-        ERROR_CATEGORY.VALIDATION,
-        false,
-        {maxRetries, lastError: serializeError(lastError)}
-    );
-}
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 
 /**
  * Checks connection and throws an error if disconnected.
@@ -99,7 +30,6 @@ export function ensureConnected(isConnected: boolean, errorMessage = "Database i
 
 export function createTaskAdapter() {
     return {
-        withRetry,
         ensureConnected
     };
 }
