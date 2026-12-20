@@ -20,7 +20,8 @@ The mission of the secondary adapters layer is to:
 - **Side Effect Management**: Handle all asynchronous operations and external communications.
 - **Orchestration**: Coordinate multistep operations that involve both domain logic and infrastructure (e.g.,
   application initialization or backup/restore).
-- **Data Integrity**: Enforce data persistence rules and handle database migrations.
+- **Data Integrity**: Enforce data persistence rules and set up the database schema (no data migrations; a
+  database older than `INDEXED_DB.MIN_SUPPORTED_VERSION` is refused).
 
 ## Key Adapters
 

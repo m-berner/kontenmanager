@@ -22,4 +22,5 @@ has no dedicated test file — it's interfaces only, exercised indirectly throug
 - `bookingTypes.test.ts`
 - `bookings.test.ts`
 - `portAdapters.test.ts`
+- `restore.test.ts`
 - `stocks.test.ts`

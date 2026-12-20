@@ -55,7 +55,8 @@ The source is organized into three layers:
 ### `adapters/driven/` — Service-facing adapters
 
 - `adapters/driven/database/`: IndexedDB persistence engine with connection management, transaction orchestration,
-  migration logic, and per-entity repositories under `database/repositories/`.
+  schema setup (no data migrations; an older database is refused), and per-entity repositories under
+  `database/repositories/`.
 - `adapters/driven/fetch/`: Network I/O layer with per-provider scrapers under `fetch/providers/`, shared HTTP utilities
   (`httpClient.ts`, `httpCache.ts`), and provider helpers (`providerUtils.ts`).
 - `adapters/driven/*Adapter.ts`: Individual adapter implementations (app, alert, browser, favicon, importExport,
@@ -118,7 +119,7 @@ keep in sync with it.
 | Component library | Vuetify 3                                 |
 | State management  | Pinia                                     |
 | Routing           | Vue Router 5 (hash history)               |
-| Localisation      | Vue I18n                                  |
+| Localization      | Vue I18n                                  |
 | Database          | IndexedDB (via custom repository layer)   |
 | Build             | Vite                                      |
 | Testing           | Vitest (unit) · Playwright (E2E)          |
@@ -153,11 +154,11 @@ src/
 │       ├── browserAdapter.ts   ← browser API wrapper (tabs, windows, downloads, …)
 │       ├── faviconAdapter.ts   ← favicon caching
 │       ├── fetchAdapter.ts     ← market-data HTTP adapter (multi-provider + cache)
-│       ├── importExportAdapter.ts ← backup serialisation & validation
+│       ├── importExportAdapter.ts ← backup serialization & validation
 │       ├── storageAdapter.ts   ← browser.storage.local wrapper
 │       ├── taskAdapter.ts      ← task scheduling
 │       ├── types.ts            ← re-exports of shared adapter types
-│       └── database/           ← IndexedDB: connection, repositories, migrations,
+│       └── database/           ← IndexedDB: connection, repositories, schema setup,
 │                                  transactions, batch operations, health checks
 │
 ├── app/                        ← application core (framework-agnostic)
@@ -779,7 +780,7 @@ falls back to `1` when the FX fetch fails, which on a write path would silently 
 
 #### Export
 
-`exportDatabaseUsecase` serialises all four entity stores to a JSON file (`ModernBackupData` format) and triggers a
+`exportDatabaseUsecase` serializes all four entity stores to a JSON file (`ModernBackupData` format) and triggers a
 browser download.
 
 #### Import

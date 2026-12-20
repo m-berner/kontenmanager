@@ -10,3 +10,7 @@ browser) and `ui/` (Vue-facing adapters: components, composables, stores).
 - `driven/`
 - `ui/`
 
+### Files
+
+- `container.test.ts`
+

@@ -4,15 +4,19 @@ Automated tests live under `tests/`:
 
 - `tests/unit`: unit tests executed by Vitest (runs in `happy-dom`).
 - `tests/e2e`: Playwright E2E tests executed in Firefox.
+- `tests/live`: opt-in checks of every scraper against the real websites (not part of `check` or CI).
 
 ## Commands
 
 - `npm run test:unit`: run unit tests (Vitest).
 - `npm run test:typescript`: typecheck (vue-tsc).
-- `npm run lint`: lint `src/` (ESLint).
+- `npm run lint`: lint `src/` and `tests/` (ESLint).
+- `npm run test:coverage`: unit tests with v8 coverage; fails below the thresholds in `vite.config.js` (what CI
+  runs).
 - `npm run test:e2e`: build (`build:dev`), then run the full Playwright suite (one config, all specs).
 - `npm run test:e2e:headed` / `npm run test:e2e:ui`: run the suite headed / in Playwright UI mode against the
   existing build (no rebuild).
+- `npm run test:live`: run `tests/live` against the real websites (see below).
 
 To run a single spec, filter by path against the existing build, e.g.
 `npx playwright test tests/e2e/happy-path.spec.ts`.
@@ -141,10 +145,25 @@ this: it failed only when run after the main suite, which was misattributed to b
 was the network dependency. With the block in place the separate config was unnecessary and has been removed —
 all specs now run under `playwright.config.js`.
 
+## Live Tests (`tests/live`)
+
+The unit tests parse saved HTML and stay green when a live site changes. `npm run test:live`
+(`vitest.live.config.js`) runs every quote, market-data, FX (fx-rate.net, ECB) and dates scraper against the real
+site instead, to detect exactly that. It is opt-in and deliberately not part of `npm run check` or CI, since it
+depends on third-party sites being up and unchanged.
+
+- `setup.ts` sends every request through Playwright's Firefox (the one the E2E suite installs), as a top-level
+  navigation in a fresh context with JavaScript off, because bot protection judges the TLS fingerprint and Node's
+  `fetch` differs from the extension's.
+- `runGuard.ts` refuses a run within 30 minutes of the last one: repeated runs once made wallstreet-online's bot
+  protection block the connection, and the installed extension shares that IP address. Set `LIVE_FORCE=1` to skip
+  it (PowerShell: `$env:LIVE_FORCE=1; npm run test:live`).
+
 ## Directory Structure
 
 ### Directories
 
 - `e2e/`
+- `live/`
 - `unit/`
 

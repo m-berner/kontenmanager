@@ -168,7 +168,8 @@ App Context Bootstrap (app.ts → AppIndex.vue)
     │
     ├─ PHASE 2 — Database
     │   ├─ databaseAdapter.connect()    [opens/upgrades IndexedDB v30]
-    │   │   └─ migrator.migrate() if version mismatch
+    │   │   └─ migrator.setupDatabase() on upgrade: creates stores/indexes;
+    │   │      refuses a database older than MIN_SUPPORTED_VERSION (no Retry)
     │   ├─ databaseAdapter.getAccountRecords(activeAccountId)
     │   │   └─ reads accounts, bookings, bookingTypes, stocks
     │   └─ recordsStore.init(dbData, translations)
@@ -177,6 +178,8 @@ App Context Bootstrap (app.ts → AppIndex.vue)
     │
     └─ PHASE 3 — External Data  [Promise.allSettled — non-blocking]
         ├─ fetchAdapter.fetchExchangesData()   → forex rates → runtimeStore
+        │   └─ failed base pair → ECB reference rate, then the last fetched rate
+        │      (see /src/README.md §12.1)
         ├─ fetchAdapter.fetchIndexData()       → market indexes → runtimeStore
         └─ fetchAdapter.fetchMaterialData()    → commodities → runtimeStore
 ```
@@ -834,7 +837,7 @@ of the same fix.
 Cache is in-memory only; it is cleared on import, provider switch, and page reload.
 
 The failure row is a negative-result backoff, not a body cache: `fetchDateData` remembers a failed
-lookup (keyed `datefail:<lookupUrl>`) so a host-level failure — e.g. bot protection answering the
+lookup (keyed `datefail:<searchUrl>`) so a host-level failure — e.g. bot protection answering the
 extension with a 403, as finanzen.net's did before it was removed — doesn't cost a fresh network request for every stock whose
 meeting/quarter day has passed on every single page load. Before this, there was no backoff at
 all: only the (separate, still-correct) refusal to overwrite a stock's stored dates with a
@@ -1404,6 +1407,7 @@ KontenManager v30*
   addBookingTypeUsecase, deleteBookingTypeUsecase, ...
 - `portAdapters.ts`: RecordsLike, toSettingsPort, setActiveAccountIdPersisted, toRecordsPort
 - `ports.ts`: TxOptions, AccountRepositoryPort, AlertPort, BookingRepositoryPort, BookingTypeRepositoryPort, ...
+- `restore.ts`: AtomicWritePort, insertWithOriginalIds, undoConflict
 - `stocks.ts`: AddStockUsecaseDeps, RemoveStockUsecaseDeps, UpdateStockUsecaseDeps, addStockUsecase,
   removeStockUsecase, ...
 

@@ -22,7 +22,8 @@ The database infrastructure is divided into several specialized modules:
   composables.
 - **`healthChecker.ts`**: Specialized service for database integrity checks and automated repair routines.
 - **`batchOperations.ts`**: Adapters for high-performance bulk operations and atomic multi-store imports.
-- **`migrator.ts`**: Handles schema versioning and store creation during database upgrades.
+- **`migrator.ts`**: Creates the stores and indexes during a database upgrade; there are no data migrations, and an
+  existing database older than `INDEXED_DB.MIN_SUPPORTED_VERSION` is refused (`SERVICES.DATABASE.OLDER_VERSION`).
 
 ## Surface that only tests exercise
 

@@ -63,7 +63,7 @@ convention the code did not follow.
   as `currencyParsing.ts`.
 - `companyQuoteLoader.ts`: `createCompanyQuoteLoader`, the quote-loading orchestration behind `CompanyContent` —
   the holding sweep (built on `planHoldingSweep`), the visible-rows fetch, the FX-divisor refresh, and the two
-  abort controllers that keep a page change from cancelling the sweep. Dependencies are injected; the component
+  abort controllers that keep a page change from canceling the sweep. Dependencies are injected; the component
   keeps only the Vue wiring (divisor `watch`, lifecycle hooks, page clamp). Extracted so it can be tested.
 - `stockQuoteRefresh.ts`: `refreshStockQuote`, the post-save quote refresh shared by `AddStock` and
   `UpdateStock` (both loading flags, never throws), and `refreshQuoteIfIsinChanged`, `UpdateStock`'s refresh
@@ -111,8 +111,10 @@ convention the code did not follow.
 - `accountingRows.ts`: buildAccountingRows, accountingYearIds, isAllYears, HIGHLIGHT_NAME_CLASS, AccountingRowsInput
 - `bookingSearch.ts`: BOOKING_SEARCH_KEYS, createBookingSearchFilter
 - `companyQuoteLoader.ts`: createCompanyQuoteLoader, toStockIds, CompanyQuoteLoaderDeps
+- `companyViewGuard.ts`: watchCompanyViewGuard
 - `currencyParsing.ts`: getSeparators, parseCurrency
 - `holdingSweep.ts`: planHoldingSweep, HoldingSweepRequest
+- `marketDataTopUp.ts`: fetchMissingMarketData, MarketDataTopUpDeps
 - `stockQuoteRefresh.ts`: refreshStockQuote, refreshQuoteIfIsinChanged, QuoteRefreshDeps, QuoteRefreshRuntime
 - `useAccountSwitch.ts`: useAccountSwitch, accountSwitcherLabel, AccountSwitchDeps
 - `useConnectionStatus.ts`: useConnectionStatus, ConnectionState, ConnectionStatusDeps

@@ -78,8 +78,10 @@ Load the `kontenmanager@gmx.de/` folder (under `EXTENSIONS_DIR`) as a temporary 
 
 ### Test
 
-Run every fast check in one go — ESLint, i18n lint, type-check, unit tests (the same command
-CI runs; stops at the first failure). E2E tests are deliberately not included:
+Run every fast check in one go — ESLint, i18n lint, type-check, unit tests (stops at the first
+failure). E2E tests are deliberately not included. CI runs the same checks, with the unit tests under
+`npm run test:coverage` so the coverage thresholds in `vite.config.js` are enforced, plus a production
+build linted with `addons-linter` and the E2E suite as a separate job:
 
 ```powershell
 npm run check
@@ -190,7 +192,7 @@ Three isolated JS contexts: **app** (popup), **background** (service worker), **
 await deps.repositories.bookings.save(booking);
 deps.records.bookings.update(booking);
 
-// WRONG — if the DB write fails, the store is desynchronised
+// WRONG — if the DB write fails, the store is desynchronized
 deps.records.bookings.update(booking);          // store mutated
 await deps.repositories.bookings.save(booking); // DB might fail
 ```
@@ -256,13 +258,13 @@ Always pair `beginStockLoading()`/`beginDownload()` with exactly one matching
 `endStockLoading()`/`endDownload()`, called **unconditionally** in a `finally` block — no
 `if (!signal.aborted)` guard is needed or correct here, since decrementing the counter (rather
 than assigning a boolean) is what already makes overlapping callers safe. A stale write from a
-superseded fetch is instead prevented one layer down, by `runtime.stocksPageGeneration` (see
-`useOnlineStockData.loadOnlineData`'s generation check before it writes fetched data back).
+superseded fetch is instead prevented one layer down, by per-stock claims (`runtime.claimStocks` /
+`isStockClaimCurrent`; see `useOnlineStockData.loadOnlineData`'s claim check before it writes fetched data back).
 
 ### IndexedDB
 
 - Managed via `connectionManager` → `transactionManager` → `baseRepository`
-- `connectingPromise` in `connectionManager` serialises concurrent `connect()` calls
+- `connectingPromise` in `connectionManager` serializes concurrent `connect()` calls
 - `atomicImport` in `batchOperations` writes multiple stores in one transaction (ACID)
 - `migrator.ts` creates the stores and indexes (idempotent) and refuses an existing database older than
   `INDEXED_DB.MIN_SUPPORTED_VERSION`; there are no data migrations (removed 2026-12-20)
@@ -337,10 +339,12 @@ This uses Mozilla's `addons-linter` against `./releases/firefox/kontenmanager@gm
 
 - `npm run build:dev`: Build extension in development mode.
 - `npm run build:prod`: Build extension in production mode.
-- `npm run check`: Run `lint`, `lint:i18n`, `test:typescript` and `test:unit` in sequence, stopping at the first failure (what CI runs; excludes E2E).
-- `npm run lint`: Run ESLint for `src/` (`.ts` and `.vue`).
+- `npm run check`: Run `lint`, `lint:i18n`, `test:typescript` and `test:unit` in sequence, stopping at the first failure (excludes E2E; CI runs the same checks, the unit tests under coverage, plus E2E as a separate job).
+- `npm run lint`: Run ESLint for `src/` and `tests/` (`.ts` and `.vue`).
 - `npm run lint:i18n`: Lint i18n dictionaries.
 - `npm run test:unit`: Run Vitest unit tests.
+- `npm run test:coverage`: Run the unit tests with v8 coverage; fails below the thresholds in `vite.config.js` (what CI runs).
+- `npm run test:live`: Opt-in check of every scraper against the real websites (`tests/live/`, via Playwright's Firefox). Not part of `check` or CI; refuses a run within 30 minutes of the last one (`LIVE_FORCE=1` overrides).
 - `npm run test:typescript`: Run Vue/TypeScript type checks.
 - `npm run test:e2e`: Build (`build:dev`) and run Playwright E2E tests (all specs, one config).
 - `npm run test:e2e:headed` / `test:e2e:ui`: Run Playwright E2E tests headed / in UI mode (reuses the existing build, no rebuild).

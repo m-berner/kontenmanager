@@ -13,6 +13,7 @@ forms).
 - `entrypoints/`
 - `plugins/`
 - `stores/`
+- `views/`
 
 ### Files
 
