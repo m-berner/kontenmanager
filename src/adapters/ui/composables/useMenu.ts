@@ -95,12 +95,7 @@ export function useMenuHighlight() {
     ) => {
         const {color = "green", duration = 3000} = options;
 
-        // `highlight()` opens by calling `clearHighlight()`, which clears AND
-        // deletes this record's timeout, so a `timeouts.get(recordId)` lookup
-        // here could never find one. The block that used to sit at this point
-        // was harmless duplication, but it implied a stale-timer hazard that
-        // `highlight()` has already handled — and the real handling is the part
-        // worth keeping visible.
+        // `highlight()` clears this record's previous timeout first.
         highlight(recordId, color);
 
         const timeout = setTimeout(() => {
@@ -115,10 +110,7 @@ export function useMenuHighlight() {
     });
 
     return {
-        // Only what DotMenu (the sole consumer) uses: it reads the color for
-        // its menu button. `highlight`/`clearHighlight` stay internal helpers of
-        // highlightTemporary; `isHighlighted`/`getHighlightColor` were removed
-        // as unused (DotMenu reads `highlightedItems` directly).
+        // Only what DotMenu (the sole consumer) uses.
         highlightedItems: readonly(computed(() => highlightedItems.value)),
         clearAllHighlights,
         highlightTemporary
@@ -269,30 +261,13 @@ export function useMenuAction(translate?: (_key: string) => string) {
     };
 
     /**
-     * The actions this table can actually be asked for.
-     *
-     * `useMenuAction.executeAction` has exactly one dispatcher — `DotMenu.vue`,
-     * whose `item.action` comes from `createHomeMenuItems` (updateBooking,
-     * deleteBooking) or `createCompanyMenuItems` (updateStock, deleteStock,
-     * showDividend, showWinLoss, openLink). This table used to be an exhaustive
-     * `Record<MenuActionType, …>` over all 23 members, so 17 of them were
-     * unreachable duplicates of `useHeaderBarActions`' table, which has the
-     * *other* dispatcher (`HeaderBar.vue`, 16 ids).
-     *
-     * They were not equivalent duplicates, which is what made the redundancy
-     * cost something rather than merely being noise. The dead `updateQuote` was
-     * ~25 lines of non-trivial logic — AbortController supersession, ref-counted
-     * loading flags, cache clear — maintained in parallel with the live one, and
-     * it called `refreshOnlineData(runtime.stocksPage)` **without `stockIds`**,
-     * i.e. the positional page slice that `resolvePageStocks`' own doc comment
-     * (`useOnlineStockData.ts:72-83`) identifies as wrong as soon as the user
-     * sorts the table. That is the exact bug the `stockIds` parameter was added
-     * to fix and which `CompanyContent.vue:289` passes. Wiring a per-row "update
-     * quote" control to this table later would have silently reintroduced it.
+     * The actions this table can actually be asked for: the row-level ones
+     * `DotMenu.vue` dispatches (from `createHomeMenuItems` and
+     * `createCompanyMenuItems`). Header-bar actions belong in
+     * `useHeaderBarActions`, not here; a second copy of a handler drifts.
      *
      * Narrowed via `Extract` rather than a handwritten union so a rename in
-     * `MenuActionType` still breaks here. For a header-bar action, extend
-     * `useHeaderBarActions` — not this file.
+     * `MenuActionType` still breaks here.
      */
         // Declared at module scope (below) so `hasAction` can narrow to it — a
         // predicate has to name the type it proves.
@@ -387,11 +362,8 @@ export function useMenuAction(translate?: (_key: string) => string) {
 
             async openLink(recordId: number) {
                 const stock = records.stocks.getById(recordId);
-                // Fail closed. `cURL` is an arbitrary user- or backup-supplied
-                // string that no layer used to scheme-check before it reached
-                // `window.open` — see `sanitizeExternalUrl`. A rejected URL takes
-                // the same "no link" path as an absent one, which is honest: from
-                // the user's side there is no usable link either way.
+                // Fail closed: a URL `sanitizeExternalUrl` rejects takes the
+                // same "no link" path as an absent one.
                 const url = sanitizeExternalUrl(stock?.cURL);
 
                 if (url) {
@@ -414,11 +386,8 @@ export function useMenuAction(translate?: (_key: string) => string) {
     ): Promise<void> => {
         runtime.activeId = recordId;
 
-        // Widened lookup, because `actionHandlers` now covers only the row-level
-        // actions while the parameter stays the full `MenuActionType` that
-        // `MenuItemData.action` is typed as. The `!handler` branch below used to
-        // be unreachable (the table was exhaustive); it is now the real answer
-        // for a header-bar action id sent to the row dispatcher.
+        // Widened lookup: `actionHandlers` covers only the row-level actions,
+        // so a header-bar action id sent here takes the `!handler` branch.
         const handler = (actionHandlers as Partial<Record<MenuActionType, ActionHandler>>)[actionType];
 
         if (!handler) {
@@ -438,29 +407,11 @@ export function useMenuAction(translate?: (_key: string) => string) {
     };
 
     /**
-     * Type guard that checks whether a string is a **row-level** menu action —
-     * one this composable can actually dispatch.
+     * Type guard: whether a string is a **row-level** menu action this composable
+     * can dispatch. Narrows to {@link RowMenuActionType}, not the full union.
      *
-     * Narrows to {@link RowMenuActionType}, not `MenuActionType`. It used to
-     * claim the full union while testing membership in `actionHandlers`, which
-     * covers only these six of the union's 23 members. So it returned `false`
-     * for `"home"`, `"addStock"`, `"exportDatabase"` and the rest while telling
-     * TypeScript that a `false` meant "not a `MenuActionType` at all". A caller
-     * writing `if (hasAction(x)) … else …` would have had `x` narrowed to
-     * `never`-adjacent nonsense in the `else`, for a value that is a perfectly
-     * good menu action handled elsewhere.
-     *
-     * The runtime answer is unchanged and is the intended one; only the type it
-     * proves was wrong. See the tests in `useMenu.test.ts`, which pin exactly
-     * this row-only behavior.
-     *
-     * **No production caller, deliberately kept.** `DotMenu` dispatches straight
-     * through `executeAction`, which has its own `!handler` branch and reports an
-     * unknown id to the user, so nothing needs to pre-check today. This stays
-     * because it is the honest public form of the question `executeAction`
-     * answers privately, it is correct, and it is covered — the same reasoning
-     * `healthChecker` and `BatchOperationBuilder` carry at their own heads.
-     * Recorded so it stops being re-derived as dead code on each audit pass.
+     * No production caller (`executeAction` reports an unknown id itself); kept as
+     * the public form of that check, and covered by `useMenu.test.ts`.
      *
      * @param actionType - Candidate action key.
      */

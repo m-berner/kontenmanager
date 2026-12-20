@@ -24,13 +24,6 @@ import type {storageAdapter} from "@/adapters/driven/storageAdapter";
 
 export type AppAdapter = ReturnType<typeof createAppAdapter>;
 
-/**
- * `browserAdapter` is deliberately absent. It was here only to feed
- * `getCurrencyFromLocale()`, which is gone (see the note above
- * `initializeStorage`) — keeping an unused dependency would misrepresent what
- * this adapter needs and is exactly the dead surface the audit flagged
- * elsewhere in this tree.
- */
 export type AppAdapterDeps = {
     storageAdapter: typeof storageAdapter;
     databaseAdapter: DatabaseAdapter;
@@ -93,16 +86,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     // Cached result of the last initializeApp call, used by getStatus.
     let lastStatusSnapshot: AppStatus | undefined;
     /**
-     * Whether `browser.storage.local` has been read successfully at least once.
-     *
-     * This is the evidence `getStatus` reports as `storage: "ok"`. It used to
-     * infer it from `settings.activeAccountId !== -1`, which conflated "storage
-     * never loaded" with "no account is active" — but `-1` is not an error
-     * value. It is `BROWSER_STORAGE.ACTIVE_ACCOUNT_ID`'s shipped default and
-     * `INDEXED_DB.INVALID_ID`, the documented "no active account" sentinel that
-     * `deleteActiveAccountUsecase` and the import path both deliberately write.
-     * So a fresh install, or a user who had just deleted their last account, had
-     * storage working perfectly and was reported as `storage: "error"`.
+     * Whether `browser.storage.local` has been read successfully at least once:
+     * what `getStatus` reports as `storage: "ok"`. Not inferred from
+     * `activeAccountId !== -1`, since -1 is the legitimate "no account" value.
      */
     let storageReadOk = false;
 
@@ -168,22 +154,6 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         status[statusKey] = signal?.aborted ? "aborted" : "ok";
         logPhaseDuration(phaseName, tStart);
     }
-
-    /*
-     * `getCurrencyFromLocale()` used to live here, deriving the app's currency
-     * from `browserAdapter.getUserLocale()` via a region -> ISO-code map. It is
-     * gone, along with that map (`CURRENCIES.CODE`), because the derivation
-     * itself was the defect: a user's UI language does not tell you what
-     * currency their money is in, and treating it as though it did put every
-     * eurozone user on a non-German browser onto USD. The currency is now an
-     * explicit property of the account (`AccountDb.cCurrency`) with an
-     * app-level default (`BROWSER_STORAGE.CURRENCY`), resolved by
-     * `resolveDisplayCurrency`.
-     *
-     * Removed rather than left unused so the mechanism cannot be quietly
-     * reintroduced: with the map gone there is no longer a locale -> currency
-     * lookup available to reach for.
-     */
 
     /**
      * Processes a fetch result and handles errors consistently
@@ -378,13 +348,6 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             event: "start"
         });
 
-        // No currency gate here anymore. This function computed
-        // getCurrencyFromLocale() purely to throw when it came back empty, then
-        // never used the value — a hard failure of the *critical* database
-        // phase for something only the *non-critical* phase 3 needs. And phase 3
-        // already degrades gracefully on its own when the currency is missing.
-        // (Unreachable in practice, since getUserLocale() clamps every locale to
-        // "de-DE" or "en-US", but the coupling was backwards.)
         if (signal?.aborted) return;
 
         try {
@@ -436,13 +399,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     function resolveBaseExchangePairs(
         stores: AppStores
     ): { currency: string; basePairs: string[] } | null {
-        // The currency the app will actually display and convert into — the
-        // active account's, falling back to the app-level default. NOT derived
-        // from the UI locale: `useOnlineStockData` divides quotes by
-        // `runtime.curUsd`/`curEur`, and those are seeded from exactly the pairs
-        // requested here, so if this used a different rule from the conversion
-        // site the app would fetch a rate for one currency and convert with it
-        // into another.
+        // The display currency (the active account's, else the app default),
+        // never the UI locale: the conversion site divides by rates seeded from
+        // exactly these pairs, so both must use the same rule.
         const currency = resolveDisplayCurrency(
             stores.records.accounts.items,
             stores.settings.activeAccountId,
@@ -460,24 +419,15 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         const currencyEUR = `${currency}${CURRENCIES.EUR}`;
         const currencyUSD = `${currency}${CURRENCIES.USD}`;
 
-        // Drop the self-pair. When the display currency IS EUR (or USD), one of
-        // the two codes above is "EUREUR" ("USDUSD") — a request asking
-        // fx-rate.net to convert a currency to itself, whose answer is always 1.
-        // That was one guaranteed-useless round trip on every app start, plus a
-        // parse that could fail and log a partial-failure warning for a value
-        // that never needed fetching. The matching runtime rate is seeded below
-        // instead.
+        // Drop the self-pair ("EUREUR"/"USDUSD"): its rate is always 1 and is
+        // seeded below instead of fetched.
         const basePairs = [currencyUSD, currencyEUR].filter(
             (code) => code.substring(0, 3) !== code.substring(3, 6)
         );
 
-        // Both are re-seeded on every call, not just the self-pair. The other
-        // one is about to be overwritten by `applyBaseExchangeResult` with a
-        // freshly fetched rate. But if that fetch fails, leaving the PREVIOUS
-        // display currency's rate in place would convert with a divisor that
-        // belongs to a currency no longer on screen. `1` is the honest fallback:
-        // it shows the quote unconverted, which is the same choice
-        // `useOnlineStockData` and `InfoBar` already make for a missing rate.
+        // Both divisors are reset on every call, so a failed fetch never leaves
+        // the previous display currency's rate in place. 1 shows the quote
+        // unconverted, as `useOnlineStockData` and `InfoBar` do for a missing rate.
         stores.runtime.curUsd = 1;
         stores.runtime.curEur = 1;
         stores.runtime.baseRatesFallback = null;
@@ -537,14 +487,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         requested: string[],
         ecb: { date: number; rates: ExchangeData[] } | null = null
     ): boolean {
-        // A fulfilled result is not enough: `fetchExchangesData` settles its
-        // pairs internally and simply leaves a failed one out. With
-        // `exchanges = ["EURUSD", "EURCHF"]` and a failed EURUSD page, `curUsd`
-        // stayed at the fallback 1 (every USD-quoted stock shown unconverted
-        // as EUR) while EURCHF alone made `getStatus` report exchanges as fine,
-        // so the degraded-fetch banner stayed silent. Recorded in `runtime`
-        // (reactive) only once the fetch has settled, so the banner neither
-        // flashes while a refresh is still running nor misses the result.
+        // A fulfilled result is not enough: `fetchExchangesData` leaves a failed
+        // pair out, so every requested pair must be present. Written to
+        // `runtime` only once settled, so the banner does not flash mid-refresh.
         const fulfilled = processFetchResult(
             result,
             (data) => applyBaseRates(stores, data),
@@ -563,10 +508,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             });
         }
 
-        // W8: a failed pair used to leave its divisor at 1, showing every quote
-        // in that currency unconverted: 10-20% off at today's EUR/USD. `ok`
-        // stays false either way: the banner still reports the failure, and
-        // names the source and date of the rate in use.
+        // A failed pair falls back to another rate rather than to 1. `ok` stays
+        // false either way, so the banner still reports the failure and names
+        // the source and date of the rate in use.
         //
         // First the ECB's reference rate (at most a working day old). It is not
         // saved: the saved rates are fx-rate.net's, each with its fetch time.
@@ -598,12 +542,8 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      */
     function applyBaseRates(stores: AppStores, data: ExchangeData[]): void {
         processExchangeBase(stores.runtime, data);
-        // A base pair the user also has configured (the default ["EURUSD"] IS
-        // the EUR-account base USD pair) is excluded from the info fetch to
-        // avoid a duplicate request. So its already-fetched value has to land
-        // in infoExchanges here or InfoBar would render it blank. Written
-        // directly rather than via processExchangeInfo, which logs a "no data"
-        // warning for the (normal) empty case.
+        // A base pair the user also has configured is excluded from the info
+        // fetch, so its value is copied into infoExchanges here for InfoBar.
         const configured = new Set(stores.settings.exchanges);
         for (const entry of data) {
             if (configured.has(entry.key)) {
@@ -614,37 +554,17 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
     /**
      * Re-fetches only the FX pairs, for a display currency that changed after
-     * boot.
+     * boot (an account switch to another `cCurrency`). Without it the divisors
+     * would stay those of the boot-time currency, and every quote would be
+     * converted with the wrong rate under the new currency's symbol.
      *
-     * **Why this is public.** `runtime.curUsd`/`curEur` are the divisors every
-     * quote is converted by, and they used to have exactly one writer:
-     * {@link fetchExternalData}, reachable only from {@link initializeApp},
-     * which runs once at mount. The pairs it fetches are chosen from the
-     * currency active *at boot* and the self-pair is seeded to `1`. So
-     * switching to an account with the other `cCurrency` left one divisor a
-     * stale rate and the other a `1` that was no longer correct. An EUR-quoted
-     * stock then displayed its EUR price verbatim as USD (or the mirror image),
-     * silently: the only guard downstream is `rawDivisor > 0`, which a
-     * stale-but-positive rate passes. The error is the whole FX rate, and it
-     * propagates into `mValue`, `mMin`/`mMax`, the derived `mChange`,
-     * `calculateTotalDepotValue` and TitleBar's depot chip — while
-     * `currencySync` has already relabeled every figure with the NEW currency
-     * symbol, so the label was right and the number was wrong.
+     * **Clears the quote cache itself, in the same synchronous step as each
+     * divisor write.** That supersedes every fetch still running with the old
+     * divisors, before Vue's pre-flush runs `CompanyContent`'s
+     * `[curUsd, curEur]` watcher, so the re-fetch that watcher starts is the
+     * one that survives. Clearing after awaiting this would discard it.
      *
-     * **This clears the quote cache itself, in the same synchronous step as
-     * each divisor write** (the reset to 1, and the fetched result). That
-     * supersedes every fetch in flight with the old divisors, and it happens
-     * before Vue's pre-flush runs `CompanyContent`'s `[curUsd, curEur]`
-     * watcher, so the re-fetch that watcher starts is the one that survives.
-     * The cache used to be cleared by the caller after awaiting this; by then
-     * the watcher's fetch had already started, the clear wiped its page
-     * generation, its write-back was discarded, and nothing re-fetched — the
-     * visible rows kept the previous currency's figures until the user paged.
-     *
-     * Deliberately does NOT fetch indexes or materials: those are currency-
-     * independent scrapes, and re-running them on every account switch would be
-     * three needless requests. Their values are already in `runtime.info*` from
-     * boot.
+     * Does not fetch indexes or materials: they do not depend on the currency.
      *
      * @param stores - App store instances whose runtime state is updated.
      * @param signal - An optional abort signal.
@@ -694,12 +614,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         const usdBefore = stores.runtime.curUsd;
         const eurBefore = stores.runtime.curEur;
         const ok = applyBaseExchangeResult(stores, settled, base.basePairs, ecb);
-        // Same tick as the divisor write, before the watcher runs — but only
-        // when a divisor actually moved. If the fetch failed (or delivered the
-        // reset value 1 again), the watcher does not fire a second time, and
-        // the fetch it started after the reset above already uses the current
-        // divisors: clearing here wiped that fetch's stock claims, so its
-        // write-back was discarded and the visible rows stayed stale or blank.
+        // Same tick as the divisor write, and only when a divisor moved. If none
+        // did, the watcher does not fire again, and clearing would discard the
+        // fetch it already started with the current divisors.
         if (stores.runtime.curUsd !== usdBefore || stores.runtime.curEur !== eurBefore) {
             stores.runtime.clearStocksPages();
         }
@@ -738,14 +655,10 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         }
         const {basePairs} = base;
 
-        // Exclude from the info list anything the base list already covers.
-        // BROWSER_STORAGE.EXCHANGES defaults to ["EURUSD"], which for a de-DE
-        // install is exactly `currencyUSD` — so both calls requested the same
-        // URL, and they could not share a cache entry: Promise.allSettled starts
-        // them in the same tick and fetchWithCache has no in-flight
-        // de-duplication (it checks getCache once, misses, and fetches;
-        // setCache is only reached after the response resolves). The base
-        // results for these codes are copied into infoExchanges below.
+        // Exclude from the info list what the base list already covers (the
+        // default ["EURUSD"] is the EUR base pair): fetchWithCache does not
+        // de-duplicate requests in flight. `applyBaseRates` copies those values
+        // into infoExchanges.
         const baseSet = new Set(basePairs);
         const infoPairs = [...stores.settings.exchanges].filter((code) => !baseSet.has(code));
 
@@ -753,10 +666,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             return {exchanges: false, indexes: false, materials: false};
         }
 
-        // Forward the signal: these four are the only calls app boot makes
-        // unconditionally, and without cancellation an aborted startup left
-        // them running (and retrying) against the network with nothing able to
-        // stop them.
+        // Forward the signal, so an aborted startup also stops these requests.
         const [exchangesBase, exchangesInfo, indexesInfo, materialsInfo] =
             await Promise.allSettled([
                 fetch.fetchExchangesData(basePairs, {signal}),
@@ -784,13 +694,8 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         const infoExchangesOk = processFetchResult(
             exchangesInfo,
             (data) => {
-                // `infoPairs` is legitimately empty whenever every configured
-                // exchange is already covered by the base pair — which is the
-                // DEFAULT de-DE case, since BROWSER_STORAGE.EXCHANGES is
-                // ["EURUSD"]. fetchExchangesData returns [] for an empty request
-                // list, and that is not the "asked for rates and got none"
-                // condition processExchangeInfo warns about, so calling it here
-                // would log a spurious warning on every boot.
+                // Nothing was requested when the base pairs cover every
+                // configured exchange (the default); that is not "no data".
                 if (infoPairs.length === 0) return;
                 processExchangeInfo(runtime, data);
             },
@@ -845,13 +750,8 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         const status = createDefaultStatus();
 
         try {
-            // Abort guard before any work.
-            //
-            // Caches the snapshot like every other exit path does. This one did
-            // not, which mattered once `getStatus` started deriving live and
-            // consulting the snapshot only for the `"aborted"` distinction: a
-            // startup aborted before any work ran left no record that it was
-            // aborted rather than failed.
+            // Abort guard before any work. Every exit path caches the snapshot:
+            // `getStatus` needs it to tell "aborted" from "failed".
             if (signal?.aborted) {
                 lastStatusSnapshot = handleAbort(status);
                 return lastStatusSnapshot;
@@ -924,11 +824,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         stores.runtime.resetTeleport();
         stores.runtime.clearStocksPages();
-        // `records.clean()`, not `$reset()`: useRecordsStore is a Pinia *setup*
-        // store, and setup stores do not implement $reset() — Pinia throws on
-        // the call. Nothing invokes reset() today, so this never fired, but the
-        // dead code was also broken and would have failed immediately for
-        // whoever wired it up.
+        // `records.clean()`, not `$reset()`: Pinia setup stores have no $reset().
         stores.records.clean();
 
         log("SERVICES app", {phase: "reset", event: "done"});
@@ -936,46 +832,22 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
     /**
      * Returns the application's current status, derived live from store and
-     * connection state.
+     * connection state, so a later DB disconnect (`connectionManager` closes on
+     * `onversionchange`) shows up.
      *
-     * **Derived first, snapshot second — this is the reverse of what it used to
-     * do**, and the reversal is the point. The old body computed `derived` and
-     * then returned `lastStatusSnapshot ?? derived`; since the snapshot is
-     * assigned on *every* exit path of `initializeApp` (success, abort and the
-     * catch), it is always set after boot and `derived` was always discarded.
-     * The "otherwise derive a live snapshot" behavior the comment described
-     * was reachable only before the app had ever initialized. Wired to a status
-     * indicator, that would have frozen at boot-time status and could never
-     * reflect a later DB disconnect — which `connectionManager` explicitly
-     * performs on `onversionchange`.
-     *
-     * The snapshot still contributes exactly one thing: `"aborted"`. A phase
-     * that was aborted is indistinguishable from a failed one when observed
-     * live (both are simply "not ok"), so a remembered `"aborted"` is preferred
-     * over a live `"error"` — but never over a live `"ok"`, since a phase that
-     * is working now is working now regardless of how boot went.
+     * The boot snapshot contributes only `"aborted"`: observed live, an aborted
+     * phase looks like a failed one, so a remembered `"aborted"` wins over a
+     * live `"error"`, but never over a live `"ok"`.
      *
      * @param stores - App store instances used to derive the live snapshot.
      */
     function getStatus(stores: AppStores): AppStatus {
-        // Reuse last known initializeApp status if present, otherwise derive a snapshot.
-        //
-        // `storage` is reported independently of the database connection:
-        // browser.storage.local and IndexedDB are independent subsystems, and
-        // deriving one from the other claimed storage was broken whenever the DB
-        // merely happened to be disconnected.
-        //
-        // The evidence is `storageReadOk` — set by Phase 1 when the read
-        // completes — rather than `stores.settings.activeAccountId !== -1`,
-        // which was a proxy that answered the wrong question: see the flag's own
-        // note. `stores` is still the argument for `db`/`fetch`.
+        // storage.local and IndexedDB are independent, so each is reported
+        // from its own evidence.
         const dbOk = databaseAdapter.isConnected();
-        // A list the user configured EMPTY has nothing to fetch, so its empty
-        // `runtime.info*` map is not a failure. It used to count as one: remove
-        // every entry from e.g. the exchange-rate list and the "data
-        // unavailable" banner came up on every boot, with every rate fetched
-        // fine. `undefined` (a caller that does not pass the list) keeps the
-        // old, stricter reading.
+        // A list configured empty has nothing to fetch, so its empty
+        // `runtime.info*` map is not a failure. `undefined` (list not passed)
+        // keeps the stricter reading.
         const configuredEmpty = (list?: string[]): boolean => list !== undefined && list.length === 0;
         const derived: AppStatus = {
             storage: storageReadOk ? "ok" : "error",

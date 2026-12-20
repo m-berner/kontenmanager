@@ -30,13 +30,8 @@ export const VALIDATION_CODES = {
     NEGATIVE_VALUE: "negative_value",
     ONE_OF_TWO_REQUIRED: "one_of_two_required",
     INVALID_COUNTRY: "invalid_country",
-    // INVALID_BANK / INVALID_REGION / INVALID_BRANCH / TEST_BIC were removed:
-    // the first three were returned only by per-segment checks in validateSWIFT
-    // that its format regex had already made unreachable, and TEST_BIC was never
-    // returned by anything at all. They were not free — `swiftRules` mapped each
-    // to a translated message, so the message table promised failure reasons the
-    // validator could not produce. Do not reintroduce one without a validator
-    // path that can actually return it.
+    // Add a code only together with a validator path that returns it: each
+    // one gets a translated message in the rule maps.
     MAX_LENGTH: "max_length",
     MUST_BEGIN_WITH_LETTER: "must_begin_with_letter"
 } as const;
@@ -345,14 +340,8 @@ export const PORTFOLIO = {
     FLOAT_EPSILON: 1e-9
 } as const;
 
-// `TITLE_BAR.LOGO` used to live here as the raw string "../assets/icon64.png".
-// Because it sat in a TS constant rather than an HTML attribute literal, Vite
-// never saw it and never rewrote it: the browser resolved it at runtime relative
-// to app.html, so it was correct only while three unrelated settings stayed
-// aligned — the entrypoint's directory depth, `assetsDir`, and the absence of
-// content hashing. TitleBar.vue now imports the asset the Vite way, exactly as
-// it already did for its sibling icon48. Do not reintroduce an asset path as a
-// constant; `import icon from "@/adapters/ui/assets/…"` is the managed form.
+// No asset paths as constants: Vite does not rewrite a path in a string, so
+// import the asset (`import icon from "@/adapters/ui/assets/…"`) instead.
 export const COMPONENTS = {
     DYNAMIC_LIST: {
         TYPES: {
@@ -388,14 +377,8 @@ export const COMPONENTS = {
              * Sentinel selecting every year at once in `ShowAccounting`'s year
              * picker.
              *
-             * Negative for the same reason `DATE.UNDATED_YEAR` is, and stated
-             * there: "unreachable from a real ISO date, which `ISO_DATE_REGEX`
-             * requires to be four digits". This used to be `1000`, which **is**
-             * four digits and so is a perfectly reachable calendar year — a
-             * hand-edited backup dated `1000-06-15` puts 1000 into
-             * `bookings.bookedYears`, and the picker then offered two entries
-             * for it while `ShowAccounting` took the all-years branch for both,
-             * silently showing all-time figures for the year row.
+             * Negative, like `DATE.UNDATED_YEAR`, so no real four-digit year
+             * can collide with it.
              *
              * `-2` rather than `-1`: `-1` is already taken by
              * `DATE.UNDATED_YEAR`, and the two must stay distinguishable —
@@ -424,11 +407,6 @@ export const CURRENCIES = {
      * through unconverted (`divisor = 1`), which is the failure
      * `providerUtils`'s `DOLLAR_CURRENCIES` already documents for scraped
      * CAD/AUD/HKD quotes. Widen this only together with the rate-fetching side.
-     *
-     * A 70-entry `CODE` map of region -> ISO currency used to sit here. It
-     * existed solely to derive the app's currency from the browser locale, which
-     * is the coupling this replaced, so it went with the derivation — leaving it
-     * would have left the lookup available to reach for again.
      */
     SUPPORTED: ["EUR", "USD"] as const
 } as const;
@@ -541,22 +519,10 @@ export const INDEXED_DB = {
         // minimal: this object is spread into EVERY stock on every store load,
         // and stocks.update() copies the whole set through extractRamData on
         // every edit and every quote write.
-        //
-        // Eight further fields used to live here (mChange, mBuyValue,
-        // mDividendYielda/b, mDividendYeara/b, mRealDividend, mRealBuyValue).
-        // They were seeded, copied and type-declared but never written by any
-        // fetch path nor read by any view — placeholders for a dividend-yield
-        // feature that was never built (ShowDividend.vue computes dividends
-        // straight from bookings via dividendsByStockId). Removed rather than
-        // left looking like part of the model.
         STOCK_MEMORY: {
             mPortfolio: 0,
             mInvest: 0,
-            // Renamed from `mEuroChange`. The name asserted a currency the value
-            // does not necessarily carry: it is `mValue * mPortfolio - mInvest`,
-            // and `mValue` is converted into the *account's* currency, which may
-            // be USD. The old name was accurate only while EUR was the one
-            // possible outcome.
+            // `mValue * mPortfolio - mInvest`, in the account's currency.
             mChange: 0,
             mMin: 0,
             mValue: 0,

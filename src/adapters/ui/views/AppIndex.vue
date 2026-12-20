@@ -39,9 +39,7 @@ const {alertAdapter, appAdapter, databaseAdapter, fetchAdapter} = useAdapters();
 //
 // All three triggers live here rather than on the route components that consume
 // the cache, because this shell is always mounted: a watcher on `CompanyContent`
-// only exists while that route is. `CompanyContent` used to duplicate the
-// `stocksPerPage` one exactly — same value, same idempotent call — which cost
-// nothing but left two places to keep in step.
+// only exists while that route is.
 //
 // `stocksPerPage`: changing the page size moves every page boundary. The
 // freshness markers are per stock, so this clear is conservative rather than
@@ -88,11 +86,8 @@ watchCompanyViewGuard({
   currentView: () => runtime.getCurrentView,
   leave: () => void router.replace("/")
 });
-// Both critical startup phases (storage, database) throw by design, so a
-// transient IndexedDB or storage failure used to leave isInitialized false
-// forever: one error toast over an indeterminate spinner, with no retry and no
-// way forward but a manual reload. Track the failure explicitly and offer a
-// retry instead.
+// Both critical startup phases (storage, database) throw by design; a failure is
+// tracked here so the error card can offer a retry.
 const hasInitError = ref(false);
 // The stored database cannot be opened by this build at all: it belongs to a
 // newer build (the extension was downgraded) or is older than the oldest schema
@@ -100,29 +95,12 @@ const hasInitError = ref(false);
 // offering one. Null for any other failure.
 const versionMismatch = ref<"newer" | "older" | null>(null);
 const isRetrying = ref(false);
-// Which non-critical startup phases are unavailable. `initializeApp` returns a
-// structured per-phase AppStatus — `storage` and `db` each
-// "ok" | "error" | "aborted", plus three `fetch` booleans. And this component
-// used to log it and then set `isInitialized` unconditionally, with the log line
-// reading "Initialization successful" whatever the status contained. Nothing
-// inspected a single field.
-//
-// Read together with `getStatus` — which had no callers at all — the whole status
-// mechanism was write-only: the AppStatus type, `createDefaultStatus`,
-// `handleAbort`, `executePhase`'s status-key plumbing and the
-// `lastStatusSnapshot` cache all existed to produce a value nothing read. A
-// degraded banner is exactly the affordance the `fetch` half supports — the app
-// is usable without market data, so blocking would be wrong, but saying nothing
-// leaves the user to wonder why every quote is blank.
-//
-// Derived through `getStatus` rather than from `initializeApp`'s return value,
-// which is what gives that accessor its consumer. The difference is not
-// cosmetic: `getStatus` derives live, so the banner *clears itself* when data
-// arrives later (the three `runtime.info*` maps are reactive), where a
-// boot-time snapshot would have stayed on screen for the session. Note
-// `databaseAdapter.isConnected()` is not reactive, so a later disconnect is
-// picked up only when some other dependency re-triggers this computed — stated
-// rather than overclaimed.
+// Which non-critical market-data fetches are unavailable, for the degraded
+// banner: the app is usable without them, but the user should know why quotes
+// are blank. Derived through `getStatus`, which reads live, so the banner clears
+// itself when data arrives later (the `runtime.info*` maps are reactive).
+// `databaseAdapter.isConnected()` is not reactive, so a later disconnect shows
+// only when another dependency re-triggers this computed.
 const degradedFetch = computed((): string[] => {
   if (!isInitialized.value) return [];
   const status = appAdapter.getStatus({records, settings, runtime});
@@ -173,12 +151,10 @@ let ratesController: AbortController | null = null;
  * and an in-flight fetch a newer trigger supersedes is simply discarded
  * rather than racing its write-back against the newer one's.
  *
- * This no longer calls `clearStocksPages()` after the await. By the time the
- * await resumed, Vue's pre-flush had already run `CompanyContent`'s
- * `[curUsd, curEur]` watcher, whose re-fetch had claimed its stocks —
- * so a clear here wiped those claims, the re-fetch's write-back was
- * discarded, and nothing re-fetched again. The clear now happens inside
- * `refreshExchangeRates`, in the same synchronous step as each divisor write.
+ * Does not call `clearStocksPages()` after the await: by then
+ * `CompanyContent`'s divisor watcher has started its re-fetch, and a clear
+ * would discard it. `refreshExchangeRates` clears in the same step as each
+ * divisor write instead.
  */
 async function refreshRates(): Promise<void> {
   ratesController?.abort();
@@ -201,17 +177,8 @@ async function refreshRates(): Promise<void> {
 }
 
 /**
- * Re-fetches the FX rates whenever the display currency changes.
- *
- * `runtime.curUsd`/`curEur` are the divisors every quote is converted by, and
- * they used to be written only by `initializeApp`'s Phase 3 — once, at mount —
- * from whichever currency was active *then*. Switching to an account with the
- * other `cCurrency` therefore left one divisor holding a stale rate and the
- * other the `1` seeded for the *previous* currency's self-pair, and
- * `useOnlineStockData` converted every quote with it: an EUR-quoted stock showed
- * its EUR price verbatim as USD (or the mirror image), silently, propagating
- * into `mChange`, the depot total and the app-bar chip — while `currencySync`
- * had already relabeled everything with the new symbol.
+ * Re-fetches the FX rates whenever the display currency changes, so the
+ * divisors every quote is converted by belong to the currency on screen.
  *
  * Watches the resolved value rather than any one input, so it covers all three
  * ways the display currency can change: switching accounts, editing the active
@@ -219,13 +186,8 @@ async function refreshRates(): Promise<void> {
  * active.
  */
 watch(displayCurrency, async () => {
-  // Boot owns the first fetch. `initializeApp`'s Phase 2 loads the accounts,
-  // which is itself a change to `displayCurrency` (it starts at the storage
-  // default with no accounts loaded). So without this gate a USD-account user
-  // got a second, redundant FX fetch queued while Phase 3 — which already reads
-  // the resolved currency, since it runs after Phase 2 — was still in flight.
-  // Both write the same values, so this is about not doing the work twice and
-  // not interleaving two writers, not about correctness.
+  // Boot owns the first fetch: loading the accounts in Phase 2 already changes
+  // `displayCurrency`, and Phase 3 fetches for the resolved currency.
   if (!isInitialized.value) return;
   await refreshRates();
 });
@@ -235,17 +197,9 @@ watch(displayCurrency, async () => {
  * quote cache — and always clears the cache/cache-invalidation markers
  * either way.
  *
- * `runtime.curUsd`/`curEur` have exactly two writers: boot Phase 3 and the
- * `displayCurrency` watcher above, and BOTH skip entirely when
- * `settings.service === "none"` (`appAdapter.ts`'s `fetchExternalData`/
- * `refreshExchangeRates`). `"none"` is a first-class, user-selectable
- * provider (`ServiceSelector` lists it, translated as "service disabled"),
- * reachable live from the options page while the app tab stays open. A user
- * who starts on `none` and later picks a real provider therefore got quotes
- * — this watcher already invalidated the cache, so `CompanyContent` re-fetched
- * — but no divisors to convert a non-target-currency quote by: it rendered
- * unconverted, silently, under the correct-looking currency symbol, until a
- * full reload (which runs Phase 3 fresh).
+ * Both FX writers skip when `settings.service === "none"`, a user-selectable
+ * provider. Switching from it to a real provider must therefore fetch the
+ * divisors, or quotes would show unconverted.
  *
  * Only calls `refreshRates` once initialized, matching the `displayCurrency`
  * watcher's own guard: `settings.service` is assigned during boot's
@@ -284,13 +238,8 @@ const runInitialization = async (): Promise<void> => {
         controller.signal
     );
 
-    // The abort branch below cannot fire, and this is why: `initializeApp` does
-    // not *throw* on abort — it returns `handleAbort(status)`, and its phase
-    // functions return early rather than raising. So an aborted startup used to
-    // take the success path and render the full app shell over stores that were
-    // never hydrated. In practice the only abort trigger is `onUnmounted`, so
-    // the component is going away anyway, which is why this was never seen —
-    // but the guard's existence advertised a contract nothing enforced.
+    // `initializeApp` reports an abort in the status, it does not throw, so it
+    // must be checked here rather than in the catch.
     if (status.storage === "aborted" || status.db === "aborted") {
       log("VIEWS AppIndex: Initialization aborted", status, "info");
       return;
@@ -354,27 +303,12 @@ const onRetryInit = async (): Promise<void> => {
 /**
  * Closes the IndexedDB connection when the page goes away.
  *
- * Lives here, on the app shell, rather than on a route component. It used to be
- * registered by `HomeContent.onBeforeMount` and torn down by its `onUnmounted`,
- * so it existed only while the Home route was mounted: closing the tab from
- * /company, /help or /privacy disconnected nothing. The connection belongs to
- * the page, not to a route, and `connectionManager.disconnect()` was hardened
- * specifically for this caller (it awaits an in-flight `connect()` first, "which
- * is exactly when a slow connect could still be in flight").
+ * Lives on the app shell, not a route component: the connection belongs to the
+ * page, whichever route is showing.
  *
- * Registered on `beforeunload`, not `pagehide`, even though `pagehide` is the
- * more reliable teardown signal in general and `browserAdapter.writeBufferToFile`
- * uses it for its own blob-URL cleanup. The difference that matters here is that
- * `pagehide` ALSO fires when a page enters the back/forward cache — and that page
- * can be revisited. Disconnecting there would leave a restored, still-mounted app
- * with a closed IndexedDB connection and no path back to one short of a reload:
- * `connectionManager.connect()` is called only from `appAdapter`'s boot phase, and
- * every dialog's `submitGuard` is gated on `databaseAdapter.isConnected()`.
- * `beforeunload` fires only for a real teardown, which is the event this wants.
- *
- * (This comment previously argued the `pagehide` case while the listener below
- * was already `beforeunload` — the reasoning described an event the code does not
- * use.)
+ * `beforeunload`, not `pagehide`: `pagehide` also fires when the page enters the
+ * back/forward cache, and a restored page would be left with a closed
+ * connection (only boot ever connects).
  *
  * Not `{once: true}`: `beforeunload` can fire more than once for one document
  * when a navigation is started and then canceled, and a one-shot listener would
