@@ -44,7 +44,11 @@ read-only, so there is nothing to confirm; only the Cancel/close button applies.
 
 ### 2. The year selector
 
-`selected` defaults to `COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS_ID`. `yearEntries`
+The rows are built by the pure functions in `adapters/ui/composables/accountingRows.ts`
+(moved out of the component for W14, and unit-tested there); `ShowAccounting.vue` reads
+the stores and passes the figures in.
+
+`selected` defaults to `COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS_ID`. `accountingYearIds`
 builds the dropdown from `records.bookings.bookedYears` (a `Set<number>` of every year
 that has at least one dated booking), prepending the "All Years" sentinel and — only when
 `records.bookings.hasUndatedBookings` is true — appending a `DATE.UNDATED_YEAR` entry.
@@ -55,7 +59,7 @@ one way they can reach the store at all — see
 by no calendar year, and nothing in the selector could ever show where that difference
 came from.
 
-`getAccountData(year)` treats a `null` selection (Vuetify's `clearable` select emits
+`isAllYears(year)` treats a `null` selection (Vuetify's `clearable` select emits
 `null`, not `undefined`, when cleared) identically to the "All Years" sentinel, rather
 than falling through to the per-year branch — where `aggregateBookingsPerType`'s truthy
 year check would have silently returned all-time sums while `sumTaxes`/`sumFees`'s strict
@@ -64,16 +68,16 @@ components.
 
 ### 3. Two separately-rendered row groups
 
-The table body renders `accountEntries` — every booking type **except** Buy and Sell,
+`buildAccountingRows` returns two groups. The table body renders `entries` — every booking type **except** Buy and Sell,
 matched by `cRole` (not name), sorted alphabetically — as its normal paginated rows. Buy,
 Sell, and the summary rows are deliberately **not** part of `:items` at all; they render
-in the `body.append` slot instead (`summaryEntries`), so they appear on *every* page
+in the `body.append` slot instead (`summary`), so they appear on *every* page
 regardless of pagination. They used to be appended to the same array the table paginated,
 which meant a booking-type list longer than one page pushed the Sum row onto the last
 page — the first page showed figures with no total, and the last showed a total with no
 context.
 
-`summaryEntries` is built from:
+`summary` is built from:
 
 ```ts
 const {showTaxesAndFees, total} = resolveAccountingTotal(finalSum, taxes, fees);
@@ -101,7 +105,7 @@ informational and *not* part of the Sum above it — see §4.
 
 `aggregateBookingsPerType(bookings, bookingTypes, year?)` maps **1:1** over the
 `bookingTypes` array it's given — the same store, same order, both in this dialog and in
-`accounting.ts` — so `accountEntries`' `role: bookingTypes[i]?.cRole` lookup by array
+`accounting.ts` — so `buildAccountingRows`' `bookingTypes[i]?.cRole` lookup by array
 index is sound only because both call sites iterate the identical array. For each type it
 filters bookings by `cBookingTypeID` and (when a year is given) by `matchesBookingYear`,
 using an **explicit `!== undefined` check** rather than a truthiness test — a

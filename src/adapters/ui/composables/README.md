@@ -67,6 +67,9 @@ convention the code did not follow.
 - `stockQuoteRefresh.ts`: `refreshStockQuote`, the post-save quote refresh shared by `AddStock` and
   `UpdateStock` (both loading flags, never throws), and `refreshQuoteIfIsinChanged`, `UpdateStock`'s refresh
   after an ISIN correction. Extracted so it can be tested and so the two dialogs cannot drift apart.
+- `accountingRows.ts`: `buildAccountingRows`, `accountingYearIds`, `isAllYears` — the rows of `ShowAccounting`:
+  which booking types are paginated, which are pinned below on every page (Buy, Sell, Fees, Taxes, Sum,
+  Win/Loss), and how each is styled. Pure; extracted so it can be tested (W14).
 - `useAccountSwitch.ts`: `TitleBar`'s account switcher — loading the selected account's records, persisting the
   choice with its storage-echo announcement, and reverting both the setting and the records when a step fails,
   to the last *confirmed* account (which follows other writers of the setting). Also `accountSwitcherLabel`.
@@ -97,6 +100,7 @@ convention the code did not follow.
 
 ### Files
 
+- `accountingRows.ts`: buildAccountingRows, accountingYearIds, isAllYears, HIGHLIGHT_NAME_CLASS, AccountingRowsInput
 - `bookingSearch.ts`: BOOKING_SEARCH_KEYS, createBookingSearchFilter
 - `companyQuoteLoader.ts`: createCompanyQuoteLoader, toStockIds, CompanyQuoteLoaderDeps
 - `currencyParsing.ts`: getSeparators, parseCurrency

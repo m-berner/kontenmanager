@@ -394,12 +394,12 @@ export const COMPONENTS = {
              * four digits and so is a perfectly reachable calendar year — a
              * hand-edited backup dated `1000-06-15` puts 1000 into
              * `bookings.bookedYears`, and the picker then offered two entries
-             * for it while `getAccountData` took the all-years branch for both,
+             * for it while `ShowAccounting` took the all-years branch for both,
              * silently showing all-time figures for the year row.
              *
              * `-2` rather than `-1`: `-1` is already taken by
              * `DATE.UNDATED_YEAR`, and the two must stay distinguishable —
-             * `getAccountData` and `getYearTitle` both branch on them.
+             * `isAllYears`/`accountingYearIds` and `getYearTitle` branch on them.
              */
             ALL_YEARS_ID: -2
         },
