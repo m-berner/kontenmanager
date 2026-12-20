@@ -25,6 +25,7 @@ import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
 import UndoSnackbar from "@/adapters/ui/components/UndoSnackbar.vue";
 import {watchCompanyViewGuard} from "@/adapters/ui/composables/companyViewGuard";
 import {fetchMissingMarketData} from "@/adapters/ui/composables/marketDataTopUp";
+import {useHostPermissions} from "@/adapters/ui/composables/useHostPermissions";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
@@ -33,7 +34,15 @@ const {t, d} = useI18n();
 const settings = useSettingsStore();
 const records = useRecordsStore();
 const runtime = useRuntimeStore();
-const {alertAdapter, appAdapter, databaseAdapter, fetchAdapter} = useAdapters();
+const {alertAdapter, appAdapter, browserAdapter, databaseAdapter, fetchAdapter} = useAdapters();
+
+// Sites in the manifest the browser has not granted; see useHostPermissions.ts.
+// A reload after granting re-runs every fetch that failed for lack of them.
+const hostPermissions = useHostPermissions({
+  missingHostPermissions: browserAdapter.missingHostPermissions,
+  requestHostPermissions: browserAdapter.requestHostPermissions,
+  onGranted: () => window.location.reload()
+});
 
 // The single owner of quote-cache invalidation, for the app's lifetime.
 //
@@ -258,6 +267,7 @@ const runInitialization = async (): Promise<void> => {
     );
 
     isInitialized.value = true;
+    void hostPermissions.check();
     void remindToBackUp();
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
@@ -345,6 +355,31 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
         than blocks. Closable, because a user who has read it once should not
         keep being told for the rest of the session.
       -->
+      <!--
+        Without a host permission every fetch to that site fails, so this asks
+        for it. The grant button must stay a direct click handler: Firefox shows
+        the permission prompt only from user input.
+      -->
+      <v-alert
+          v-if="hostPermissions.visible.value"
+          :text="t('views.appIndex.hostPermissionsMessage', {hosts: hostPermissions.hosts.value})"
+          :title="t('views.appIndex.hostPermissions')"
+          closable
+          density="compact"
+          type="warning"
+          variant="tonal"
+          @click:close="hostPermissions.dismiss()">
+        <template #append>
+          <v-btn
+              id="grant-host-permissions"
+              :loading="hostPermissions.isRequesting.value"
+              color="warning"
+              variant="elevated"
+              @click="hostPermissions.grant()">
+            {{ t("views.appIndex.hostPermissionsGrant") }}
+          </v-btn>
+        </template>
+      </v-alert>
       <v-alert
           v-if="degradedFetch.length > 0 && !degradedDismissed"
           :text="degradedText"

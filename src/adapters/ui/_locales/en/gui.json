@@ -279,7 +279,10 @@
       "fetchDegraded": "Market data unavailable",
       "fetchDegradedMessage": "Some online data could not be loaded. Stored records are unaffected; quotes and rates may be missing or out of date.",
       "fxRatesFrom": "Conversions use the last loaded exchange rate, from {date}.",
-      "fxRatesEcb": "Conversions use the ECB reference rate from {date}."
+      "fxRatesEcb": "Conversions use the ECB reference rate from {date}.",
+      "hostPermissions": "Missing permissions",
+      "hostPermissionsMessage": "Access to {hosts} has not been granted, so no quotes or exchange rates can be loaded from there. The app reloads once access is granted.",
+      "hostPermissionsGrant": "Grant access"
     },
     "titleBar": {
       "title": "KontenManager",

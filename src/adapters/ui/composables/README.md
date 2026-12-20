@@ -85,6 +85,8 @@ convention the code did not follow.
 - `useConnectionStatus.ts`: `TitleBar`'s connectivity indicator — the probe, its stale-answer guard, and the
   browser's `online`/`offline` events; exposes the state with its icon, color and label. Extracted for the
   same reason.
+- `useHostPermissions.ts`: `AppIndex`'s banner for manifest host permissions the browser has not granted
+  (Firefox does not grant one an update adds), and the request that grants them from the banner's button.
 
 ## Conventions
 
@@ -118,6 +120,7 @@ convention the code did not follow.
 - `stockQuoteRefresh.ts`: refreshStockQuote, refreshQuoteIfIsinChanged, QuoteRefreshDeps, QuoteRefreshRuntime
 - `useAccountSwitch.ts`: useAccountSwitch, accountSwitcherLabel, AccountSwitchDeps
 - `useConnectionStatus.ts`: useConnectionStatus, ConnectionState, ConnectionStatusDeps
+- `useHostPermissions.ts`: useHostPermissions, hostOfPattern, HostPermissionsDeps
 - `useResetStorage.ts`: useResetStorage, ResetStorageDeps
 - `useDialogGuards.ts`: useDialogGuards
 - `useDynamicList.ts`: useDynamicList, isCurrencyPair, DynamicListDeps

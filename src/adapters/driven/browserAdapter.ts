@@ -42,8 +42,10 @@ export function createBrowserAdapter() {
         getUserLocale,
         isAppTabUrl,
         manifest,
+        missingHostPermissions,
         openOptionsPage,
         removeTab,
+        requestHostPermissions,
         runtimeOnInstalled,
         showSystemNotification,
         tabsCreate,
@@ -162,6 +164,48 @@ function isAppTabUrl(url: string | undefined): boolean {
  */
 function manifest() {
     return browser.runtime.getManifest()
+}
+
+/**
+ * Lists the manifest's host permissions the browser has not granted.
+ *
+ * Under Manifest V3, Firefox does not grant a host permission that an update
+ * adds, and the user can revoke any of them. Without one, a provider's fetch
+ * fails as an ordinary cross-origin request, with nothing in the app saying why.
+ *
+ * @returns The missing origin patterns; empty when all are granted, or when
+ *          the check itself fails (it must never stop the app).
+ */
+async function missingHostPermissions(): Promise<string[]> {
+    try {
+        const origins = browser.runtime.getManifest().host_permissions ?? [];
+        const granted = await Promise.all(
+            origins.map((origin) => browser.permissions.contains({origins: [origin]}))
+        );
+        return origins.filter((_, i) => !granted[i]);
+    } catch (err) {
+        log("SERVICES browser: checking host permissions failed", {error: serializeError(err)}, "warn");
+        return [];
+    }
+}
+
+/**
+ * Asks the user to grant host permissions.
+ *
+ * Firefox accepts the request only from a user input handler, and only while
+ * that handler has not yet awaited anything: call this first thing in a click
+ * handler, with an origin list computed beforehand.
+ *
+ * @param origins - Origin patterns from the manifest's `host_permissions`.
+ * @returns Whether the user granted them; `false` when the request failed.
+ */
+async function requestHostPermissions(origins: readonly string[]): Promise<boolean> {
+    try {
+        return await browser.permissions.request({origins: [...origins]});
+    } catch (err) {
+        log("SERVICES browser: requesting host permissions failed", {origins, error: serializeError(err)}, "warn");
+        return false;
+    }
 }
 
 /**

@@ -210,3 +210,42 @@ describe("browserAdapter.isAppTabUrl", () => {
         ).toBe(false);
     });
 });
+
+describe("browserAdapter host permissions", () => {
+    const ECB = "https://www.ecb.europa.eu/*";
+    const FX = "https://fx-rate.net/*";
+    let contains: ReturnType<typeof vi.fn>;
+    let request: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        contains = vi.fn(async ({origins}: { origins: string[] }) => origins[0] !== ECB);
+        request = vi.fn().mockResolvedValue(true);
+        (globalThis as unknown as { browser: unknown }).browser = {
+            runtime: {getManifest: () => ({host_permissions: [FX, ECB]})},
+            permissions: {contains, request}
+        };
+    });
+
+    afterEach(() => {
+        delete (globalThis as unknown as { browser?: unknown }).browser;
+    });
+
+    it("lists the manifest origins the browser has not granted", async () => {
+        await expect(createBrowserAdapter().missingHostPermissions()).resolves.toEqual([ECB]);
+    });
+
+    it("reports none missing when the check itself fails, so it never blocks the app", async () => {
+        contains.mockRejectedValue(new Error("no permissions API"));
+        await expect(createBrowserAdapter().missingHostPermissions()).resolves.toEqual([]);
+    });
+
+    it("requests the given origins and returns the user's answer", async () => {
+        await expect(createBrowserAdapter().requestHostPermissions([ECB])).resolves.toBe(true);
+        expect(request).toHaveBeenCalledWith({origins: [ECB]});
+    });
+
+    it("returns false when the request is rejected", async () => {
+        request.mockRejectedValue(new Error("not from a user gesture"));
+        await expect(createBrowserAdapter().requestHostPermissions([ECB])).resolves.toBe(false);
+    });
+});

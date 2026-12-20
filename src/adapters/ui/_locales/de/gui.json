@@ -331,7 +331,10 @@
       "fetchDegraded": "Marktdaten nicht verfügbar",
       "fetchDegradedMessage": "Einige Online-Daten konnten nicht geladen werden. Gespeicherte Datensätze sind nicht betroffen; Kurse und Raten können fehlen oder veraltet sein.",
       "fxRatesFrom": "Umgerechnet wird mit dem zuletzt geladenen Wechselkurs vom {date}.",
-      "fxRatesEcb": "Umgerechnet wird mit dem Referenzkurs der EZB vom {date}."
+      "fxRatesEcb": "Umgerechnet wird mit dem Referenzkurs der EZB vom {date}.",
+      "hostPermissions": "Fehlende Berechtigungen",
+      "hostPermissionsMessage": "Für {hosts} fehlt die Zugriffsberechtigung, deshalb können von dort keine Kurse oder Wechselkurse geladen werden. Nach dem Erteilen wird die App neu geladen.",
+      "hostPermissionsGrant": "Berechtigung erteilen"
     },
     "titleBar": {
       "title": "KontenManager",
