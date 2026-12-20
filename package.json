@@ -36,7 +36,10 @@
     "vuetify": "3.13.8"
   },
   "overrides": {
-    "minimatch": "^11.0.18"
+    "minimatch": "^11.0.18",
+    "js-beautify": {
+      "glob": "^14.0.9"
+    }
   },
   "scripts": {
     "build:dev": "vue-tsc && vite build --mode development",
