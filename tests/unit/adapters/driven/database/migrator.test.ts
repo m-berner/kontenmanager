@@ -7,6 +7,7 @@
 import {describe, expect, it, vi} from "vitest";
 import {setupDatabase} from "@/adapters/driven/database/migrator";
 import {INDEXED_DB} from "@/domain/constants";
+import {ERROR_DEFINITIONS} from "@/domain/errors";
 
 function createFakeDb(existingStores: string[] = []) {
     const created = new Set<string>(existingStores);
@@ -132,7 +133,17 @@ describe("migrator: setupDatabase", () => {
                 newVersion: INDEXED_DB.CURRENT_VERSION
             } as unknown as IDBVersionChangeEvent;
 
-            expect(() => setupDatabase(db as IDBDatabase, ev)).toThrow(/older than/);
+            let thrown: unknown;
+            try {
+                setupDatabase(db as IDBDatabase, ev);
+            } catch (err) {
+                thrown = err;
+            }
+            // Its own code, so the app can explain instead of offering a Retry.
+            expect(thrown).toMatchObject({
+                code: ERROR_DEFINITIONS.SERVICES.DATABASE.OLDER_VERSION.CODE,
+                context: {oldVersion, minimum: INDEXED_DB.MIN_SUPPORTED_VERSION}
+            });
             expect(db.createObjectStore).not.toHaveBeenCalled();
         }
     );

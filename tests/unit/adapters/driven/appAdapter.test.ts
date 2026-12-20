@@ -217,14 +217,13 @@ describe("appAdapter", () => {
 
     // Not wrapped into the generic APP.DB error: AppIndex needs the code to
     // replace its Retry button with an explanation.
-    it("passes a newer-database error through unwrapped", async () => {
-        databaseAdapterDep.connect.mockRejectedValueOnce(
-            appError(ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE, ERROR_CATEGORY.DATABASE, false)
-        );
+    it.each([
+        ["newer", ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE],
+        ["too old", ERROR_DEFINITIONS.SERVICES.DATABASE.OLDER_VERSION.CODE]
+    ])("passes a %s-database error through unwrapped", async (_kind, code) => {
+        databaseAdapterDep.connect.mockRejectedValueOnce(appError(code, ERROR_CATEGORY.DATABASE, false));
 
-        await expect(adapter.initializeApp(createStores(), {})).rejects.toMatchObject({
-            code: ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE
-        });
+        await expect(adapter.initializeApp(createStores(), {})).rejects.toMatchObject({code});
     });
 
     // The "no currency could be derived" case is gone along with the derivation.

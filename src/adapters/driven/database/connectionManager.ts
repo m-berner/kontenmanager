@@ -5,7 +5,7 @@
  */
 
 import {ERROR_CATEGORY} from "@/domain/constants";
-import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
+import {appError, ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
 import type {DatabaseConnection, DatabaseMigratorContract} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
@@ -86,9 +86,18 @@ export function createDatabaseConnectionManager(
             // this guard that stale callback would silently adopt/overwrite
             // `db` behind a caller's retry, racing two live connections.
             let abandoned = false;
+            // An AppError the migrator threw in onupgradeneeded (a database
+            // too old to open). Throwing there aborts the version-change
+            // transaction, but IndexedDB then reports only a bare AbortError
+            // in onerror, so the reason is kept here and rejected with instead.
+            let upgradeError: unknown = null;
 
             request.onerror = () => {
                 handleConnectionError();
+                if (isAppError(upgradeError)) {
+                    reject(upgradeError);
+                    return;
+                }
                 // A VersionError gets its own code: the generic one led to a
                 // Retry button that can never work after a downgrade.
                 const newerVersion = request.error?.name === "VersionError";
@@ -128,7 +137,13 @@ export function createDatabaseConnectionManager(
                     oldVersion: ev.oldVersion,
                     newVersion: ev.newVersion
                 });
-                migrator.setupDatabase(request.result, ev);
+                try {
+                    migrator.setupDatabase(request.result, ev);
+                } catch (err) {
+                    upgradeError = err;
+                    // Rethrown: the exception is what aborts the transaction.
+                    throw err;
+                }
             };
 
             request.onblocked = () => {

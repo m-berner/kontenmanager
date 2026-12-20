@@ -139,6 +139,10 @@ export const ERROR_DEFINITIONS = {
             // than this build knows, i.e. an older build was installed over a
             // newer one. Retrying can never succeed, so the app says so.
             NEWER_VERSION: {CODE: "#dcv", MSG: "The data was created by a newer version of this extension"},
+            // The other direction: the stored database is older than
+            // INDEXED_DB.MIN_SUPPORTED_VERSION, which the migrator refuses
+            // (there are no data migrations). Retrying can never succeed either.
+            OLDER_VERSION: {CODE: "#dcw", MSG: "The data was created by a version of this extension that is too old"},
             TRANSACTION_FAILED: {CODE: "#kkb", MSG: "Transaction failed"},
             NO_INDEX: {CODE: "#qyy", MSG: "Missing index"},
             REQUEST_FAILED: {CODE: "#ppz", MSG: "Request failed"},

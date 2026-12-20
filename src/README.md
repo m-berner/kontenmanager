@@ -475,6 +475,8 @@ on import (since 2026-12-20; the import no longer converts older formats), and s
 `CURRENT_VERSION` (this build's field whitelist would silently drop what it added). A local IndexedDB at an older
 version is refused on open as well: `migrator.ts` has no data migrations any more, only creates the stores and indexes,
 and throws for an existing database below `MIN_SUPPORTED_VERSION`, which aborts the upgrade and leaves it untouched.
+The error carries its own code (`SERVICES.DATABASE.OLDER_VERSION`), which `connectionManager.ts` rejects with in place
+of IndexedDB's bare AbortError, so `AppIndex.vue` explains it instead of offering a Retry — as for a newer database.
 A future schema change needs its migration written anew.
 
 #### Object stores

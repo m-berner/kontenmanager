@@ -271,6 +271,7 @@
       "init": "Initialization failed",
       "initFailedMessage": "The application could not be started. This is often temporary — please try again.",
       "newerDatabaseMessage": "The stored data was created by a newer version of this extension. Please install the latest version; this older version cannot open it.",
+      "olderDatabaseMessage": "The stored data was created by a version of this extension that is too old for this version to open. The data has not been changed.",
       "backupReminderTitle": "Backup",
       "backupReminderMessage": "Your last backup is {days} days old. All data lives only in this browser profile — please create a current backup with “Export data”.",
       "backupReminderNever": "No backup has been made yet. All data lives only in this browser profile — please create one with “Export data”. You will be reminded again when the last backup is older than {days} days.",

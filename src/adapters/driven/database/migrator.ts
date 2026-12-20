@@ -4,7 +4,8 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {INDEXED_DB} from "@/domain/constants";
+import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {log} from "@/domain/utils/utils";
 
 /**
@@ -129,7 +130,7 @@ function createStores(db: IDBDatabase): void {
  *
  * @param db - Opened database instance.
  * @param ev - Version change event providing old/new versions.
- * @throws {Error} When an existing database is older than
+ * @throws {AppError} `SERVICES.DATABASE.OLDER_VERSION` when an existing database is older than
  *         `INDEXED_DB.MIN_SUPPORTED_VERSION`.
  */
 export function setupDatabase(db: IDBDatabase, ev: IDBVersionChangeEvent): void {
@@ -148,8 +149,15 @@ export function setupDatabase(db: IDBDatabase, ev: IDBVersionChangeEvent): void 
             {oldVersion, minimum: INDEXED_DB.MIN_SUPPORTED_VERSION},
             "error"
         );
-        throw new Error(
-            `IndexedDB version ${oldVersion} is older than ${INDEXED_DB.MIN_SUPPORTED_VERSION}; no migration exists`
+        // An AppError with its own code, not a plain Error: connectionManager
+        // hands it on in place of the bare AbortError IndexedDB reports, so the
+        // app can say why it cannot start instead of offering a Retry that can
+        // never work.
+        throw appError(
+            ERROR_DEFINITIONS.SERVICES.DATABASE.OLDER_VERSION.CODE,
+            ERROR_CATEGORY.DATABASE,
+            false,
+            {oldVersion, minimum: INDEXED_DB.MIN_SUPPORTED_VERSION}
         );
     }
 

@@ -398,8 +398,12 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             if (signal?.aborted) return;
             await stores.records.init(databaseStores, translations);
         } catch (err) {
-            // Passed through unwrapped: the UI tells this one apart (no Retry).
-            if (isAppError(err) && err.code === ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE) {
+            // Passed through unwrapped: the UI tells these apart (no Retry).
+            if (
+                isAppError(err) &&
+                (err.code === ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE ||
+                    err.code === ERROR_DEFINITIONS.SERVICES.DATABASE.OLDER_VERSION.CODE)
+            ) {
                 throw err;
             }
             throw appError(

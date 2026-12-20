@@ -6,7 +6,8 @@
 
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {createDatabaseConnectionManager} from "@/adapters/driven/database/connectionManager";
-import {ERROR_DEFINITIONS} from "@/domain/errors";
+import {ERROR_CATEGORY} from "@/domain/constants";
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import type {DatabaseMigratorContract} from "@/domain/types";
 
 type FakeOpenRequest = {
@@ -113,6 +114,46 @@ describe("DatabaseConnectionManager", () => {
         await expect(promise).rejects.toMatchObject({
             code: ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE
         });
+    });
+
+    // The migrator refuses a database older than the minimum by throwing in
+    // onupgradeneeded; IndexedDB then reports only an AbortError in onerror.
+    // The migrator's own error must reach the caller, not the generic code.
+    it("rejects with the migrator's error when it refused the upgrade", async () => {
+        const refusal = appError(
+            ERROR_DEFINITIONS.SERVICES.DATABASE.OLDER_VERSION.CODE,
+            ERROR_CATEGORY.DATABASE,
+            false
+        );
+        migrator.setupDatabase = vi.fn(() => {
+            throw refusal;
+        });
+        const manager = createDatabaseConnectionManager("db", 30, migrator);
+
+        const promise = manager.connect();
+        // Rethrown, since the exception is what aborts the version-change transaction.
+        expect(() => fakeRequest.onupgradeneeded?.({oldVersion: 27, newVersion: 30} as IDBVersionChangeEvent))
+            .toThrow(refusal);
+        fakeRequest.error = new DOMException("aborted", "AbortError");
+        fakeRequest.onerror?.();
+
+        await expect(promise).rejects.toBe(refusal);
+        expect(manager.isConnected()).toBe(false);
+    });
+
+    it("keeps the generic code when the upgrade failed with a non-AppError", async () => {
+        migrator.setupDatabase = vi.fn(() => {
+            throw new Error("createObjectStore failed");
+        });
+        const manager = createDatabaseConnectionManager("db", 30, migrator);
+
+        const promise = manager.connect();
+        expect(() => fakeRequest.onupgradeneeded?.({oldVersion: 0, newVersion: 30} as IDBVersionChangeEvent))
+            .toThrow();
+        fakeRequest.error = new DOMException("aborted", "AbortError");
+        fakeRequest.onerror?.();
+
+        await expect(promise).rejects.toMatchObject({code: ERROR_DEFINITIONS.SERVICES.DATABASE.A.CODE});
     });
 
     it("rejects on onblocked but still runs the migrator when onupgradeneeded fires afterward", async () => {

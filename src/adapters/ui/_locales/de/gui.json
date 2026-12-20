@@ -323,6 +323,7 @@
       "init": "Initialisierung fehlgeschlagen",
       "initFailedMessage": "Die Anwendung konnte nicht gestartet werden. Das ist oft vorübergehend — bitte erneut versuchen.",
       "newerDatabaseMessage": "Die gespeicherten Daten stammen von einer neueren Version dieser Erweiterung. Bitte die neueste Version installieren; mit dieser älteren Version können sie nicht geöffnet werden.",
+      "olderDatabaseMessage": "Die gespeicherten Daten stammen von einer zu alten Version dieser Erweiterung und können mit dieser Version nicht mehr geöffnet werden. Die Daten wurden nicht verändert.",
       "backupReminderTitle": "Datensicherung",
       "backupReminderMessage": "Ihre letzte Sicherung ist {days} Tage alt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Daten exportieren“ eine aktuelle Sicherung anlegen.",
       "backupReminderNever": "Es wurde noch keine Sicherung angelegt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Daten exportieren“ eine Sicherung anlegen. Die Erinnerung kommt wieder, wenn die letzte Sicherung älter als {days} Tage ist.",
