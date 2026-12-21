@@ -39,6 +39,15 @@
 
 No High or Medium finding.
 
+**Status (2026-12-21): all three fixed**, one commit each, with `npm run check` green
+(1301/1301 unit tests; e2e not run):
+
+- **R1:** `82e175d`. The saved rate now goes through `applyBaseRates`, and a unit test checks
+  `infoExchanges`.
+- **R2:** `2a16023`. The comment was moved back to the degraded-fetch alert.
+- **R3:** `8e4f3f5`. `fetchWithRetry` was deleted, and its tests now run the same core
+  through `fetchTextNoCache`.
+
 ## Details
 
 ### R1 — the saved-rate fallback is not mirrored into `infoExchanges` (Low, Reasoned)
