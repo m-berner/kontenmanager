@@ -24,7 +24,6 @@ import {
     fetchTextNoCache,
     fetchTextWithCacheFollowRedirect,
     fetchWithCache,
-    fetchWithRetry,
     parseHTML
 } from "@/adapters/driven/fetch/httpClient";
 import {ardFetcher, sanitizeArdDetailUrlFromOnclick} from "@/adapters/driven/fetch/providers/ard";
@@ -58,20 +57,19 @@ const FX = {
 
 /**
  * Budget for the whole connectivity probe. Deliberately far below
- * `fetchWithRetry`'s 30 s: this answers a decorative status icon that renders as
+ * the HTTP client's 30 s: this answers a decorative status icon that renders as
  * "no connection" while it waits, so a slow answer is worse than a wrong one.
  */
 const CONNECTIVITY_PROBE_TIMEOUT_MS = 5_000;
 
 export type FetchAdapter = ReturnType<typeof createFetchAdapter>;
 
-export {clearCache, fetchWithRetry, getCache, getCacheStats, setCache};
+export {clearCache, getCache, getCacheStats, setCache};
 export {fetchTextWithCacheFollowRedirect, fetchWithCache, parseHTML};
 export {sanitizeArdDetailUrlFromOnclick};
 
 export function createFetchAdapter() {
     return {
-        fetchWithRetry,
         fetchWithCache,
         parseHTML,
         fetchCompanyData,
@@ -316,8 +314,8 @@ export async function fetchDateData(
                 //
                 // The caller's own signal is the whole test, and it is exact
                 // rather than approximate. The network call on this path goes
-                // through `fetchTextNoCache`, which shares `fetchWithRetry`'s
-                // core (`fetchAndRead`); that rethrows a raw AbortError in
+                // through `fetchTextNoCache`, which runs on the HTTP
+                // client's core (`fetchAndRead`); that rethrows a raw AbortError in
                 // one case only: `controller.signal.aborted && reason !==
                 // timeoutReason`, i.e. caller cancellation. Its own 30 s
                 // timeout aborts the INTERNAL controller with an AppError
@@ -444,18 +442,18 @@ export async function fetchIndexData(
  * Tests internet connectivity by attempting to reach a known endpoint.
  *
  * **Any HTTP response means we are online — including a rejection.** This used
- * to go through `fetchWithRetry` and return `response.ok`, which conflated two
+ * to go through the retrying HTTP client and return `response.ok`, which conflated two
  * different facts: "there is no internet" and "that one server refused us".
  * The probe's first target, finanzen.net, sat behind Akamai bot protection and
  * answered an extension's fetch (no site cookies, a `moz-extension://` origin)
- * with a flat `403 Forbidden` on every path. `fetchWithRetry` treats 403 as
+ * with a flat `403 Forbidden` on every path. That client treats 403 as
  * final, threw, and TitleBar showed the "disconnected" icon permanently to a
  * user whose connection was fine. A 403 is
  * proof of connectivity: the packets reached Akamai and came back. Only a
  * request that never completes at all — DNS failure, no route, timeout — says
  * anything about the network.
  *
- * `fetchWithRetry` is bypassed for the same reason: its retry ladder exists to
+ * The retrying client is bypassed for the same reason: its retry ladder exists to
  * turn a flaky request into a good response, and this probe does not need a good
  * response. Retrying a 403 three times over 3 s only delays the answer.
  *

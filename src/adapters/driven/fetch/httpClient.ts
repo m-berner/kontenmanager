@@ -93,33 +93,14 @@ function acquireHostSlot(host: string, signal: AbortSignal): Promise<() => void>
 }
 
 /**
- * Performs a fetch request with automatic retries on failure.
- * Includes 30-second timeout and exponential backoff between attempts.
+ * The retry/timeout core of every fetch: retries 429/5xx with backoff, keeps a
+ * 30 s budget for the whole call, and runs `read` on the successful response
+ * INSIDE that timeout and the caller-abort protection.
  *
- * @param url - The URL to fetch
- * @param options - Optional fetch configuration
- * @param maxRetries - Maximum retry attempts (default: 3)
- * @returns Response object from successful fetch
- * @throws {@link AppError} When all retry attempts fail
- */
-export async function fetchWithRetry(
-    url: string,
-    options: RequestInit = {},
-    maxRetries = 3
-): Promise<Response> {
-    return fetchAndRead(url, options, maxRetries, async (response) => response);
-}
-
-/**
- * The retry/timeout core of `fetchWithRetry`, which also runs `read` on the
- * successful response INSIDE the timeout and caller-abort protection.
- *
- * `fetchWithRetry` cleared its 30 s timer and removed the caller-abort
- * listener as soon as the headers arrived, and the callers then read the body
- * with neither: a provider that sent headers and stalled the body left that
- * request, and the whole Promise.all/allSettled around it, pending forever,
- * out of reach of CompanyContent's abort. Reading the body here keeps both in
- * force until the text is in.
+ * `read` must consume the body. Returning the bare `Response` would let the
+ * caller read it after the timer and abort listener are gone: a provider that
+ * sends headers and stalls the body would then leave the request, and the
+ * Promise.all/allSettled around it, pending forever.
  */
 async function fetchAndRead<T>(
     url: string,
@@ -234,7 +215,7 @@ async function fetchAndRead<T>(
 
 /**
  * Fetches a body as text together with its final (post-redirect) URL, with
- * `fetchWithRetry`'s retry/timeout/abort handling kept in force while the body
+ * `fetchAndRead`'s retry/timeout/abort handling kept in force while the body
  * is read — and deliberately WITHOUT caching it.
  *
  * For large pages a caller reduces to a few values (onvista's ~700 KB stock

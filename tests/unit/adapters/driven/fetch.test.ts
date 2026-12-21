@@ -6,6 +6,7 @@
 
 import {beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 import {createFetchAdapter, parseOnvistaDates, sanitizeArdDetailUrlFromOnclick} from "@/adapters/driven/fetchAdapter";
+import {fetchTextNoCache} from "@/adapters/driven/fetch/httpClient";
 import {isAppError} from "@/domain/errors";
 import {BROWSER_STORAGE, CACHE_POLICY} from "@/domain/constants";
 
@@ -26,15 +27,15 @@ describe("FetchService", () => {
         fetchAdapter.clearCache();
     });
 
-    describe("fetchWithRetry", () => {
+    describe("fetchTextNoCache retries and timeout", () => {
         it("should return response immediately when request succeeds", async () => {
             const fetchMock = vi
                 .spyOn(globalThis, "fetch")
                 .mockResolvedValue(new Response("ok", {status: 200}));
 
-            const response = await fetchAdapter.fetchWithRetry("https://example.test");
+            const result = await fetchTextNoCache("https://example.test");
 
-            expect(response.ok).toBe(true);
+            expect(result.text).toBe("ok");
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
@@ -44,9 +45,9 @@ describe("FetchService", () => {
                 .mockResolvedValueOnce(new Response("fail", {status: 500}))
                 .mockResolvedValueOnce(new Response("ok", {status: 200}));
 
-            const response = await fetchAdapter.fetchWithRetry("https://example.test");
+            const result = await fetchTextNoCache("https://example.test");
 
-            expect(response.ok).toBe(true);
+            expect(result.text).toBe("ok");
             expect(fetchMock).toHaveBeenCalledTimes(2);
         });
 
@@ -56,7 +57,7 @@ describe("FetchService", () => {
                 .mockResolvedValue(new Response("missing", {status: 404}));
 
             await expect(
-                fetchAdapter.fetchWithRetry("https://example.test")
+                fetchTextNoCache("https://example.test")
             ).rejects.toSatisfy(isAppError);
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
@@ -89,11 +90,7 @@ describe("FetchService", () => {
 
             const caller = new AbortController();
 
-            const promise = fetchAdapter.fetchWithRetry(
-                "https://example.test",
-                {signal: caller.signal},
-                3
-            );
+            const promise = fetchTextNoCache("https://example.test", {signal: caller.signal});
             // Attach the rejection handler immediately to avoid unhandledRejection
             // warnings while we advance fake timers.
             const assertion = expect(promise).rejects.toSatisfy(isAppError);
@@ -112,7 +109,7 @@ describe("FetchService", () => {
             // already-aborted signal (instant AbortError) while delay() returned
             // immediately via its own aborted-signal fast path — three calls,
             // two of which could never succeed, before throwing the timeout
-            // error anyway. fetchWithRetry now breaks out as soon as the abort
+            // error anyway. fetchAndRead now breaks out as soon as the abort
             // reason is its own timeout.
             //
             // The assertion this test is named for — that the internal timeout
@@ -145,7 +142,7 @@ describe("FetchService", () => {
             controller.abort(new DOMException("Aborted", "AbortError"));
 
             await expect(
-                fetchAdapter.fetchWithRetry("https://example.test", {signal: controller.signal}, 3)
+                fetchTextNoCache("https://example.test", {signal: controller.signal})
             ).rejects.toBeTruthy();
 
             // No attempt at all: the per-host slot is refused before the
@@ -210,7 +207,7 @@ describe("FetchService", () => {
             // The regression this exists for: finanzen.net, the probe's first
             // target, answered the extension's fetch with Akamai's
             // bot-protection 403 on every path.
-            // The probe used to read `response.ok` through `fetchWithRetry`, so
+            // The probe used to read `response.ok` through the retrying client, so
             // a reachable-but-unwelcoming server was indistinguishable from a
             // dead network and TitleBar showed "disconnected" for the whole
             // session. A 403 came back over the wire — that is connectivity.

@@ -7,8 +7,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {
     fetchTextWithCacheFollowRedirect,
+    fetchTextNoCache,
     fetchWithCache,
-    fetchWithRetry,
     MAX_CONCURRENT_PER_HOST,
     parseHTML
 } from "@/adapters/driven/fetch/httpClient";
@@ -33,7 +33,7 @@ describe("httpClient", () => {
         function deferredFetches() {
             const pending: Array<() => void> = [];
             fetchMock.mockImplementation(() => new Promise<Response>((resolve) => {
-                pending.push(() => resolve({ok: true, status: 200} as Response));
+                pending.push(() => resolve({ok: true, status: 200, text: async () => ""} as Response));
             }));
             return pending;
         }
@@ -41,7 +41,7 @@ describe("httpClient", () => {
         it(`runs at most ${MAX_CONCURRENT_PER_HOST} requests to one host at a time`, async () => {
             const pending = deferredFetches();
             const calls = Array.from({length: MAX_CONCURRENT_PER_HOST + 2}, (_, i) =>
-                fetchWithRetry(`https://one.example/${i}`));
+                fetchTextNoCache(`https://one.example/${i}`));
             await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST));
 
             pending[0]?.();
@@ -56,8 +56,8 @@ describe("httpClient", () => {
         it("does not limit one host by another host's requests", async () => {
             const pending = deferredFetches();
             const calls = Array.from({length: MAX_CONCURRENT_PER_HOST}, (_, i) =>
-                fetchWithRetry(`https://one.example/${i}`));
-            calls.push(fetchWithRetry("https://two.example/"));
+                fetchTextNoCache(`https://one.example/${i}`));
+            calls.push(fetchTextNoCache("https://two.example/"));
 
             await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST + 1));
             pending.forEach((resolve) => resolve());
@@ -67,9 +67,9 @@ describe("httpClient", () => {
         it("drops a waiting request on abort without ever fetching it", async () => {
             const pending = deferredFetches();
             const busy = Array.from({length: MAX_CONCURRENT_PER_HOST}, (_, i) =>
-                fetchWithRetry(`https://one.example/${i}`));
+                fetchTextNoCache(`https://one.example/${i}`));
             const controller = new AbortController();
-            const waiting = fetchWithRetry("https://one.example/late", {signal: controller.signal});
+            const waiting = fetchTextNoCache("https://one.example/late", {signal: controller.signal});
             await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT_PER_HOST));
 
             controller.abort(new DOMException("Aborted", "AbortError"));
@@ -91,13 +91,13 @@ describe("httpClient", () => {
             fetchMock.mockImplementation((_url: string, opts: RequestInit) => new Promise<Response>((resolve, reject) => {
                 const signal = opts.signal as AbortSignal;
                 signal.addEventListener("abort", () => reject(signal.reason), {once: true});
-                pending.push(() => resolve({ok: true, status: 200} as Response));
+                pending.push(() => resolve({ok: true, status: 200, text: async () => ""} as Response));
             }));
             // The busy requests got their slots at once, so they do time out;
             // settled up front so those rejections are handled.
             const busy = Promise.allSettled(Array.from({length: MAX_CONCURRENT_PER_HOST}, (_, i) =>
-                fetchWithRetry(`https://one.example/${i}`, {}, 1)));
-            const waiting = fetchWithRetry("https://one.example/late", {}, 1);
+                fetchTextNoCache(`https://one.example/${i}`)));
+            const waiting = fetchTextNoCache("https://one.example/late");
             let waitingSettled = false;
             void waiting.then(() => {
                 waitingSettled = true;
@@ -113,25 +113,25 @@ describe("httpClient", () => {
             expect(waitingSettled).toBe(false);
 
             pending.forEach((resolve) => resolve());
-            await expect(waiting).resolves.toMatchObject({ok: true});
+            await expect(waiting).resolves.toMatchObject({text: ""});
             await busy;
         });
     });
 
-    describe("fetchWithRetry", () => {
+    describe("fetchTextNoCache retries and timeout", () => {
         it("returns the response on the first successful attempt", async () => {
-            fetchMock.mockResolvedValue({ok: true, status: 200} as Response);
+            fetchMock.mockResolvedValue({ok: true, status: 200, text: async () => ""} as Response);
 
-            const response = await fetchWithRetry("https://example.com");
+            const result = await fetchTextNoCache("https://example.com");
 
-            expect(response.ok).toBe(true);
+            expect(result.text).toBe("");
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
         it("does not retry a non-retryable 4xx response and rejects", async () => {
             fetchMock.mockResolvedValue({ok: false, status: 404} as Response);
 
-            await expect(fetchWithRetry("https://example.com", {}, 3)).rejects.toThrow();
+            await expect(fetchTextNoCache("https://example.com")).rejects.toThrow();
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
@@ -139,13 +139,13 @@ describe("httpClient", () => {
             vi.useFakeTimers();
             fetchMock
                 .mockResolvedValueOnce({ok: false, status: 503} as Response)
-                .mockResolvedValueOnce({ok: true, status: 200} as Response);
+                .mockResolvedValueOnce({ok: true, status: 200, text: async () => ""} as Response);
 
-            const promise = fetchWithRetry("https://example.com", {}, 3);
+            const promise = fetchTextNoCache("https://example.com");
             await vi.advanceTimersByTimeAsync(1000);
-            const response = await promise;
+            const result = await promise;
 
-            expect(response.ok).toBe(true);
+            expect(result.text).toBe("");
             expect(fetchMock).toHaveBeenCalledTimes(2);
         });
 
@@ -153,12 +153,13 @@ describe("httpClient", () => {
             vi.useFakeTimers();
             fetchMock.mockResolvedValue({ok: false, status: 500} as Response);
 
-            const promise = fetchWithRetry("https://example.com", {}, 2);
+            const promise = fetchTextNoCache("https://example.com");
             const expectation = expect(promise).rejects.toThrow();
-            await vi.advanceTimersByTimeAsync(1000);
+            // Backoff of 1 s, then 2 s, between the three attempts.
+            await vi.advanceTimersByTimeAsync(3000);
 
             await expectation;
-            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(fetchMock).toHaveBeenCalledTimes(3);
         });
 
         it("stops immediately without retrying when the caller's signal is already aborted", async () => {
@@ -167,7 +168,7 @@ describe("httpClient", () => {
             fetchMock.mockRejectedValue(new Error("aborted"));
 
             await expect(
-                fetchWithRetry("https://example.com", {signal: controller.signal}, 3)
+                fetchTextNoCache("https://example.com", {signal: controller.signal})
             ).rejects.toThrow();
             // Not even one attempt: the per-host slot is refused before the
             // network call when the signal is already aborted.
@@ -188,7 +189,7 @@ describe("httpClient", () => {
                     })
             );
 
-            const promise = fetchWithRetry("https://example.com", {}, 1);
+            const promise = fetchTextNoCache("https://example.com");
             const expectation = expect(promise).rejects.toThrow();
             await vi.advanceTimersByTimeAsync(30_000);
 

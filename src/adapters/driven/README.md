@@ -58,8 +58,8 @@ Thin orchestrator for all external network requests. Provider-specific scraping 
   index levels (see `/src/README.md`'s "Fetch Adapter & Online Data" section), a different shape (name/value pairs,
   no currency conversion) than the four quote fetchers. `ecb.ts` reads the ECB's daily euro reference rates, the
   fallback FX source when fx-rate.net fails (see `/src/README.md`'s currency section).
-- **HTTP utilities** (`fetch/httpClient.ts`): `fetchWithRetry` (timeout + exponential backoff), `fetchWithCache`,
-  `fetchTextWithCacheFollowRedirect`, `parseHTML`.
+- **HTTP utilities** (`fetch/httpClient.ts`): `fetchWithCache`, `fetchTextNoCache` and
+  `fetchTextWithCacheFollowRedirect` (each with a timeout and exponential backoff), `parseHTML`.
 - **Cache** (`fetch/httpCache.ts`): In-memory TTL cache shared across all providers.
 - **Shared helpers** (`fetch/providerUtils.ts`): Constants (`DEFAULT_VALUE`, `DEFAULT_CURRENCY`,
   `DEFAULT_CURRENCY_SYMBOL`) and pure helpers (`detectCurrency`, `calculateMidQuote`) used across
@@ -120,7 +120,7 @@ handling.
 - `appAdapter.ts`: AppAdapter, AppAdapterDeps, AppStores, createAppAdapter
 - `browserAdapter.ts`: BrowserAdapter, createBrowserAdapter
 - `faviconAdapter.ts`: FaviconAdapter, createFaviconAdapter
-- `fetchAdapter.ts`: FetchAdapter, createFetchAdapter, clearCache, fetchWithRetry, getCache, ...
+- `fetchAdapter.ts`: FetchAdapter, createFetchAdapter, clearCache, getCache, ...
 - `importExportAdapter.ts`: validateBackupData, readJsonFile, stringifyDatabase, verifyExportIntegrity,
   createImportExportAdapter, ...
 - `storageAdapter.ts`: storageAdapter
