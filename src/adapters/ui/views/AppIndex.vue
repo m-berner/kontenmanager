@@ -351,11 +351,6 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
   <v-app :flat="true">
     <template v-if="isInitialized">
       <!--
-        Non-critical: the app works without market data, so this informs rather
-        than blocks. Closable, because a user who has read it once should not
-        keep being told for the rest of the session.
-      -->
-      <!--
         Without a host permission every fetch to that site fails, so this asks
         for it. The grant button must stay a direct click handler: Firefox shows
         the permission prompt only from user input.
@@ -380,6 +375,11 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
           </v-btn>
         </template>
       </v-alert>
+      <!--
+        Non-critical: the app works without market data, so this informs rather
+        than blocks. Closable, because a user who has read it once should not
+        keep being told for the rest of the session.
+      -->
       <v-alert
           v-if="degradedFetch.length > 0 && !degradedDismissed"
           :text="degradedText"
