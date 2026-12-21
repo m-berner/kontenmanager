@@ -474,9 +474,11 @@ export function createAppAdapter(deps: AppAdapterDeps) {
 
         // Then the rate saved from an earlier fetch of the same pair, if
         // recent enough. Same pair only, so it is always the right currency.
+        // Through `applyBaseRates` like the ECB rate, so the InfoBar shows the
+        // rate every quote is converted with.
         const saved = fallbackFxRates(lastFxRates, missing, now, CACHE_POLICY.FX_LAST_GOOD_MAX_AGE_MS);
         if (saved.length > 0) {
-            processExchangeBase(stores.runtime, saved.map(({key, value}) => ({key, value})));
+            applyBaseRates(stores, saved.map(({key, value}) => ({key, value})));
             // The older of the two, so the banner never understates the age.
             fallback = {source: "saved", asOf: Math.min(...saved.map((entry) => entry.at))};
             log("SERVICES app", {phase: "applyBaseExchangeResult", saved}, "warn");

@@ -291,6 +291,8 @@ describe("appAdapter", () => {
             await adapter.initializeApp(stores, {});
 
             expect(stores.runtime.curUsd).toBe(1.08);
+            // Shown in the InfoBar too, as the ECB fallback is.
+            expect(stores.runtime.infoExchanges.get("EURUSD")).toBe(1.08);
             expect(stores.runtime.baseRatesFallback).toEqual({source: "saved", asOf: at});
             // Still a failed fetch: the banner reports it, with the date.
             expect(stores.runtime.baseRatesOk).toBe(false);
