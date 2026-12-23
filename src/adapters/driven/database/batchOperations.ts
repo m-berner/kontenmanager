@@ -14,20 +14,10 @@ import type {TransactionManagerContract} from "@/adapters/driven/database/transa
 /**
  * Fluent builder over a batch of record operations.
  *
- * **Only `executeAtomic` has a production caller.** That one is load-bearing —
- * `databaseAdapter.atomicImport` routes the whole backup import through it. The
- * builder below (and `batchService.createBuilder`, `databaseAdapter.batch()`,
- * `databaseAdapter.batchOperations()`) is reached only from tests.
- *
- * Like `healthChecker`, a deliberately complete surface, not dead code left by
- * a refactor. `execute()`'s
- * concurrent-queue/`reset()` analysis is likewise deliberate — it is what the
- * class would need the day something outside a test instantiates it, and it is
- * cheaper to keep correct than to re-establish later.
- *
- * If it is still test-only at the next major cleanup, the question to ask is
- * whether `atomicImport` wants to be expressed through it — that is the one
- * production flow whose shape it matches.
+ * **Only `executeAtomic` has a production caller**: `databaseAdapter.atomicImport` routes the whole
+ * backup import through it. The builder below (and `batchService.createBuilder`,
+ * `databaseAdapter.batch()`, `databaseAdapter.batchOperations()`) is reached only from tests, and is
+ * kept on purpose, like `healthChecker`.
  */
 export type BatchOperationBuilder = {
     add: (_storeName: ValidStoreNameType, _operation: RecordOperation) => BatchOperationBuilder;
@@ -241,16 +231,13 @@ function createBatchOperationBuilder(service: Pick<BatchServiceContract, "execut
     }
 
     async function execute(): Promise<void> {
-        // Snapshot (clone, not reference) each store's operations so a
-        // concurrent add()/insert()/etc. call made while this execute() is
-        // still awaiting doesn't get swept into the in-flight batch.
+        // Snapshot (clone, not reference) each store's operations, so an add()/insert() made while
+        // this execute() is still awaiting isn't swept into the batch.
         //
-        // `queue` keeps the *original* array alongside the clone. Everything
-        // that appends does so in place (`ensureOperations().push(...)`), so the
-        // array object stays identical for the lifetime of a store's queue — and
-        // is replaced only by `reset()`, which clears the map, or by the
-        // `descriptors.set(...)` below. That makes identity the exact test for
-        // "is this still the queue we executed from"; see the drop check below.
+        // `queue` keeps the *original* array alongside the clone. Appending happens in place, so that
+        // array stays identical until `reset()` or the `descriptors.set(...)` below replaces it. Its
+        // identity therefore tells whether this is still the queue we executed from; see the drop
+        // check below.
         const entries = Array.from(descriptors.entries()).map(
             ([storeName, operations]) => ({storeName, queue: operations, executed: [...operations]})
         );
@@ -265,12 +252,9 @@ function createBatchOperationBuilder(service: Pick<BatchServiceContract, "execut
             const current = descriptors.get(storeName);
             if (!current) continue;
 
-            // A `reset()` during await dropped the array we executed from;
-            // anything queued afterward landed in a *fresh* one, whose first
-            // `executed.length` entries are new operations, not the ones just
-            // executed. Slicing them off silently discarded them — the exact
-            // opposite of the contract the comment above states. Leave a queue
-            // we do not recognize completely alone.
+            // A `reset()` during await dropped the array we executed from. Anything queued afterward
+            // is in a *fresh* one, whose first entries are new operations, not the ones just executed.
+            // Leave a queue we do not recognize completely alone.
             if (current !== queue) continue;
 
             const remaining = current.slice(executed.length);

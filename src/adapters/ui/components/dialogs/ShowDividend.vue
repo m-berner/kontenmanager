@@ -49,19 +49,10 @@ log("COMPONENTS DIALOGS ShowDividend: setup");
           <template v-slot:[`item`]="{ item }">
             <tr class="table-row">
               <td class="d-none">{{ item.id }}</td>
-              <!--
-                `item.year` is the booking's raw cExDate string. Passing a string
-                straight to d() routes it through @intlify's parseDateTimeArgs,
-                which THROWS (INVALID_ISO_DATE_ARGUMENT) rather than degrading when
-                the value isn't a parseable ISO date. And validateBooking's
-                normalizeDate() deliberately yields "" for a missing/malformed date
-                (its "don't silently mutate data to today" fallback), which is
-                reachable by importing a backup whose dividend row has no ex-date.
-                That threw inside the render function and took the whole dialog out.
-                Guard first, then hand d() a real Date. Note that utcDate("") returns
-                an Invalid Date, and Intl.DateTimeFormat.format() throws RangeError on
-                that too, so converting alone is not enough.
-              -->
+              <!-- `item.year` is the booking's raw cExDate string, which is "" when an imported dividend
+                   has no ex-date. d() THROWS for a string that isn't an ISO date, and
+                   Intl.DateTimeFormat.format() throws for an Invalid Date too, which would take the
+                   whole dialog out. So guard first, then hand d() a real Date. -->
               <td>
                 <template v-if="isValidISODate(item.exDate)">
                   {{ d(utcDate(item.exDate), "short") }}

@@ -63,10 +63,8 @@ export function createBookingRepository(transactionManager: TransactionManagerCo
      * Counts bookings for an account
      */
     async function countByAccount(accountId: number): Promise<number> {
-        // Counts through the index instead of materializing every row via
-        // `findByAccount(...).length` — see `baseRepository.countBy`. This is
-        // the repository where it matters most: an account's booking history is
-        // the largest collection in the database.
+        // Counts through the index instead of materializing every row; see `baseRepository.countBy`.
+        // An account's bookings are the largest collection in the database.
         return base.countBy("cAccountNumberID", accountId);
     }
 

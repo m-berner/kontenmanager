@@ -82,24 +82,16 @@ export async function deleteBookingTypeUsecase(
         return {status: "not_allowed"};
     }
 
-    // A Buy/Sell/Dividend type must stay resolvable for as long as the account
-    // is depot-enabled — the mirror image of updateBookingTypeUsecase's
-    // roleConflict guard, which exists because `resolveTypeIdByRole`
-    // (domain/logic.ts) has to find exactly one type per role.
+    // A Buy/Sell/Dividend type must stay resolvable for as long as the account is depot-enabled:
+    // `resolveTypeIdByRole` (domain/logic.ts) has to find exactly one type per role. The mirror image
+    // of updateBookingTypeUsecase's roleConflict guard.
     //
-    // Without this, the account's Buy type could be deleted whenever no booking
-    // referenced it yet — precisely the state a freshly created depot account is
-    // in — and `resolveTypeIdByRole` would then return `undefined`. So
-    // `bookingFieldsForRole(...).stock` is false for every remaining type
-    // and BookingForm hides the stock picker and the count field outright. The
-    // account still advertises itself as depot-enabled while no purchase can be
-    // recorded anymore, and nothing tells the user why. Recovery existed but
-    // was undiscoverable: the add dialog has no role control, so a re-created
-    // type is always `other`; only toggling `withDepot` off and on again
-    // re-runs `createDefaultBookingTypes`.
+    // Without its Buy type an account cannot record a purchase: BookingForm hides the stock picker and
+    // the count field. And the user could not repair it, because the add dialog has no role control
+    // and only creates `other` types.
     //
-    // `canDelete` is left as-is and checked first: "bookings are assigned" is
-    // the more specific answer when both apply.
+    // `canDelete` is checked first: "bookings are assigned" is the more specific answer when both
+    // apply.
     const bookingType = await deps.repositories.bookingTypes.findById(input.bookingTypeId);
     if (bookingType && bookingType.cRole !== BOOKING_TYPE_ROLE.OTHER) {
         return {status: "roleProtected"};
@@ -122,18 +114,13 @@ export async function updateBookingTypeUsecase(
         return {status: "duplicate"};
     }
 
-    // A Buy/Sell/Dividend role must stay unique per account - resolveTypeIdByRole
-    // (domain/logic.ts) only ever resolves the first match, so a second same-role
-    // type would silently drop bookings recorded under it from portfolio/invest/
-    // dividend totals. "other" is excluded since multiple custom types are fine.
+    // A Buy/Sell/Dividend role must stay unique per account - resolveTypeIdByRole (domain/logic.ts)
+    // only ever resolves the first match, so a second same-role type would silently drop bookings
+    // recorded under it from portfolio/invest/ dividend totals. "other" is excluded since multiple
+    // custom types are fine.
     //
-    // Read from the repository rather than `deps.records.bookingTypes.items`,
-    // for the same reason `updateAccountUsecase`'s `existingRoles` is: the store
-    // holds only the **active** account's booking types, so filtering it by
-    // `cAccountNumberID` reads as account-agnostic while being correct only when
-    // the account happens to be the active one. That was true for today's sole
-    // caller and asserted nowhere. `findByAccount` is account-scoped by
-    // construction.
+    // Read from the repository rather than `deps.records.bookingTypes.items`: the store holds only the
+    // **active** account's booking types.
     const sameAccountTypes = await deps.repositories.bookingTypes.findByAccount(
         input.bookingType.cAccountNumberID
     );
@@ -146,16 +133,11 @@ export async function updateBookingTypeUsecase(
         }
     }
 
-    // A type's role is fixed once stored — the update counterpart of
-    // deleteBookingTypeUsecase's `roleProtected` guard. Re-roling the account's
-    // Buy type to "other" dropped every buy from the holdings, so all later
-    // sells read as oversold and export then refused the account (no
-    // findOversoldStocks check runs here, unlike save/delete/import/export);
-    // it also left the account with no resolvable Buy type, the very state the
-    // delete guard prevents. The other direction ("other" -> a role) silently
-    // pulled that type's bookings into portfolio figures. The dialog has no
-    // role control and copies cRole from the stored record, so the UI never
-    // asks for this; the usecase now refuses it rather than trusting that.
+    // A type's role is fixed once stored, the update counterpart of deleteBookingTypeUsecase's
+    // `roleProtected` guard. Re-roling the account's Buy type to "other" would drop every buy from the
+    // holdings, so all later sells would read as oversold, and leave the account without a Buy type.
+    // The other direction would silently pull that type's bookings into portfolio figures. The dialog
+    // has no role control, so the UI never asks for this.
     const stored = sameAccountTypes.find((bt) => bt.cID === input.bookingType.cID);
     if (stored && stored.cRole !== input.bookingType.cRole) {
         return {status: "roleProtected"};

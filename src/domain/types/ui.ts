@@ -31,17 +31,6 @@ export interface BookingFormData {
     debit: number;
     description: string;
     count: number;
-    // `bookingTypeId` and `accountTypeId` were declared here and never read.
-    // `createBookingFormManager` seeded them to 0 and `UpdateBooking` populated
-    // them when pre-filling an edit, but `mapBookingFormToDb` takes the booking
-    // type from `selected` and the account from its `accountId` parameter. Both
-    // were redundant copies of state that lives elsewhere, and the naming
-    // inverted the truth — `bookingTypeId` read as the canonical field while
-    // `selected` read like transient UI state. So a future edit that set
-    // `bookingTypeId` and expected it to persist would have silently lost the
-    // change. Only a separate `bookingFormData.selected = …` line in
-    // `UpdateBooking`, one line above the `Object.assign` that set the dead
-    // field, kept the two from being confused.
     stockId: number;
     soliCredit: number;
     soliDebit: number;

@@ -36,11 +36,8 @@ export type AccountSwitchDeps = {
 };
 
 /**
- * Display label for an account in the switcher, degrading gracefully. Using
- * `cIban` directly as the item title rendered an empty,
- * unselectable-looking row for a blank IBAN — and blank is explicitly
- * reachable: `initializeRecords` normalizes a missing one to `""`, and the
- * import path strips blank IBANs entirely (stripBlankAccountIban).
+ * Display label for an account in the switcher, degrading gracefully: the IBAN may be blank (see
+ * `AccountDb.cIban`), which would give an empty, unselectable-looking row.
  */
 export function accountSwitcherLabel(account: Pick<AccountDb, "cID" | "cIban" | "cSwift">): string {
     return account.cIban?.trim() || account.cSwift?.trim() || `#${account.cID}`;
@@ -62,22 +59,12 @@ export function useAccountSwitch(deps: AccountSwitchDeps) {
     /**
      * The account id to revert to when a switch fails partway.
      *
-     * Read once at setup and thereafter updated only on a fully successful switch —
-     * which left it stale, because `settings.activeAccountId` has **three other
-     * writers**, none of which touched it: the cross-context storage listener
-     * (`stores/settings.ts` `applyStorageChange`, when the options page changes it),
-     * `importDatabaseUsecase` via `setActiveAccountIdPersisted`, and
-     * `useImportDialog`'s rollback path. If the active account changed through any
-     * of those while this component stayed mounted and the user then attempted a
-     * switch that failed at `setStorage`, the revert restored the account from
-     * component setup — not the one that was actually active — silently moving the
-     * user to a *third* account and re-hydrating the stores to match.
+     * `settings.activeAccountId` has other writers too: the cross-context storage listener,
+     * `importDatabaseUsecase` and `useImportDialog`'s rollback. The watcher below follows them, or a
+     * failed switch would revert to an account that is not the one last active.
      *
-     * The watcher below closes that. `switchInFlight` is what makes it safe: during
-     * a switch the v-model has already applied the optimistic new id, and adopting
-     * that as the revert target would defeat the whole mechanism. Outside a switch,
-     * any change is by definition someone else's confirmed write, so following it is
-     * exactly right.
+     * `switchInFlight` keeps it from following this composable's own switch: the v-model has already
+     * applied the new id then, and adopting that as the revert target would defeat the mechanism.
      */
     let lastConfirmedAccountId = settings.activeAccountId;
     let switchInFlight = 0;

@@ -104,14 +104,9 @@ export function validateBooking(data: unknown): BookingDb {
         cID: Number(raw.cID ?? 0),
         cBookDate: normalizeDate(raw.cBookDate),
         cExDate: normalizeDate(raw.cExDate),
-        // Rounded to 2 decimals here, not inside normalizeAmount: that helper
-        // also normalizes cCount below, which is a share count, not a
-        // currency amount, and must keep whatever precision it's given
-        // (fractional fund shares). Rounding only the money fields closes the
-        // import path for an unrounded amount (e.g. a hand-edited backup)
-        // the same way CurrencyInput.vue's parseCurrency
-        // now closes the form-entry path — this is the single point both
-        // paths funnel through before a booking reaches the DB or the store.
+        // Rounded to 2 decimals here, not inside normalizeAmount: that helper also normalizes cCount
+        // below, a share count that must keep its precision (fractional fund shares). Both the form
+        // and the import pass through here before a booking reaches the DB or the store.
         cDebit: round2(normalizeAmount(raw.cDebit)),
         cCredit: round2(normalizeAmount(raw.cCredit)),
         cDescription: normalizeString(raw.cDescription),

@@ -77,14 +77,12 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
             if (!text) continue;
             const lower = text.toLowerCase();
 
-            // "52" only as the start of a "52 Wochen"/"52W"/"52-Wochen" label.
-            // A bare `\b52\b` also matched a VALUE token, so a day-range row
-            // such as "Tageshoch 52,30" (the comma is a word boundary) passed
-            // as yearish and its day high/low was stored as the 52-week range.
+            // "52" only as the start of a "52 Wochen"/"52W"/"52-Wochen" label. A bare `\b52\b` also
+            // matches a VALUE such as "Tageshoch 52,30" (the comma is a word boundary), which would
+            // store a day high as the 52-week range.
             //
-            // "jahr" with no trailing boundary, so the compound labels
-            // "Jahreshoch"/"Jahrestief" count as well; `\bjahr\b` matched
-            // only a standalone "Jahr".
+            // "jahr" with no trailing boundary, so the compound labels "Jahreshoch"/"Jahrestief" count
+            // as well.
             const isYearish = /\b52[\s-]*w|\bjahr|\b1\s*j\b/i.test(text);
             if (!isYearish) continue;
 
@@ -97,10 +95,9 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
             }
         }
 
-        // Require BOTH sides before accepting this tier. An `||` here returned
-        // as soon as either matched, leaving the other at DEFAULT_VALUE ("0")
-        // and skipping the fallbacks below that might have found it — which the
-        // UI then rendered as a real 52-week low/high of 0,00 €.
+        // Require BOTH sides before accepting this tier. With only one, the fallbacks below could
+        // still find the other, which would otherwise stay "0" and be shown as a real 52-week low/high
+        // of 0,00 €.
         if (min !== DEFAULT_VALUE && max !== DEFAULT_VALUE) {
             return {min, max};
         }
@@ -122,14 +119,9 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
                 const cell = row.querySelectorAll("td")[cellIdx];
                 const cellText = cell?.textContent?.trim();
                 if (!cellText) continue;
-                // extractLastNumber, NOT the raw cell text — same as tier 1
-                // above, and for the same reason: these "Statistiken" cells
-                // carry a leading percentage change before the price (e.g.
-                // "+12,5 % 123,45"). The raw string then flows through
-                // normalizeNumber -> toNumber, which takes the FIRST number, so
-                // the percentage silently became the 52-week high and was
-                // rendered as a currency amount. Tier 2 was added after tier 1
-                // and did not adopt its extractor.
+                // extractLastNumber, NOT the raw cell text, as in tier 1 above: these cells carry a
+                // leading percentage change before the price ("+12,5 % 123,45"), and toNumber takes
+                // the FIRST number, so the percentage would become the 52-week high.
                 const candidate = extractLastNumber(cellText);
                 if (candidate === DEFAULT_VALUE) continue;
                 if (rowLabel.includes("hoch")) max = candidate;
@@ -164,23 +156,10 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
         const maxCells = tableRows[4].querySelectorAll("td");
         const minCells = tableRows[5].querySelectorAll("td");
 
-        // Both protections tiers 1 and 2 carry, which this tier lacked —
-        // copied from `acheck.extractAcheckMinMax`'s third tier, which already
-        // has them (its both-sides gate is even annotated as "matching goyax's
-        // equivalent gate"; the reconciliation stopped short of tier 3 here).
-        //
-        // `extractLastNumber` rather than the raw cell text: these cells carry a
-        // leading percentage change before the price ("+12,5 % 123,45"), and the
-        // raw string flows through `normalizeNumber -> toNumber`, which takes the
-        // FIRST number — so the percentage became the 52-week high and was
-        // rendered as a currency amount. That is the exact bug tier 2's own
-        // comment records being retrofitted.
-        //
-        // Filling in only what is still missing rather than assigning both
-        // unconditionally: overwriting a side the label scans above DID find
-        // with this tier's DEFAULT_VALUE would turn the stricter gates into a
-        // regression, and returning one side populated with the other at "0"
-        // rendered a real-looking 52-week low/high of 0,00 €.
+        // Same protections as tiers 1 and 2: `extractLastNumber`, because of the leading percentage
+        // change, and only sides still missing are filled in, so a side found above is never
+        // overwritten with DEFAULT_VALUE. Both sides are required, because one real side next to a "0"
+        // would be shown as a real-looking 52-week low or high of 0,00 €.
         if (max === DEFAULT_VALUE) {
             max = extractLastNumber(maxCells[3]?.textContent?.trim() ?? "");
         }

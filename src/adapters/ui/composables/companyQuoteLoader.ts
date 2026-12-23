@@ -97,19 +97,15 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
     /**
      * Ids of the rows the table is actually rendering right now.
      *
-     * Tracked because `cCompany` and `mPortfolio` are sortable
-     * (createCompanyHeaders), so Vuetify paginates its own sorted view and a
-     * positional slice of `portfolio.active` stops matching what the user sees
-     * the moment they sort.
+     * Tracked because `cCompany` and `mPortfolio` are sortable (createCompanyHeaders): Vuetify
+     * paginates its own sorted view, so a positional slice of `portfolio.active` does not match what
+     * the user sees after sorting.
      */
     let renderedStockIds: number[] = [];
 
     /**
-     * Whether `onCurrentItems` has already seen an emit.
-     *
-     * Says what "is this the first render?" means, instead of inferring it from
-     * `renderedStockIds` having been empty — which is also true after any emit
-     * that rendered zero rows. See the note in `onCurrentItems`.
+     * Whether `onCurrentItems` has already seen an emit. Not the same as an empty `renderedStockIds`,
+     * which is also what an emit with zero rows leaves behind. See the note in `onCurrentItems`.
      */
     let hasLoadedOnce = false;
 
@@ -140,19 +136,16 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
     };
 
     /**
-     * Fetches quotes for every holding page's stocks that aren't fresh
-     * (`planHoldingSweep` decides which), under the sweep's own controller; a
-     * newer sweep supersedes an older one. The pages are fetched in parallel.
+     * Fetches quotes for every holding page's stocks that aren't fresh (`planHoldingSweep` decides
+     * which), under the sweep's own controller; a newer sweep supersedes an older one. The pages are
+     * fetched in parallel.
      *
-     * From page 1, not from the remembered `runtime.stocksPage`, and with no
-     * gate on that page: the value outlives the view, while `records.init`
-     * (account switch, import, reset) re-seeds every quote with 0. Starting at
-     * a remembered page 2 left page 1 — the largest holdings, `portfolio.active`
-     * sorts by holding size — unquoted, and the depot chip without them.
+     * Always from page 1, not from the remembered `runtime.stocksPage`: that value outlives the view,
+     * while `records.init` (account switch, import, reset) re-seeds every quote with 0. Starting at
+     * page 2 would leave page 1, the largest holdings, without quotes and out of the depot total.
      *
-     * The pages are positional slices of `portfolio.active`, the table's pages
-     * only while it is unsorted — which is why `onCurrentItems` owns refetching
-     * the rows actually on screen.
+     * The pages are positional slices of `portfolio.active`, the table's pages only while it is
+     * unsorted, which is why `onCurrentItems` owns refetching the rows actually on screen.
      */
     const sweepHoldingPages = async (): Promise<void> => {
         runtime.beginDownload();
@@ -194,30 +187,14 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
 
         renderedStockIds = next;
 
-        // The mount sweep loads every page holding stock, so the first emit
-        // must not double-fetch what it covers. It does NOT cover a page with
-        // no holdings: `runtime.stocksPage` outlives this view, and after an
-        // account switch or import (`records.init` re-seeds every quote with
-        // 0) a remembered watchlist-only page was fetched by neither path and
-        // showed 0 prices. So the first emit fetches the rendered rows the
-        // sweep left out, unless they are still fresh.
+        // The mount sweep loads every page holding stock, so the first emit must not double-fetch what
+        // it covers. It does NOT cover a page with no holdings: `runtime.stocksPage` outlives this
+        // view, so the first page shown can be a watchlist-only one. The first emit therefore fetches
+        // the rendered rows the sweep left out, unless they are still fresh.
         //
-        // Gated on a dedicated `hasLoadedOnce` flag, NOT on
-        // `renderedStockIds.length === 0`. That test derived "is this the first
-        // emit" from the *previous* row set being empty, which is true in two
-        // different situations — and only one of them is the first emit. The
-        // other: the table renders zero rows, so `renderedStockIds` is assigned
-        // `[]` and the handler returns; the next emit brings real rows,
-        // `sameIds` is false so it proceeds, and the flag recomputes as `true`,
-        // returning without fetching. Those rows never got quotes from this path.
-        //
-        // The live trigger is an account whose stocks are ALL faded out —
-        // `portfolio.active` filters `cFadeOut === 0`, so `active` is `[]` — and
-        // the user un-fades one. `FadeInStock` doesn't call `refreshOnlineData`,
-        // and `updateStockUsecase`'s `clearStocksPages()` invalidates the
-        // freshness marker without triggering a fetch, so nothing else covered
-        // it: that stock showed no quote until the user changed page or
-        // refreshed manually.
+        // Gated on `hasLoadedOnce`, NOT on `renderedStockIds.length === 0`, which is also true after
+        // an emit with zero rows. That happens when an account's stocks are ALL faded out and the user
+        // fades one in: nothing else fetches that stock's quote.
         const isFirstEmit = !hasLoadedOnce;
         hasLoadedOnce = true;
         if (next.length === 0) return;
@@ -237,32 +214,27 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
     };
 
     /**
-     * Re-fetches the rendered rows, then sweeps the other holding pages, after
-     * the FX divisors (`runtime.curUsd`/`curEur`) changed while the view stays
-     * mounted. `CompanyContent` calls it from its divisor `watch`, which says
-     * why that trigger is needed at all.
+     * Re-fetches the rendered rows, then sweeps the other holding pages, after the FX divisors
+     * (`runtime.curUsd`/`curEur`) changed while the view stays mounted. `CompanyContent` calls it from
+     * its divisor `watch`, which says why that trigger is needed at all.
      *
-     * Gated the same way `onCurrentItems` gates its own re-fetch: only once the
-     * view has already loaded something: there must be something rendered to
-     * refresh.
+     * Only once the view has already loaded something, like `onCurrentItems`: there must be something
+     * rendered to refresh.
      *
-     * The first load of the rates needs no re-fetch either. The quotes fetched
-     * meanwhile are still waiting for it and are converted with the new
-     * divisors, unless a clear (an edited account currency, a new provider)
-     * took their claims, in which case they will be discarded.
+     * The first load of the rates needs no re-fetch either. The quotes fetched meanwhile are still
+     * waiting for it and are converted with the new divisors, unless a clear (an edited account
+     * currency, a new provider) took their claims, in which case they will be discarded.
      */
     const onDivisorsChanged = async (): Promise<void> => {
         if (!hasLoadedOnce || renderedStockIds.length === 0) return;
         if (runtime.isExternalDataPending && renderedStockIds.every(runtime.isStockClaimed)) return;
 
         const signal = await refreshVisible(renderedStockIds, "curUsdCurEurWatcher");
-        // Every other holding page still carries quotes converted with the old
-        // divisors — or none at all after a provider change away from "none" —
-        // and the depot chip sums them all. Re-fetching only the rows on screen
-        // left that total wrong until each page was visited. Run after the
-        // visible refresh, so the stocks it just marked fresh are skipped rather
-        // than fetched twice; skipped entirely if a newer visible fetch
-        // superseded this one, since that one's own trigger handles the rest.
+        // Every other holding page still carries quotes converted with the old divisors, or none at
+        // all after a provider change away from "none", and the depot chip sums them all. Run after
+        // the visible refresh, so the stocks it just marked fresh are skipped rather than fetched
+        // twice; skipped entirely if a newer visible fetch superseded this one, since that one's own
+        // trigger handles the rest.
         if (!signal.aborted) await sweepHoldingPages();
     };
 

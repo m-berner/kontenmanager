@@ -25,21 +25,13 @@ export function createAccountRepository(transactionManager: TransactionManagerCo
     async function save(data: AccountDb | Omit<AccountDb, "cID">, options = {}): Promise<number> {
         const validated = validateAccount(data);
 
-        // Omit a blank IBAN rather than persisting `""`, mirroring
-        // `stockRepository.save()`'s treatment of blank `cISIN`/`cSymbol`.
-        // `accounts_uk1` is `unique: true` on `cIban` and — unlike the stocks
-        // indexes — is **global**, not account-scoped (migrator.ts), so a stored
-        // `""` collides with every other IBAN-less account across the whole
-        // database. IndexedDB indexes an explicit empty string as a real value
-        // while an absent key is excluded from the index entirely.
+        // Omit a blank IBAN rather than persisting `""`, like `stockRepository.save()` does for a
+        // blank `cISIN`/`cSymbol`. IndexedDB indexes an empty string as a real value but leaves an
+        // absent key out, and `accounts_uk1` is `unique: true` on `cIban` across the **whole**
+        // database, so a second account with a stored `""` would fail with a raw ConstraintError.
         //
-        // `importHelpers.stripBlankAccountIban` already did this for the import
-        // path, on the argument that the live path cannot produce a blank IBAN
-        // because `AccountForm`'s `ibanRules` require a checksum-valid one. That
-        // argument rests entirely on the form: `validateAccount` only *logs a
-        // warning* for an invalid IBAN and returns the record anyway, so any
-        // non-form caller reaching here with `cIban: ""` persisted it and the
-        // second such account failed with a raw ConstraintError.
+        // The form requires a valid IBAN, but `validateAccount` only *logs a warning* for an invalid
+        // one, so a non-form caller can get here with `""`.
         const toPersist: AccountDb = {...validated};
         if (toPersist.cIban?.trim() === "") {
             delete toPersist.cIban;

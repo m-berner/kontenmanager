@@ -20,10 +20,8 @@ export function createExportFilename(prefixIsoDate: string): string {
 }
 
 /**
- * Builds the `sm` block written at the head of every backup.
- *
- * `cVersion` is the manifest version verbatim — see `BackupMetadata.cVersion`
- * for why the previous dot-stripping encode was lossy and unorderable.
+ * Builds the `sm` block written at the head of every backup. `cVersion` is the manifest version
+ * verbatim; see `BackupMetadata.cVersion`.
  */
 export function createExportMetadata(manifestVersion: string): {
     cVersion: string;
@@ -40,16 +38,9 @@ export function createExportMetadata(manifestVersion: string): {
 /**
  * UTF-8 byte length of `data`, counted without materializing the bytes.
  *
- * `new TextEncoder().encode(data).length` returns the same number but allocates
- * a `Uint8Array` as long as the encoded string just to read `.length` off it.
- * This runs on the export path, where the string can approach
- * `MAX_EXPORT_SIZE_KB` (64 MB) and is already held alongside the four record
- * arrays it was serialized from. So the copy is a whole extra buffer at the
- * worst possible moment.
- *
- * (The other full pass on that path, `verifyExportIntegrity`'s `JSON.parse`, is
- * deliberate and stays: reparsing the exact string that will be written is the
- * check, not an accident of implementation.)
+ * `new TextEncoder().encode(data).length` returns the same number but allocates a `Uint8Array` as long
+ * as the encoded string, which can approach `MAX_EXPORT_SIZE_KB` (64 MB), while the string and the
+ * four record arrays are still in memory.
  */
 function utf8ByteLength(text: string): number {
     let bytes = 0;
@@ -85,13 +76,8 @@ export function estimateSizeKb(data: string): number {
 /**
  * Surveys the data about to be exported for dangling references.
  *
- * Runs the shared `findReferentialIssues` rather than its own account-only
- * traversal, so the export now blocks on exactly what the *import* rejects.
- * Previously it checked only `cAccountNumberID` on the three child collections,
- * which meant a database holding a dangling `cStockID` — deleting a stock that
- * still had bookings produces one — exported cleanly and then failed to restore.
- * `invalidBookings` therefore now counts a booking with any bad reference, not
- * only a bad account reference.
+ * Runs the shared `findReferentialIssues`, so `invalidBookings` counts a booking with any bad
+ * reference (account, stock or booking type), not only a bad account reference.
  */
 export function findExportConsistencyIssues(input: {
     accounts: AccountDb[];
@@ -164,13 +150,8 @@ export function listExportConsistencyProblems(input: {
 /**
  * True when the data about to be exported contains a dangling reference.
  *
- * `noAccounts` is deliberately **not** part of this. It is still reported on
- * {@link ExportConsistencyIssues} because the caller has to act on it, but an
- * empty database is not an inconsistent one — folding the two together meant
- * `exportDatabaseUsecase` threw `EXPORT_DATABASE.A` ("Export validation
- * failed") for a user who had just installed the extension and clicked Export.
- * The refusal is right; the diagnosis was not. `export.ts` now checks
- * `issues.noAccounts` separately and throws `EXPORT_DATABASE.EMPTY`.
+ * `noAccounts` is deliberately **not** part of this: an empty database is not an inconsistent one.
+ * `export.ts` checks `issues.noAccounts` separately and throws `EXPORT_DATABASE.EMPTY`.
  */
 export function hasExportConsistencyIssues(issues: ExportConsistencyIssues): boolean {
     return (

@@ -96,15 +96,12 @@ function applySchema(db: IDBDatabase, tx: IDBTransaction): void {
 }
 
 /**
- * Handles IndexedDB `onupgradeneeded`: brings the object stores and indexes
- * to the current schema.
+ * Handles IndexedDB `onupgradeneeded`: brings the object stores and indexes to the current schema.
  *
- * Only the structure changes. There are no data migrations any more (removed 2026-12-20, with the import
- * of older backups): the app has two users, both on schema
- * `INDEXED_DB.MIN_SUPPORTED_VERSION` or later. A database at an older version is refused
- * rather than opened with rows in an old shape — throwing here aborts the
- * version-change transaction, so the open fails and the database is left
- * exactly as it was. A brand-new database has `oldVersion` 0.
+ * Only the structure changes; there are no data migrations. A database older than
+ * `INDEXED_DB.MIN_SUPPORTED_VERSION` is refused rather than opened with rows in an old shape: throwing
+ * here aborts the version-change transaction, so the open fails and the database is left exactly as it
+ * is. A brand-new database has `oldVersion` 0.
  *
  * @param db - Opened database instance.
  * @param ev - Version change event providing old/new versions.

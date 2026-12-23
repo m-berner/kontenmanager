@@ -167,14 +167,11 @@ function extractArdStockData(doc: Document): FetchResult | null {
     const cleanCell = (row: HTMLTableRowElement, cellIndex: number): string =>
         stripCurrency(rawCell(row, cellIndex));
 
-    // Prefer label-based extraction since row order is prone to change.
-    // Returns the RAW cell text so the caller can read the currency marker off
-    // it before it is stripped.
+    // Prefer label-based extraction since row order is prone to change. Returns the RAW cell text so
+    // the caller can read the currency marker off it before it is stripped.
     //
-    // Matches the label as a whole (after trimming a trailing ":"), not as a
-    // substring: `label.includes("kurs")` also matched "Kursziel" (price
-    // target) and "Vortageskurs" (previous close), and the first such row in
-    // document order would be returned as the current price.
+    // Matches the label as a whole (after trimming a trailing ":"), not as a substring: "kurs" is also
+    // part of "Kursziel" (price target) and "Vortageskurs" (previous close).
     const matchesLabel = (label: string, terms: string[]): boolean => {
         const normalized = label.replace(/:$/, "").trim();
         return terms.some((term) => normalized === term.toLowerCase());
@@ -191,12 +188,9 @@ function extractArdStockData(doc: Document): FetchResult | null {
         return null;
     };
 
-    // tagesschau.de's Börsenkurse section lists non-EUR instruments too, so the
-    // currency must be read off the page rather than asserted. Falling back to
-    // EUR when no marker is present preserves the previous behavior for the
-    // (common) EUR case; returning "" instead would make useOnlineStockData
-    // infer USD from a "US" ISIN prefix and wrongly divide an EUR-quoted price
-    // by the USD rate.
+    // tagesschau.de lists non-EUR instruments too, so the currency is read off the page. EUR when no
+    // marker is present: "" would make useOnlineStockData infer USD from a "US" ISIN prefix and
+    // wrongly divide an EUR-quoted price by the USD rate.
     const currencyOf = (raw: string | null): string =>
         (raw ? detectCurrency(raw) : "") || DEFAULT_CURRENCY;
 

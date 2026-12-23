@@ -60,10 +60,8 @@ export function attachStoreDeps(pinia: Pinia, next: StoreDeps): void {
 }
 
 /**
- * Not exported: stores must go through a per-store accessor (below) so each
- * only "sees" what it depends on. Widening this to the module boundary invited
- * exactly the usage the accessors exist to prevent — README.md's Architecture section §8.3 was
- * still showing `getStoreDeps()` as the in-store pattern because of it.
+ * Not exported: stores must go through a per-store accessor (below), so each only "sees" what it
+ * depends on.
  */
 function getStoreDeps(): StoreDeps {
     const pinia = getActivePinia();

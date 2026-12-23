@@ -125,20 +125,10 @@ export function formMapper() {
                 ? data.transactionTaxDebit - data.transactionTaxCredit
                 : 0,
             cStockID: fields.stock ? data.stockId : 0,
-            // `data.count` is typed `number` but holds a *string* at runtime:
-            // BookingForm.vue binds it to a Vuetify `v-text-field type="number"`,
-            // and VTextField's `onInput` assigns `el.value` verbatim (no numeric
-            // cast, unlike Vue's own `vModelText` on a native input — and Vue's
-            // `.number` modifier is inert here because VTextField only honors
-            // `modelModifiers.trim`). TS cannot catch it: the v-model prop is `any`.
-            // The DB itself stayed correct because bookingRepository.save() runs
-            // validateBooking() (normalizeAmount -> toNumber), but add/updateBookingUsecase
-            // push *this* object straight into the Pinia store unvalidated, so the
-            // in-memory cCount stayed a string until the next full reload. That made
-            // calculatePortfolioByStockId's `acc + entry.cCount` a string concatenation
-            // (100 + "10" -> "10010"), corrupting holdings, invest value and total
-            // depot value. Coerce with the same toNumber() the DB path uses so the
-            // store and the DB can never disagree.
+            // `data.count` is typed `number` but holds a *string* at runtime: Vuetify's `v-text-field
+            // type="number"` assigns the input's text without a cast, and TypeScript cannot catch it
+            // because the v-model prop is `any`. Coerced with the same toNumber() the DB path uses, so
+            // the store and the DB can never disagree.
             cCount: fields.stock ? toNumber(data.count) : 0,
             cExDate: fields.exDate ? data.exDate : defaultISODate,
             cMarketPlace: fields.marketPlace

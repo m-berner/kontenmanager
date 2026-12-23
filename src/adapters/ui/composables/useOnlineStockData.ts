@@ -70,15 +70,11 @@ export function useOnlineStockData(t: TFunction) {
     /**
      * Resolves which stocks a load call should fetch.
      *
-     * `stockIds` (when supplied) wins over the positional slice. The slice
-     * assumes the table renders `portfolio.active` in its own order, but
-     * `createCompanyHeaders` marks `cCompany` and `mPortfolio` sortable, and
-     * Vuetify paginates its OWN sorted view — so after the user sorts, "page 2"
-     * on screen and `portfolio.active[9..17]` are different sets of stocks, and
-     * the slice fetched quotes for rows nobody was looking at. Callers that know
-     * what is actually rendered pass those ids instead; callers that sweep every
-     * page (refreshAllOnlineData) keep using the slice, which is correct for
-     * them because they cover the whole list either way.
+     * `stockIds` (when supplied) wins over the positional slice. The slice assumes the table renders
+     * `portfolio.active` in its own order, but `cCompany` and `mPortfolio` are sortable and Vuetify
+     * paginates its OWN sorted view. Callers that know what is rendered pass those ids; callers that
+     * sweep every page (refreshAllOnlineData) use the slice, which is correct for them because they
+     * cover the whole list either way.
      */
     function resolvePageStocks(page: number, stockIds?: number[]): StockItem[] {
         if (stockIds && stockIds.length > 0) {
@@ -180,14 +176,9 @@ export function useOnlineStockData(t: TFunction) {
         const owns = (stock: StockItem): boolean =>
             runtime.isStockClaimCurrent(stock.cID as number, generation);
 
-        // A caller that named rows explicitly, none of which resolve, has a real
-        // problem — and staying silent about it is expensive. The rest of this
-        // function would still run: it fetched nothing, wrote nothing, and then
-        // marked the rows loaded, so the freshness marker suppressed the next
-        // attempt for a full minute while the page showed no quotes.
-        // That is precisely how CompanyContent handing over Vuetify's
-        // DataTableItem wrappers (every id `undefined`) stayed invisible.
-        // Bail out without marking, so a later attempt is still allowed.
+        // The caller named rows explicitly, but none of them resolves, e.g. because its ids are
+        // `undefined`. That is a bug in the caller, so say so instead of staying silent. Bail out
+        // without marking the rows loaded, so a later attempt is still allowed.
         if (options?.stockIds && options.stockIds.length > 0 && pageStocks.length === 0) {
             log(
                 "COMPOSABLES useOnlineStockData: requested stock ids resolved to no stocks",
@@ -197,29 +188,15 @@ export function useOnlineStockData(t: TFunction) {
             return;
         }
 
-        // Stocks with no ISIN are dropped before anything is requested for them.
+        // Stocks with no ISIN are dropped before anything is requested for them. A blank `cISIN` would
+        // query the provider with an empty search, fail, and raise a **non-dismissing** alert on every
+        // refresh of that page. The form requires an ISIN, but a backup may carry a stock without one.
         //
-        // Without this, a blank `cISIN` still went into the request list, and
-        // `fetchMinRateMaxData` built `service.QUOTE + ""` — the provider's
-        // search endpoint with an empty query — fetched it, failed to parse a
-        // rate, and threw. The ISIN then landed in `failedIsins`, which raises a
-        // **non-dismissing** alert (`duration: null`) naming the company, on
-        // *every refresh of that page*, forever.
+        // Filtered AFTER the `stockIds` bail-out above, deliberately: that check is about ids that
+        // resolve to nothing, not about stocks with nothing to fetch.
         //
-        // `isinRules` makes the add form require an ISIN, so this is reachable
-        // only through a backup import — `validateStock` normalizes a missing
-        // `cISIN` to `""` and nothing rejects it — but that is precisely the
-        // path `StockDb.cISIN`'s optionality exists to support.
-        //
-        // Filtered AFTER the `stockIds` bail-out above, deliberately: that check
-        // is about ids that resolve to nothing, and folding this into it would
-        // log "requested stock ids resolved to no stocks" for ids that resolved
-        // perfectly well and merely have nothing fetchable.
-        //
-        // Everything downstream must use this list, not `pageStocks`:
-        // `minRateMaxResponse.data[i]` is indexed **positionally** against the
-        // request list, so the write-back loop has to iterate the same array the
-        // request was built from or every quote lands on the wrong stock.
+        // Everything downstream must use this list, not `pageStocks`: `minRateMaxResponse.data[i]` is
+        // indexed **positionally** against the request list, or every quote lands on the wrong stock.
         const quotableStocks = pageStocks.filter((s) => (s.cISIN ?? "").trim() !== "");
 
         if (quotableStocks.length === 0) {
@@ -291,13 +268,9 @@ export function useOnlineStockData(t: TFunction) {
 
         const datesToPersist: StockItem[] = [];
 
-        // The ACTIVE ACCOUNT's currency, not one derived from the browser
-        // locale. A user's UI language does not tell you what currency
-        // their holdings are denominated in — deriving it that way put
-        // every eurozone user whose browser was not German onto USD. And
-        // then divided their EUR quotes by the USD/EUR rate to get there.
-        // `resolveDisplayCurrency` is shared with `currencySync` (which
-        // formats) and `appAdapter` (which fetches the rate), so the
+        // The ACTIVE ACCOUNT's currency, not one derived from the browser locale: a user's UI language
+        // does not tell you what currency their holdings are in. `resolveDisplayCurrency` is shared
+        // with `currencySync` (which formats) and `appAdapter` (which fetches the rate), so the
         // conversion target and the printed symbol cannot drift apart.
         const targetCur = resolveDisplayCurrency(
             accounts.items,
@@ -315,10 +288,9 @@ export function useOnlineStockData(t: TFunction) {
             quotableStocks.map((stock, i) => quoteCurrencyOf(stock, minRateMaxResponse.data[i]?.cur)),
             options?.signal
         );
-        // fetchExchangesData settles per code and so returns [] on abort
-        // instead of throwing. Without this, an abort during that wait went on
-        // to write every non-USD/EUR quote unconverted, over a value that was
-        // already converted. Same AbortError the quote fetch above throws.
+        // fetchExchangesData settles per code and so returns [] on abort instead of throwing. Going on
+        // would write every non-USD/EUR quote unconverted, over a value that is already converted.
+        // Same AbortError the quote fetch above throws.
         if (options?.signal?.aborted) {
             const err = new Error("Aborted");
             err.name = "AbortError";
@@ -349,10 +321,9 @@ export function useOnlineStockData(t: TFunction) {
                                 : otherDivisors.get(stockCur) ?? 1;
                 const divisor = rawDivisor > 0 ? rawDivisor : 1;
 
-                // Pinned to "en": every provider already normalizes to a dot
-                // decimal, so re-detecting the format here could only misread
-                // it (e.g. a leftover "33.30 / 33,40" was taken as German and
-                // parsed as 3330).
+                // Pinned to "en": every provider already normalizes to a dot decimal, so re-detecting
+                // the format here could only misread it (e.g. a leftover "33.30 / 33,40" taken as
+                // German is 3330).
                 stockToUpdate.mMin = toNumber(data.min, {locale: "en"}) / divisor;
                 stockToUpdate.mValue = toNumber(data.rate, {locale: "en"}) / divisor;
                 stockToUpdate.mMax = toNumber(data.max, {locale: "en"}) / divisor;
@@ -386,19 +357,15 @@ export function useOnlineStockData(t: TFunction) {
             }
         });
 
-        // Unlike the m* price fields, cMeetingDay/cQuarterDay/cAskDates are
-        // persisted columns. Writing them only into the store left cAskDates —
-        // the "don't re-fetch this stock's dates for 7 days" throttle — alive
-        // for the session only: after a reload it reverted to its stored value
-        // (in the past), so every session re-fetched dates for every stock
-        // whose meeting/quarter day had passed, and the freshly fetched dates
-        // themselves were lost. Only the three date columns are written
-        // (repositories.stocks.updateDates merges them into the row as stored),
-        // never this whole in-memory copy: a full-record save could land after
-        // a concurrent UpdateStock save or stock delete and revert the edit or
-        // bring the deleted stock back. Failures are logged, not
-        // surfaced: the dates are already correct in memory for this session,
-        // and a write failure here must not break the price refresh.
+        // Unlike the m* price fields, cMeetingDay/cQuarterDay/cAskDates are persisted columns. Kept
+        // only in the store, cAskDates, the "don't re-fetch this stock's dates for 7 days" throttle,
+        // would be lost on every reload.
+        //
+        // Only the three date columns are written (repositories.stocks.updateDates merges them into
+        // the row as stored), never this whole in-memory copy: a full-record save could revert a
+        // concurrent edit or bring a deleted stock back. Failures are logged, not surfaced: the dates
+        // are correct in memory for this session, and a write failure must not break the price
+        // refresh.
         if (datesToPersist.length > 0) {
             const persisted = await Promise.allSettled(
                 datesToPersist.map((stock) =>

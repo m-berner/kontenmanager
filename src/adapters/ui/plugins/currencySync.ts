@@ -15,35 +15,21 @@ import {useAccountsStore} from "@/adapters/ui/stores/accounts";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 /**
- * Keeps the `currency` / `currency3` number formats pointed at the currency the
- * figures on screen are actually in.
+ * Keeps the `currency` / `currency3` number formats pointed at the currency the figures on screen are
+ * actually in: the active account's.
  *
- * **Why this exists at all.** `plugins/i18n.ts` declares those two formats once
- * per locale, with EUR baked into the `de-DE` block and USD into `en-US`. That
- * made the rendered currency a function of the UI language: an English-language
- * browser printed `$` on euro amounts, and — worse — the same locale-derived
- * currency was used as the *conversion target*, so the numbers were rescaled to
- * match the wrong label. Currency is now an explicit property of the account,
- * and this is what carries that decision through to the formatter.
+ * `plugins/i18n.ts` declares those two formats once per locale, with EUR in the `de-DE` block and USD
+ * in `en-US`. The currency must not depend on the UI language, so this overrides it. The locale still
+ * owns the formatting: `en-US` + EUR renders `€1,234.56`, `de-DE` + EUR renders `1.234,56 €`.
  *
- * The locale still owns everything a locale should own. `Intl.NumberFormat`
- * takes the locale and the currency as independent inputs, so `en-US` + EUR
- * renders `€1,234.56` while `de-DE` + EUR renders `1.234,56 €` — same amount,
- * same currency, each formatted the way that user expects to read numbers.
+ * It patches the formats rather than the call sites: many templates call `n(value, "currency")`, and
+ * passing a currency in each would put the decision in all of them, and leave it out of the next one.
  *
- * **Why it patches formats rather than changing the call sites.** Thirteen
- * templates call `n(value, "currency")`. Rewriting each to pass an inline
- * `{style, currency}` would work, but it would put the currency decision in
- * thirteen places and guarantee that a fourteenth call site is added without
- * it. `mergeNumberFormat` keeps the decision here, and every existing call site
- * correct by construction.
+ * `currencyUSD` is deliberately left alone: it means "format as USD" regardless of anything else,
+ * because commodity prices are quoted in USD (see the note in `plugins/i18n.ts`).
  *
- * `currencyUSD` is deliberately left alone: it means "format as USD" regardless
- * of anything else, because commodity prices are quoted in USD (see the note in
- * `plugins/i18n.ts`). It is not a display-currency question.
- *
- * Runs in its own effect scope so entrypoints can start it without a component,
- * exactly like `startThemeSync`.
+ * Runs in its own effect scope so entrypoints can start it without a component, exactly like
+ * `startThemeSync`.
  *
  * @param pinia - The app's Pinia instance; passed explicitly because this runs
  *   outside `setup()`.

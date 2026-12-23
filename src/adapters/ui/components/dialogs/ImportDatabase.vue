@@ -58,10 +58,8 @@ const onClickOk = async (): Promise<void> => {
     errorTitle: t("components.dialogs.importDatabase.title"),
     errorContext: "IMPORT_DATABASE",
     operation: async () => {
-      // Moved inside submitGuard, following DeleteBookingType's fix: as a
-      // pre-check this sat outside the isLoading reentrancy guard, and it read
-      // the file selection at click time rather than at operation time. This was
-      // the one sibling that did not re-check its precondition inside at all.
+      // Inside submitGuard, so the isLoading reentrancy guard covers it and the file selection is read
+      // when the operation runs, not when OK was clicked.
       if (!isFileSelected.value) {
         await alertAdapter.feedbackInfo(
             t("components.dialogs.importDatabase.title"),

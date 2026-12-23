@@ -252,15 +252,10 @@ async function showSystemNotification(
     try {
         let messages: string[] = [];
         if (isAppError(messageOrError)) {
-            // Only an i18n message NAME goes to getMessage. A "#"-prefixed code
-            // comes from ERROR_DEFINITIONS and is not a _locales key, so asking
-            // for it produced an invalid-message-name warning on the console
-            // that looked like a missing translation but was not one — and the
-            // answer was always "" anyway, falling through to `.message`, which
-            // appError() had already resolved from the same table.
-            //
-            // Same prefix test appError() itself uses to decide between the
-            // definitions table and i18n (domain/errors.ts).
+            // Only an i18n message NAME goes to getMessage. A "#"-prefixed code comes from
+            // ERROR_DEFINITIONS and is not a _locales key: asking for it logs an invalid-message-name
+            // warning and returns "". Same prefix test as appError() (domain/errors.ts), which has
+            // already resolved such a code to `.message`.
             const code = String(messageOrError.code);
             let msg = code.startsWith("#") ? "" : browser.i18n.getMessage(code);
             if (msg === "") {
@@ -428,15 +423,12 @@ async function writeBufferToFile(
     const blob = new Blob([buffer], {type: "application/json"});
     const blobUrl = URL.createObjectURL(blob);
 
-    // The listener is registered BEFORE starting the download. Registering it
-    // after awaiting `downloads.download()` meant a download that reached a
-    // terminal state first — plausible for a small backup on a fast local disk
-    // — was never observed. So the blob URL (holding the entire serialized
-    // database in memory) was never revoked and the listener stayed attached
-    // for the lifetime of the background page, once per export.
+    // The listener is registered BEFORE starting the download: a small backup on a fast disk can
+    // finish before `downloads.download()` resolves. Missing that would leak the blob URL, which holds
+    // the whole serialized database, and the listener.
     //
-    // Because the id isn't known yet at that point, terminal states seen before
-    // it resolves are remembered and re-checked once it does.
+    // The id isn't known yet at that point, so terminal states seen before it resolves are remembered
+    // and re-checked once it does.
     let downloadId: number | undefined;
     let finished = false;
     const terminalBeforeIdKnown = new Map<number, DownloadEnd>();

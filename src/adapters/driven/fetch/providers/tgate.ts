@@ -34,12 +34,10 @@ export async function tgateFetcher(
                 rate,
                 min: DEFAULT_VALUE,
                 max: DEFAULT_VALUE,
-                // EUR is asserted here on purpose, unlike ard/goyax which now
-                // detect it: tradegate.de is a German exchange and quotes every
-                // instrument in EUR, including US-domiciled ones. Reporting ""
-                // (unknown) would be actively wrong — useOnlineStockData would
-                // then infer USD from a "US" ISIN prefix and divide an
-                // EUR-quoted price by the USD rate.
+                // EUR is asserted here on purpose, unlike ard/goyax, which detect it: tradegate.de is
+                // a German exchange and quotes every instrument in EUR, including US-domiciled ones.
+                // With "" (unknown), useOnlineStockData would infer USD from a "US" ISIN prefix and
+                // divide an EUR-quoted price by the USD rate.
                 cur: DEFAULT_CURRENCY
             };
         })

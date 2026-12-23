@@ -71,20 +71,10 @@ const logoUrl = computed((): string => {
       (a) => a.cID === settings.activeAccountId
   );
 
-  // Sanitized rather than bound raw. Through the UI this is already safe — the
-  // field has no text input, `AccountForm` writes `logoUrl` only from
-  // `faviconAdapter`'s constructed Google/DuckDuckGo URLs — but through *import*
-  // it is not: a backup sets `cLogoUrl` to any string, `validateAccount` runs
-  // only `normalizeString` on it, and this renders it on every app load for the
-  // active account. So opening a backup shared by someone else made the
-  // extension issue an automatic request to a host of that person's choosing: a
-  // load-time signal that the file was opened, from the extension's own context.
-  //
-  // The severity ceiling is low — `<img>` does not execute `javascript:`, and
-  // scripts inside an SVG loaded via `<img>` do not run either — so the concern
-  // is the unsolicited outbound request, not code execution. Falling back to
-  // `defaultIcon` means a rejected URL is indistinguishable from an unset one,
-  // which is the right outcome for a decorative element.
+  // Sanitized rather than bound raw. `AccountForm` only writes URLs built by `faviconAdapter`, but a
+  // backup can set `cLogoUrl` to any string, and this renders it on every app load. `<img>` executes
+  // nothing, so the concern is the unsolicited request to a host chosen by whoever made the file. A
+  // rejected URL shows `defaultIcon`, like an unset one.
   return sanitizeExternalUrl(account?.cLogoUrl) ?? defaultIcon;
 });
 
@@ -174,14 +164,8 @@ log("VIEWS TitleBar: setup");
     >{{ t("views.titleBar.depotSumLabel") }} : {{ depot }}
     </v-chip>
     <v-spacer/>
-    <!--
-      Gated on "are there accounts to choose from", NOT on "is one already
-      chosen". The old `settings.activeAccountId > 0` hid the switcher precisely
-      when it was needed: with accounts in the store but none active (reachable
-      after a storage reset), this is the only control that can select one, so
-      hiding it left the user's accounts unreachable — and a reload reproduced
-      the same state rather than escaping it.
-    -->
+    <!-- Gated on "are there accounts to choose from", NOT on "is one already chosen": this is the only
+         control that can select an account, so it must be there when none is active. -->
     <v-select
         v-if="records.accounts.items.length > 0"
         v-model="settings.activeAccountId"

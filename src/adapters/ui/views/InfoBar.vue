@@ -30,13 +30,9 @@ const settings = useSettingsStore();
 const materialValues = computed(() => {
   const result = new Map<string, { usd: number; local: number }>();
 
-  // `curUsd` starts at 1 and is only replaced once the exchange fetch succeeds,
-  // but a provider returning an unparseable or zero rate would leave a 0 here
-  // and render every material price as "Infinity". useOnlineStockData guards the
-  // very same conversion (`rawDivisor > 0 ? rawDivisor : 1`); this second call
-  // site did not. Falling back to 1 shows the unconverted USD figure, which is
-  // wrong-but-plausible rather than visibly broken - the same choice the other
-  // call site already makes.
+  // `curUsd` is 1 until the exchange rates have loaded. An unparseable or zero rate would render every
+  // material price as "Infinity", so fall back to 1, like useOnlineStockData: the unconverted USD
+  // figure.
   const rate = curUsd.value > 0 ? curUsd.value : 1;
 
   for (const item of settings.materials) {
@@ -62,17 +58,9 @@ log("VIEWS InfoBar: setup");
 <template>
   <v-app-bar app color="secondary" flat>
     <v-list bg-color="secondary" class="horizontal-list" lines="two">
-      <!--
-        Blank, not a fallback number. fetchExchangesData DROPS any code that
-        failed to quote (Promise.allSettled -> filter(fulfilled)), so an absent
-        entry means "not fetched", not "parity". Rendering `?? 1` showed
-        "1,000" — a fabricated, real-looking rate, and real only for a currency
-        against itself. Same phantom-value class the codebase already rejected
-        twice: fetchMaterialData skips an unparseable material row rather than
-        reporting 0, and CompanyContent renders an empty cell for a
-        quote/52-week value of 0. `?? 0` on the indexes row below had the same
-        problem — an index is never legitimately 0 either.
-      -->
+      <!-- Blank, not a fallback number. fetchExchangesData leaves out any code that failed to quote, so
+           an absent entry means "not fetched", not "parity": "1,000" or an index level of 0 would look
+           like a real value. -->
       <v-list-item v-for="item in settings.exchanges" :key="item">
         <v-list-item-title>{{ item }}</v-list-item-title>
         <v-list-item-subtitle>
@@ -82,13 +70,8 @@ log("VIEWS InfoBar: setup");
         </v-list-item-subtitle>
       </v-list-item>
 
-      <!--
-        Filtered against SETTINGS.INDEXES for the same reason the materials
-        row below is: a key dropped from the index set (e.g. discontinued
-        "straits"/"asx"/"rts") can still be sitting in an existing install's
-        stored selection, and `SETTINGS.INDEXES[item]` would render `undefined`
-        as the title for it.
-      -->
+      <!-- Filtered against SETTINGS.INDEXES for the same reason the materials row below is: a stored key
+           the app does not offer would render `undefined` as its title. -->
       <v-list-item v-for="item in settings.indexes.filter((i) => i in SETTINGS.INDEXES)" :key="item">
         <v-list-item-title>{{ SETTINGS.INDEXES[item] }}</v-list-item-title>
         <v-list-item-subtitle>
@@ -98,15 +81,9 @@ log("VIEWS InfoBar: setup");
         </v-list-item-subtitle>
       </v-list-item>
 
-      <!--
-        Filtered against SETTINGS.MATERIALS rather than rendering
-        `settings.materials` raw: that array is unvalidated storage state, and a
-        key removed from the material set (e.g. a discontinued "sn"/tin entry)
-        can still be sitting in an existing install's stored selection.
-        createMaterialLabel would look up a TRANSLATION_KEYS entry that no
-        longer exists for such a key, rendering a blank/garbled row instead of
-        simply not showing it.
-      -->
+      <!-- Filtered against SETTINGS.MATERIALS rather than rendering `settings.materials` raw: that array
+           is unvalidated storage state and may name a material the app does not offer, for which
+           createMaterialLabel has no translation key. -->
       <v-list-item v-for="item in settings.materials.filter((m) => m in SETTINGS.MATERIALS)" :key="item">
         <v-list-item-title>
           {{ createMaterialLabel(t, item as MaterialItemKeyType) }}

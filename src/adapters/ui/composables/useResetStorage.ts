@@ -62,18 +62,12 @@ export function useResetStorage(deps: ResetStorageDeps) {
             return;
         }
 
-        // Handled here rather than left to `useKeyboardShortcuts`' wrapper. That
-        // wrapper's `Promise.resolve(handler()).catch(...)` is a *blanket* catch —
-        // correct for its own purpose (an async handler behind a synchronous type must
-        // not produce an unhandled rejection), but it cannot tell "a confirmation was
-        // already open" from "the confirmation could not be presented at all", and it
-        // logs both at `warn` and moves on. Absorbing the second one there would undo
-        // the distinction `alertAdapter.getAlertSinkOrThrow` exists to create.
+        // Handled here rather than left to `useKeyboardShortcuts`' wrapper, whose blanket catch cannot
+        // tell "a confirmation was already open" from "the confirmation could not be presented at all"
+        // and logs both at `warn`.
         //
-        // So: the busy rejection means "not confirmed" and returns quietly, matching
-        // `useMenu.confirmDestructive`; anything else is a real failure and is
-        // reported. Nothing hostile reaches the blanket catch, which stays the safety
-        // net for genuinely unexpected rejections.
+        // The busy rejection means "not confirmed" and returns quietly, matching
+        // `useMenu.confirmDestructive`; anything else is a real failure and is reported.
         let confirmed: boolean | void;
         try {
             confirmed = await deps.alertAdapter.feedbackConfirm(
@@ -131,11 +125,9 @@ export function useResetStorage(deps: ResetStorageDeps) {
             const initialRecords = await deps.databaseAdapter.getAccountRecords(settings.activeAccountId);
             const fallbackAccountId = initialRecords.accountsDB[0]?.cID;
 
-            // Landing on the "no account selected" sentinel while accounts still exist
-            // is a dead end, not a neutral state: TitleBar's switcher is the only way to
-            // choose an account, and the app has no other route back to one. Adopt the
-            // first account the same way deleteActiveAccountUsecase already does, so the
-            // reset ends on a usable selection instead of an unreachable one.
+            // "No account selected" while accounts still exist is a dead end: TitleBar's switcher is
+            // the only way to choose one. Adopt the first account, like deleteActiveAccountUsecase
+            // does.
             const needsAdoption =
                     settings.activeAccountId <= 0 && fallbackAccountId !== undefined;
 
@@ -161,12 +153,9 @@ export function useResetStorage(deps: ResetStorageDeps) {
                     ? await deps.databaseAdapter.getAccountRecords(fallbackAccountId)
                     : initialRecords;
 
-            // Belt-and-braces alongside the dialogVisibility guard above: the
-            // `await deps.alertAdapter.feedbackConfirm` earlier in this handler yields to
-            // the event loop, so a dialog could in principle open during that window
-            // even though none was open when this handler started. Closing it here,
-            // right before the stores it was bound to are replaced, matches every
-            // other usecase that mutates an account/stock/booking under it.
+            // The confirmation above yields to the event loop, so a dialog could have opened since the
+            // dialogVisibility guard. Close it before the stores it is bound to are replaced, as every
+            // other usecase does that changes an account/stock/booking under it.
             runtime.resetTeleport();
             await records.init(storesDB, {
                 title: t("mixed.smImportOnly.title"),

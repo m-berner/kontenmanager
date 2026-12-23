@@ -77,15 +77,11 @@ export function useHeaderBarActions(t: (_key: string) => string): {
             openDialog("addAccount");
         },
 
-        // The four actions below operate ON the active account, so they need
-        // "is one selected and still present", not "does any account exist".
-        // Those were equivalent only while activeAccountId === -1 implied zero
-        // accounts; with accounts present but none active, the length test waved
-        // every one of them through — UpdateAccount then rendered a blank form
-        // and DeleteAccountConfirmation reported success for deleting nothing.
+        // The four actions below operate ON the active account, so they need "is one selected and
+        // still present", not "does any account exist": accounts can exist while none is active.
         //
-        // exportDatabase below deliberately keeps the length test: it exports the
-        // whole database, so "any account exists" really is its precondition.
+        // exportDatabase below deliberately keeps the length test: it exports the whole database, so
+        // "any account exists" really is its precondition.
         updateAccount: async () => {
             if (!records.hasActiveAccount) {
                 await alertAdapter.feedbackInfo(t("views.headerBar.infoTitle"), t("views.headerBar.messages.noAccount"));
@@ -164,23 +160,9 @@ export function useHeaderBarActions(t: (_key: string) => string): {
             }
         },
 
-        // `deleteAccount` opens the same confirmation dialog `useMenu` routes it
-        // to, rather than being a no-op. This file and `useMenu` are two
-        // independently maintained `Record<MenuActionType, …>` tables over one
-        // action-id union with no shared source of truth, and they disagreed
-        // here: `useMenu` opened `deleteAccountConfirmation`, this one did
-        // nothing.
-        //
-        // Not a live defect — `HeaderBar.vue` emits 16 ids and `deleteAccount`
-        // is not among them (the bar uses `deleteAccountConfirmation`
-        // directly), so the entry was unreachable, exactly like the six
-        // row-level no-ops below. What made it worth closing is that adding a
-        // `deleteAccount` control to the header bar later would have silently
-        // done nothing, and the exhaustive `Record` type would not have
-        // objected, because the key was present.
-        //
-        // The `hasActiveAccount` precondition matches the sibling
-        // `deleteAccountConfirmation` entry in this same table.
+        // Opens the same confirmation dialog as in `useMenu`. HeaderBar.vue does not emit this id (it
+        // uses `deleteAccountConfirmation` directly); the entry is here so that a control added later
+        // works.
         deleteAccount: async () => {
             if (!records.hasActiveAccount) {
                 await alertAdapter.feedbackInfo(

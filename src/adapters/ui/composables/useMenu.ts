@@ -153,9 +153,6 @@ export type RowMenuActionType = Extract<
 export function useMenuAction(translate?: (_key: string) => string) {
     const runtime = useRuntimeStore();
     const records = useRecordsStore();
-    // `fetchAdapter` and `useOnlineStockData` were dependencies of the dead
-    // `updateQuote` handler only. Quote refreshing lives in
-    // `useHeaderBarActions`, which is where its dispatcher is.
     const {alertAdapter, browserAdapter, databaseAdapter, repositories} = useAdapters();
     const settings = useSettingsStore();
     const undo = useUndoStore();
@@ -219,21 +216,15 @@ export function useMenuAction(translate?: (_key: string) => string) {
     /**
      * Asks the user to confirm a destructive menu action.
      *
-     * `feedbackConfirm` REJECTS (rather than resolving false) when a confirmation
-     * dialog is already open — see stores/alerts.ts `confirm()` — so a rejection
-     * here must be read as "not confirmed", not propagated: a second delete click
-     * while the first prompt is up should quietly do nothing, not surface an
-     * error about dialog state.
+     * `feedbackConfirm` REJECTS (rather than resolving false) when a confirmation dialog is already
+     * open (see stores/alerts.ts `confirm()`). That means "not confirmed": a second delete click while
+     * the first prompt is up should quietly do nothing. Only that rejection is absorbed; a sink that
+     * cannot present the confirmation at all throws `ALERTS.SINK_UNAVAILABLE`, which must not be read
+     * as "the user declined".
      *
-     * The catch tests for that rejection specifically rather than absorbing
-     * everything: a sink that cannot present the confirmation at all now throws
-     * `ALERTS.SINK_UNAVAILABLE`, and reading *that* as "the user declined" is
-     * the failure `alertAdapter.getAlertSinkOrThrow` exists to stop. It
-     * propagates.
-     *
-     * Takes the already-resolved question rather than a key: `resolveMessage`
-     * must be called at the call site with a string literal, or scripts/i18n-lint
-     * cannot see the key and reports it as unused.
+     * Takes the already-resolved question rather than a key: `resolveMessage` must be called at the
+     * call site with a string literal, or scripts/i18n-lint cannot see the key and reports it as
+     * unused.
      *
      * @param message - The resolved question to ask.
      * @returns Whether the user explicitly confirmed.
@@ -278,12 +269,9 @@ export function useMenuAction(translate?: (_key: string) => string) {
             },
 
             async deleteBooking(recordId: number) {
-                // Deleting a booking sits one click deep in a row's DotMenu. The undo
-                // toast below is a second safety net, not a replacement for this
-                // confirmation: it lasts 10 s. Every other destructive action in the app
-                // already confirms first (deleteAccount routes through
-                // DeleteAccountConfirmation; HomeContent's reset-storage shortcut got a
-                // confirmation for exactly this reason); this one did not.
+                // Deleting a booking sits one click deep in a row's DotMenu, so it is confirmed like
+                // every other destructive action. The undo toast below is a second safety net, not a
+                // replacement: it lasts 10 s.
                 if (!(await confirmDestructive(
                     resolveMessage("composables.useMenu.messages.confirmDeleteBooking")
                 ))) {
@@ -294,9 +282,9 @@ export function useMenuAction(translate?: (_key: string) => string) {
                     {repositories, records: toRecordsPort(records), runtime},
                     {bookingId: recordId}
                 );
-                // The toast replaces the former "deleted" alert: that alert is
-                // modal and would cover the Undo button. `deleted` is null only
-                // when the booking was already gone, with nothing to restore.
+                // Only the undo toast, no "deleted" alert: that is modal and would cover the Undo
+                // button. `deleted` is null only when the booking was already gone, with nothing to
+                // restore.
                 if (deleted) {
                     undo.offer(
                         resolveMessage("composables.useMenu.messages.bookingDeleted"),
@@ -325,12 +313,9 @@ export function useMenuAction(translate?: (_key: string) => string) {
                     return;
                 }
 
-                // `canDelete` re-runs the same check as the pre-check above, and
-                // that repetition is deliberate: the pre-check is what lets this
-                // handler show a specific "cannot delete" message instead of a
-                // generic failure, while the predicate is what makes the invariant
-                // hold for every caller of the usecase, including ones that do not
-                // exist yet. It also re-reads the store at operation time rather
+                // `canDelete` deliberately repeats the pre-check above: the pre-check lets this
+                // handler show a specific "cannot delete" message, while the predicate makes the
+                // invariant hold in the usecase itself, reading the store at operation time rather
                 // than at click time.
                 const result = await removeStockUsecase(
                     {repositories, records: toRecordsPort(records), runtime},

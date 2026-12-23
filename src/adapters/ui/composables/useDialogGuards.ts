@@ -150,17 +150,10 @@ export function useDialogGuards(
      * @param options - Configuration for the submit operation.
      */
     async function submitGuard(options: {
-        // NOT a `Ref<FormContract | null>` despite every caller passing
-        // `baseDialogRef.value?.formRef` (which *looks* like it should be
-        // one, since BaseDialogForm.vue's own `formRef` is declared as
-        // `ref<FormContract | null>(null)`). Vue's `defineExpose` unwraps
-        // top-level refs for the parent (`getExposeProxy` wraps the exposed
-        // object in `proxyRefs`), so what a parent actually receives via its
-        // template ref is the *already-unwrapped* `FormContract | null`
-        // value, not a `Ref`. Typing this as a `Ref` was silently wrong:
-        // `formRef.value` on the real runtime value is always `undefined`
-        // (no such property), so the `if (formRef && formRef.value)` guard
-        // below was always false and validation never ran for any dialog.
+        // NOT a `Ref<FormContract | null>`, although callers pass `baseDialogRef.value?.formRef`,
+        // which is a ref inside BaseDialogForm.vue. Vue's `defineExpose` unwraps top-level refs for
+        // the parent, so callers receive the *unwrapped* `FormContract | null`. Reading
+        // `formRef.value` here would always be `undefined`, and validation would silently never run.
         formRef?: FormContract | null;
         /**
          * Declares that this dialog has no form to validate.

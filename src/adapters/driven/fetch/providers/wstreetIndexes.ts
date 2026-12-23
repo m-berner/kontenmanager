@@ -11,15 +11,11 @@ import {log, toNumber} from "@/domain/utils/utils";
 import {fetchWithCache, parseHTML} from "@/adapters/driven/fetch/httpClient";
 
 /**
- * Maps this app's index keys (`SETTINGS.INDEXES`) to wallstreet-online.de's
- * per-index page slugs under `/indizes/`.
+ * Maps this app's index keys (`SETTINGS.INDEXES`) to wallstreet-online.de's per-index page slugs under
+ * `/indizes/`.
  *
- * Every key currently configured in `SETTINGS.INDEXES` has an entry here.
- * "straits" (Straits Times), "asx" (Australia All Ordinaries) and "rts"
- * (RTS) are deliberately absent, and were dropped from the app rather than
- * partially supported: wallstreet-online.de has no page at all for the
- * first two searched, and no live quote box for the third — checked as of
- * 2026-09.
+ * Every key in `SETTINGS.INDEXES` has an entry here. Not offered by the app, because the site has no
+ * usable page for them: Straits Times, Australia All Ordinaries and RTS.
  */
 const WSTREET_INDEX_SLUGS: Readonly<Record<string, string>> = {
     dax: "dax",
@@ -42,21 +38,12 @@ const WSTREET_INDEX_SLUGS: Readonly<Record<string, string>> = {
 /**
  * Reads the current level from a fetched wallstreet-online.de index page.
  *
- * **Scoped to `#quoteBoxMarker`, not a document-global `.quoteValue`
- * lookup** — this is the exact bug `fetchMaterialDataWstreet`'s currency
- * check hit: every one of these pages also carries a "Kursleiste"
- * ticker-ribbon widget (other indexes) above the page's own quote box.
- * That widget's value spans carry no `quoteValue` class of their own, so an
- * unscoped `.quoteValue` lookup happens not to collide today — but its
- * `.quote_currency` spans DO (used there for the %-change figure), which is
- * exactly what emptied the materials InfoBar. There is no currency check
- * needed here at all: unlike materials, index levels are plain points, not
- * a value InfoBar treats as a currency amount. Scoping
- * everything to `#quoteBoxMarker` regardless keeps this file from being the
- * next place that same document-global-lookup mistake gets made.
+ * **Scoped to `#quoteBoxMarker`, not a document-global `.quoteValue` lookup**: every one of these
+ * pages also carries a "Kursleiste" ticker ribbon with other indexes above its own quote box; see
+ * `wstreetMaterials.ts`. No currency check is needed, unlike there: index levels are plain points.
  *
- * Returns `null` for anything unparseable, so the index is left out instead
- * of being reported as a phantom 0.
+ * Returns `null` for anything unparseable, so the index is left out instead of being reported as a
+ * phantom 0.
  */
 function parseWstreetIndexPage(doc: Document): number | null {
     const quoteBox = doc.querySelector("#quoteBoxMarker");

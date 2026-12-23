@@ -47,10 +47,8 @@ const onClickOk = async (): Promise<void> => {
     errorTitle: t("components.dialogs.deleteBookingType.title"),
     errorContext: "DELETE_BOOKING_TYPE",
     operation: async () => {
-      // Moved inside submitGuard: as a pre-check it sat outside the isLoading
-      // reentrancy guard that protects every other dialog, so a double click
-      // could fire it twice. Reading the id here also picks up a selection made
-      // between the click and the operation running.
+      // Inside submitGuard, so the isLoading reentrancy guard covers it (a double click cannot fire it
+      // twice) and the selection is read when the operation runs, not when OK was clicked.
       const bookingTypeId = bookingTypeFormData.id;
       if (!bookingTypeId) {
         log("COMPONENTS DIALOGS DeleteBookingType: No booking type selected");

@@ -11,15 +11,11 @@ import {log, toNumber} from "@/domain/utils/utils";
 import {fetchWithCache, parseHTML} from "@/adapters/driven/fetch/httpClient";
 
 /**
- * Maps this app's material keys (`SETTINGS.MATERIALS`) to wallstreet-online.de's
- * per-commodity page slugs under `/rohstoffe/`.
+ * Maps this app's material keys (`SETTINGS.MATERIALS`) to wallstreet-online.de's per-commodity page
+ * slugs under `/rohstoffe/`.
  *
- * Every key currently configured in `SETTINGS.MATERIALS` has an entry here —
- * confirmed reachable (HTTP 200) as of 2026-09. "sn" (tin) is deliberately
- * absent from both maps: wallstreet-online.de has no tin page at all
- * (`/rohstoffe/zinnpreis` and every other spelling tried returned `410 Gone`),
- * which is part of why tin was dropped from the app rather than partially
- * supported.
+ * Every key in `SETTINGS.MATERIALS` has an entry here. Tin is not offered by the app, because the site
+ * has no page for it.
  */
 const WSTREET_MATERIAL_SLUGS: Readonly<Record<string, string>> = {
     au: "goldpreis",
@@ -37,33 +33,19 @@ const WSTREET_MATERIAL_SLUGS: Readonly<Record<string, string>> = {
 /**
  * Reads the current price from a fetched wallstreet-online.de commodity page.
  *
- * Every page checked carries a `.quoteValue span` (the number) and a sibling
- * `.quote_currency` (its unit) inside `#quoteBoxMarker`. Returns `null` for
- * anything this shouldn't report, rather than a phantom 0.
+ * Every page carries a `.quoteValue span` (the number) and a sibling `.quote_currency` (its unit)
+ * inside `#quoteBoxMarker`. Returns `null` for anything this shouldn't report, rather than a phantom
+ * 0.
  *
- * **The USD check is load-bearing, not defensive decoration.** InfoBar labels
- * every material figure as a USD price outright (`n(value, "currencyUSD")`).
- * Two of this
- * site's ten commodity pages (aluminum, lead, as of this writing) carry a
- * "PKT" unit instead of "USD" — an index-points figure, not an actual
- * per-tonne dollar price. So accepting them here would silently mislabel an
- * unrelated number as a USD price, corrupting the USD/local-currency figures
- * InfoBar renders. Skipping them reports nothing rather than a
- * wrong-but-plausible value.
+ * **The USD check is load-bearing.** InfoBar labels every material figure as a USD price, but some of
+ * the site's commodity pages (aluminum and lead) carry a "PKT" unit instead: index points, not a price
+ * per tonne. Showing nothing is better than a wrong but plausible value.
  */
 function parseWstreetMaterialPage(doc: Document): number | null {
-    // Scoped to #quoteBoxMarker, NOT a document-global `.quote_currency`
-    // lookup: every one of these pages also carries a "Kursleiste" ticker
-    // ribbon widget higher up the page (DAX and a handful of other
-    // instruments), and each of ITS rows renders its own `.quote_currency`
-    // span too - for the percent-change figure, so its actual text content is
-    // literally "%". Since that widget sits before #quoteBoxMarker in the
-    // DOM, an unscoped `doc.querySelector(".quote_currency")` picked up "%"
-    // on every page, which never equals "USD" - so every material was
-    // rejected and `fetchMaterialDataWstreet` returned an empty array,
-    // leaving InfoBar with nothing to show. #quoteBoxMarker is the wrapper
-    // around the page's own quote box (see this function's own doc comment
-    // above) and is unique per page.
+    // Scoped to #quoteBoxMarker, the wrapper around the page's own quote box, NOT a document-global
+    // `.quote_currency` lookup: the "Kursleiste" ticker ribbon above it renders its own
+    // `.quote_currency` spans for the percent change, so an unscoped lookup finds "%" on every page
+    // and every material would be rejected.
     const quoteBox = doc.querySelector("#quoteBoxMarker");
     if (!quoteBox) return null;
 

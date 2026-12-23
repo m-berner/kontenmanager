@@ -42,13 +42,9 @@ const loadCurrentBooking = async (): Promise<void> => {
   resetForm();
   const currentBooking = records.bookings.getById(runtime.activeId);
 
-  // Bail out instead of populating the form from a missing record. Every field
-  // below would become `undefined`, including `id` — and mapBookingFormToDb's
-  // `data.id > 0` gate would then be false, so it returns an object with NO
-  // cID. baseRepository.save() reads that as an insert and `store.add()`s a
-  // duplicate booking, while records.bookings.update() silently no-ops on the
-  // missing index. A failed lookup must not be able to turn an update into an
-  // insert.
+  // Bail out instead of populating the form from a missing record: a failed lookup must not turn an
+  // update into an insert. Without an `id`, mapBookingFormToDb returns an object with NO cID and
+  // baseRepository.save() would add a duplicate booking.
   if (!currentBooking) {
     await alertAdapter.feedbackError(
         t("components.dialogs.updateBooking.title"),
@@ -107,14 +103,9 @@ log("COMPONENTS DIALOGS UpdateBooking: setup");
 </script>
 
 <template>
-  <!--
-    No `:isUpdate` binding here, unlike StockForm/AccountForm: BookingForm
-    declares no props at all, so it was a fallthrough attribute rendered into
-    the DOM as `isupdate="true"`. Its siblings need the flag to exclude the
-    edited record from their own duplicate checks (ISIN/symbol, IBAN);
-    bookings have no uniqueness constraint and no update-mode behavior, so
-    there is nothing for it to drive.
-  -->
+  <!-- No `:isUpdate` binding here, unlike StockForm/AccountForm: those need it to exclude the edited
+       record from their duplicate checks. Bookings have no uniqueness constraint and no update-mode
+       behavior. -->
   <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <BookingForm/>
   </BaseDialogForm>

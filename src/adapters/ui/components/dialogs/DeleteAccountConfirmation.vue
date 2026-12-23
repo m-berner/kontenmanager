@@ -67,8 +67,7 @@ const onClickOk = async (): Promise<void> => {
       };
       const {deleted} = await deleteActiveAccountUsecase(deps, {initMessages});
 
-      // The undo toast replaces the former success alert, which was modal
-      // and would cover the Undo button.
+      // The undo toast is the only success message: a modal alert would cover the Undo button.
       undo.offer(
           t("components.dialogs.deleteAccountConfirmation.messages.success"),
           async () => {
@@ -92,19 +91,9 @@ log("COMPONENTS DIALOGS DeleteAccountConfirmation: setup");
 </script>
 
 <template>
-  <!--
-    Gated on `hasActiveAccount`, the same predicate `onClickOk` uses, not on
-    `accounts.items.length === 0`. The two disagreed in exactly the state
-    `hasActiveAccount` was introduced to name: "accounts exist but none is
-    active" made the length test false, so this dialog presented a red "are you
-    sure you want to delete this account?" confirmation and only after the user
-    committed to it did the OK handler say "no account".
-
-    `recordsHub.ts`'s own doc comment records the history: the two predicates
-    "were equivalent only by accident: historically `activeAccountId === -1`
-    implied zero accounts". The header-bar guards and this dialog's `onClickOk`
-    were migrated to the new predicate; the template was left on the old test.
-  -->
+  <!-- Gated on `hasActiveAccount`, the same predicate `onClickOk` uses, not on `accounts.items.length
+       === 0`: accounts can exist while none is active, and the dialog must not ask for a confirmation
+       that then leads nowhere. -->
   <v-alert v-if="!records.hasActiveAccount">{{
       t("views.headerBar.messages.noAccount")
     }}

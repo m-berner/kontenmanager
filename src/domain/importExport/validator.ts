@@ -23,12 +23,8 @@ export function validateBackup(data: unknown): BackupValidationResult {
 
     const base = data as { sm?: { cDBVersion?: number } } & Record<string, unknown>;
 
-    // Nullish rather than truthy: a literal `cDBVersion: 0` is *present* but
-    // unsupported, and the truthiness test sent it down this branch, reporting
-    // "Missing version information" for a backup that carries a version. The
-    // import was rejected either way (0 < MIN_SUPPORTED_VERSION), but with a
-    // reason that pointed at the wrong problem. Same truthy-vs-nullish shape
-    // `aggregateBookingsPerType` calls out in its own comment for `year`.
+    // Nullish rather than truthy: a literal `cDBVersion: 0` is *present* but unsupported, and must be
+    // reported as that, not as missing.
     if (base.sm?.cDBVersion === undefined || base.sm.cDBVersion === null) {
         return {
             isValid: false,
@@ -114,17 +110,14 @@ export function validateDataIntegrity(backup: BackupData): string[] {
 }
 
 /**
- * Checks the booking types' roles: each must carry a valid `cRole`, and no
- * account may have more than one booking type with the same buy/sell/dividend
- * role. `resolveTypeIdByRole` (domain/logic.ts) picks the first match for a
- * role only, so a second same-role type's bookings would be silently excluded
- * from that role's portfolio/invest/dividend calculations — a wrong financial
- * figure with no error shown. `"other"` is excluded since multiple custom
+ * Checks the booking types' roles: each must carry a valid `cRole`, and no account may have more than
+ * one booking type with the same buy/sell/dividend role. `resolveTypeIdByRole` (domain/logic.ts) picks
+ * the first match for a role only, so a second same-role type's bookings would be silently excluded
+ * from that role's portfolio/invest/dividend calculations. `"other"` is excluded since multiple custom
  * (non-role) types are expected and never resolved by role.
  *
- * A missing or unknown `cRole` is an error, not guessed: every schema-30
- * record carries one, so its absence means a damaged database. Before 2026-12-20 the role of an older backup's type was
- * guessed from its name or id.
+ * A missing or unknown `cRole` is an error, not guessed: every record carries one, so its absence
+ * means a damaged database.
  *
  * @param backup - The backup data object containing booking types.
  * @returns An array of error messages, one per account+role with more than one match.
@@ -371,20 +364,16 @@ function pushUndefinedIdError(
 function validateBusinessRules(backup: ModernBackupData): string[] {
     const errors: string[] = [];
 
-    // Every sign check below is of the form `field < 0`, which is `false` for a
-    // value that isn't a number at all (`undefined < 0`, `"abc" < 0`). So a
-    // hand-edited backup carrying a string or null amount slipped past every
-    // check and was later coerced to 0 by validateBooking's normalizeAmount.
+    // Every sign check below is of the form `field < 0`, which is `false` for a value that isn't a
+    // number at all, so a string or null amount would pass and later be coerced to 0 by
+    // validateBooking's normalizeAmount.
     //
-    // Only values that are PRESENT but not a finite number are flagged. An
-    // absent amount is tolerated and read as 0 by normalizeAmount, the same
-    // value the forms store for an empty field.
+    // Only values that are PRESENT but not a finite number are flagged. An absent amount is tolerated
+    // and read as 0 by normalizeAmount, the same value the forms store for an empty field.
     //
-    // `cSoli`/`cTax`/`cFee`/`cSourceTax`/`cTransactionTax` are signed (schema
-    // 30): a negative value legitimately represents the credit/refund side —
-    // it's what a Credit/Debit pair collapses to (`formMapper.ts`) — so unlike
-    // `cCredit`/`cDebit` there is no sign to reject here, only "is it a
-    // finite number at all".
+    // `cSoli`/`cTax`/`cFee`/`cSourceTax`/`cTransactionTax` are signed: a negative value legitimately
+    // represents the credit/refund side (`formMapper.ts`), so unlike `cCredit`/`cDebit` there is no
+    // sign to reject here.
     const amountFields = [
         "cCredit", "cDebit",
         "cSoli", "cTax", "cFee", "cSourceTax", "cTransactionTax",
@@ -426,9 +415,7 @@ function validateBusinessRules(backup: ModernBackupData): string[] {
  * @returns An array of error messages describing invalid foreign key references, if any are found.
  */
 function validateForeignKeys(backup: ModernBackupData): string[] {
-    // Delegates to the shared survey in `domain/validation/referentialIntegrity`,
-    // which the export path and the health checker now also use. This function
-    // was the strictest of the three handwritten traversals and is what the
-    // other two were reconciled *to* — see that module's comment.
+    // Delegates to the shared survey in `domain/validation/referentialIntegrity`, which the export
+    // path and the health checker also use.
     return describeReferentialIssues(findReferentialIssues(backup));
 }

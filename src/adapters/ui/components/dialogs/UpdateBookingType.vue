@@ -38,16 +38,10 @@ const bookingTypeRef = ref<typeof BookingTypeForm | null>(null);
 
 const loadCurrentBookingType = (): void => {
   log("COMPONENTS DIALOGS UpdateBookingType: loadCurrentBookingType");
-  // Deliberately does NOT pre-populate from runtime.activeId: that ref is a
-  // generic "last booking/stock row acted on" id, written unconditionally by
-  // useMenu.ts's executeAction() for DotMenu row actions. This dialog is only
-  // ever reachable via HeaderBar.vue's icon (useHeaderBarActions.ts), which
-  // never sets activeId. So it could hold a stale booking/stock id from a
-  // completely different IndexedDB store, which happens to collide with a
-  // real (but unrelated) booking type's own auto-increment id. Pre-selecting
-  // from it silently let a user rename/re-role the wrong booking type with no
-  // visible sign anything was wrong. The dropdown below always requires an
-  // explicit user selection instead.
+  // Deliberately does NOT pre-populate from runtime.activeId: that is the id of the last booking/stock
+  // row acted on, set by useMenu.ts. It can coincide with an unrelated booking type's id, and the user
+  // would rename the wrong type without noticing. The dropdown below always requires an explicit
+  // selection.
   resetForm();
 };
 
@@ -62,11 +56,8 @@ const onClickOk = async (): Promise<void> => {
     errorContext: "UPDATE_BOOKING_TYPE",
     errorTitle: t("components.dialogs.onClickOk"),
     operation: async () => {
-      // Moved inside submitGuard, following DeleteBookingType's fix: as a
-      // pre-check this sat outside the isLoading reentrancy guard, and reading
-      // it here picks up a selection made between the click and the operation
-      // running. The `id` check below already ran inside; the selection check
-      // did not.
+      // Inside submitGuard, so the isLoading reentrancy guard covers it and the selection is read when
+      // the operation runs, not when OK was clicked.
       if (!bookingTypeRef.value?.edit) {
         await alertAdapter.feedbackInfo(t("components.dialogs.updateBookingType.title"), t("components.dialogs.updateBookingType.messages.noSelection"));
         return;

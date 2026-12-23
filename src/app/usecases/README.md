@@ -554,8 +554,7 @@ Buy/Sell/Dividend types seeded automatically (§2.1, §2.2).
 `BookingTypeForm` has no role control — every added type is created with `cRole: "other"`. The
 only way an account gets a `buy`/`sell`/`dividend`-role type is the default set seeded by
 `createDefaultBookingTypes` (§2.1, §2.2); there is no dialog to promote a custom type to one of
-those roles (see the "recovery existed but was undiscoverable" comment on `deleteBookingTypeUsecase`
-in `usecases/bookingTypes.ts`).
+those roles (which is why such a type cannot be deleted; see `deleteBookingTypeUsecase` in `usecases/bookingTypes.ts`).
 
 **Processing:**
 

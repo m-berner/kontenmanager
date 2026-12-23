@@ -7,11 +7,9 @@
 /**
  * The app shell's check for host permissions the browser has not granted.
  *
- * Under Manifest V3, Firefox does not grant a host permission that an update
- * adds (the ECB fallback's `www.ecb.europa.eu` was the first case). Every fetch
- * to such a site then fails as a cross-origin request, so the app shows which
- * sites are missing and offers to request them. Kept out of `AppIndex.vue` so it
- * gets ordinary unit tests.
+ * Under Manifest V3, Firefox does not grant a host permission that an update adds. Every fetch to such
+ * a site then fails as a cross-origin request, so the app shows which sites are missing and offers to
+ * request them. Kept out of `AppIndex.vue` so it gets ordinary unit tests.
  */
 
 import {computed, ref} from "vue";

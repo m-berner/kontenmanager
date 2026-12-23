@@ -31,19 +31,16 @@ export type RestoreBookingUsecaseDeps = PersistDeps & AtomicWritePort & {
 const UNSAVED_BOOKING_ID = Number.MAX_SAFE_INTEGER;
 
 /**
- * Refuses a write that would make a stock oversold: a SELL of more shares
- * than are held at its date. Such a sale has no cost basis, and the win/loss
- * dialog and the invested amount then disagree on which shares are still held
- * (see `findOversoldSaleIds`).
+ * Refuses a write that would make a stock oversold: a SELL of more shares than are held at its date.
+ * Such a sale has no cost basis, and the win/loss dialog and the invested amount then disagree on
+ * which shares are still held (see `findOversoldSaleIds`).
  *
- * Only a sale that becomes oversold *because of this write* is refused. A sale
- * that was already oversold before (legacy data, or an import the user
- * confirmed) does not block the write. Otherwise the user could not edit the
- * very bookings needed to repair it.
+ * Only a sale that becomes oversold *because of this write* is refused. One that is already oversold
+ * does not block the write, or the user could not edit the very bookings needed to repair it.
  *
- * Checks every stock the write touches: the booking's stock and, when the
- * stored version sat on another stock, that one too (moving a BUY away can
- * oversell a later SELL there). Reads from the repositories, not the store.
+ * Checks every stock the write touches: the booking's stock and, when the stored version sat on
+ * another stock, that one too (moving a BUY away can oversell a later SELL there). Reads from the
+ * repositories, not the store.
  *
  * @param deps - Persistence deps.
  * @param change - What the write does: `next` is the booking as it will be
@@ -123,17 +120,12 @@ export async function addBookingUsecase(
         bookingData: Omit<BookingDb, "cID">;
     }
 ): Promise<{ id: number }> {
-    // Mirrors addStockUsecase's guard, which bookings were missing. Every
-    // booking belongs to an account; `cAccountNumberID` carries the active
-    // account id as of form-mapping time, so a non-positive one means no account
-    // was selected and saving would create a record no account view can reach.
+    // Every booking belongs to an account; `cAccountNumberID` carries the active account id as of
+    // form-mapping time, so a non-positive one means no account was selected and saving would create a
+    // record no account view can reach.
     //
-    // Not merely untidy: exportDatabaseUsecase refuses to write ANYTHING while
-    // findExportConsistencyIssues counts a booking whose cAccountNumberID is not
-    // a known account, so a single orphan blocks every future export of the whole
-    // database — and no UI can remove it, since healthChecker.repairDatabase is
-    // deliberately unwired. validateBooking doesn't catch this either: it warns
-    // only for exactly 0, so -1 passed through silently.
+    // exportDatabaseUsecase refuses to write ANYTHING while such an orphan exists, and no UI can
+    // remove it. validateBooking doesn't catch this: it warns only for exactly 0, not for -1.
     if (!Number.isInteger(input.bookingData.cAccountNumberID) || input.bookingData.cAccountNumberID <= 0) {
         throw appError(
             "xx_no_active_account",

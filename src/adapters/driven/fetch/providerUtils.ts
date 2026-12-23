@@ -88,14 +88,10 @@ export function calculateMidQuote(bid: string, ask: string, locale?: "de" | "en"
  * @returns ISO currency code or "".
  */
 export function detectCurrency(value: string): string {
-    // The order is load-bearing: explicit US markers first ("US$" contains
-    // "S$", so testing SGD first would read every US quote as Singapore
-    // dollars), then the non-US dollar currencies, and only then a bare "$",
-    // which still means USD once every prefixed symbol is consumed. This used
-    // to be a plain
-    // `includes("$")`, so "CA$", "A$", "HK$" and "S$" quotes from
-    // wstreet/goyax/ard were all reported as USD and converted with the
-    // USD rate — a wrong price instead of an unconverted one.
+    // The order is load-bearing: explicit US markers first ("US$" contains "S$", so testing SGD first
+    // would read every US quote as Singapore dollars), then the non-US dollar currencies, and only
+    // then a bare "$", which means USD once every prefixed symbol is consumed. A wrong marker converts
+    // with the wrong rate, which is worse than no conversion.
     if (/\bUSD\b/.test(value) || value.includes("US$")) return "USD";
     for (const {code, pattern} of DOLLAR_CURRENCIES) {
         if (pattern.test(value)) return code;

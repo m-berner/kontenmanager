@@ -11,17 +11,9 @@ export interface BackupMetadata {
     /**
      * The writing app's manifest version, verbatim (e.g. `"1.10.0"`).
      *
-     * Typed `number` until now, which forced `createExportMetadata` to encode it
-     * by stripping the dots and parsing the remainder — an encoding that is not
-     * order-preserving once any segment reaches two digits (`1.10.0` -> `1100`
-     * while the *earlier* `1.2.10` -> `1210`, so a later release encodes to a
-     * smaller number) and that collapses distinct versions (`1.2.3` and `12.3`
-     * both give `123`). Nothing reads it — `validateBackup` gates on
-     * `cDBVersion`, which `createExportMetadata` sets separately and correctly —
-     * so it was inert; the cost was that every backup already written carries a
-     * version stamp that cannot be compared or reliably decoded, leaving a
-     * future migration wanting to branch on the writing version with no
-     * trustworthy value. Storing the string preserves everything at no cost.
+     * A string, because encoding it as a number loses the order (`1.10.0` vs. `1.2.10`) and collapses
+     * distinct versions (`1.2.3` and `12.3`). Nothing reads it today: `validateBackup` gates on
+     * `cDBVersion`.
      */
     cVersion: string;
     cDBVersion: number;

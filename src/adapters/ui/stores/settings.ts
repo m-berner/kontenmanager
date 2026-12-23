@@ -259,14 +259,9 @@ export const useSettingsStore = defineStore(
          * @param key - The key used in browser storage.
          * @param value - The new value to apply.
          * @param options - See `rethrow`.
-         * @param options.rethrow - Re-throw a failed persist (after reverting the
-         *        optimistic value) instead of reporting it through the global
-         *        alert. For callers that surface failures in their own place:
-         *        `CheckboxGrid` renders an inline `v-alert` beside the checkbox
-         *        whose toggle was just rolled back, and `DynamicList` needs to
-         *        know a write failed so it can restore the exchange rate it
-         *        removed alongside the entry. Neither can act on an error this
-         *        function has already swallowed.
+         * @param options.rethrow - Re-throw a failed persist (after reverting the optimistic value)
+         *     instead of reporting it through the global alert. For callers that report failures in
+         *     their own place, such as `CheckboxGrid` and `DynamicList`.
          */
         async function updateSetting<T extends StorageValueType>(
             refVar: Ref<T>,

@@ -101,12 +101,8 @@ log("COMPONENTS DynamicList: setup");
 
 <template>
   <v-card :title="title" color="secondary">
-    <!--
-      No loading state. The list comes from the settings store, which the options
-      entrypoint has already loaded, so there is nothing to wait for — this
-      component used to run a `getStorage` read of its own purely to populate a
-      ref the store was holding anyway.
-    -->
+    <!-- No loading state: the list comes from the settings store, which the options entrypoint has
+         already loaded. -->
     <v-list bg-color="secondary">
       <v-list-item
           v-for="(item, i) in currentList"

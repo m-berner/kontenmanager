@@ -44,16 +44,11 @@ const loadCurrentStock = async (): Promise<void> => {
   resetForm();
   const currentStock = records.stocks.getById(runtime.activeId);
 
-  // Bail out instead of leaving the dialog open on a blank form, mirroring
-  // UpdateBooking.vue's guard — a failed lookup must not be able to turn an
-  // update into an insert. `resetForm()` above leaves `id` at -1, so
-  // mapStockFormToDb's `data.id > 0` gate is false, and it returns an object
-  // with NO cID. validateStock then rebuilds that as `cID: 0`,
-  // baseRepository.save() reads 0 as "not an update" and `store.add()`s a
-  // duplicate stock — while records.stocks.update() resolves the same cID 0 to
-  // the placeholder "no stock" sentinel (createPlaceholderStock) and
-  // overwrites it, destroying BookingForm's blank picker option for the
-  // session.
+  // Bail out instead of leaving the dialog open on a blank form: a failed lookup must not turn an
+  // update into an insert. `resetForm()` above leaves `id` at -1, so mapStockFormToDb returns an
+  // object with NO cID and baseRepository.save() would add a duplicate stock, while
+  // records.stocks.update() would overwrite the cID-0 placeholder that is BookingForm's blank picker
+  // option.
   if (!currentStock) {
     await alertAdapter.feedbackError(
         t("components.dialogs.updateStock.title"),

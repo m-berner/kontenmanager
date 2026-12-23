@@ -106,12 +106,9 @@ export const VALID_COUNTRY_CODES: ReadonlySet<string> = new Set([
     "ER",
     "ES",
     "ET",
-    // Not an ISO-3166 country: the ISIN prefix used by European Union and EIB
-    // issues (e.g. EU000A1G0AA6). Sits here alphabetically alongside the real
-    // country codes, like the XS/XK securities prefixes further down. Without
-    // it, validateISIN rejected those with INVALID_COUNTRY and isinRules
-    // blocked the stock from being added at all — a legitimate holding for a
-    // European investor.
+    // Not an ISO-3166 country: the ISIN prefix used by European Union and EIB issues (e.g.
+    // EU000A1G0AA6). Sits here alphabetically alongside the real country codes, like the XS/XK
+    // securities prefixes further down.
     "EU",
     "FI",
     "FJ",
@@ -304,16 +301,11 @@ export const DATE = {
     /**
      * Sentinel "year" selecting bookings that have no usable `cBookDate`.
      *
-     * Such bookings are real — `normalizeDate` deliberately yields `""` for a
-     * missing or malformed date rather than defaulting to today — but their
-     * year is `NaN`, and `NaN === year` is always false. They therefore counted
-     * in the all-time totals while being excluded from every per-year total,
-     * and no year selection could reach them. This sentinel gives them one, so
-     * the per-year rows reconcile with the all-time figure instead of silently
-     * differing from it.
+     * `normalizeDate` deliberately yields `""` for a missing or malformed date, whose year is `NaN`,
+     * and `NaN === year` is always false. This sentinel gives such bookings a year of their own, so
+     * the per-year rows add up to the all-time figure.
      *
-     * `-1` is unreachable from a real ISO date, which `ISO_DATE_REGEX` requires
-     * to be four digits.
+     * `-1` is unreachable from a real ISO date, which `ISO_DATE_REGEX` requires to be four digits.
      */
     UNDATED_YEAR: -1
 } as const;
@@ -526,10 +518,9 @@ export const INDEXED_DB = {
             mDeleteable: false
         }
     },
-    // Older data is refused, both a backup on import and a local IndexedDB on
-    // open (2026-12-20): the app has two users, both on 30 or later, so neither the
-    // import nor `migrator.ts` converts older formats any more. A future
-    // schema change needs its migration written anew.
+    // Older data is refused, both a backup on import and a local IndexedDB on open: neither the import
+    // nor `migrator.ts` converts older formats, because every existing installation is on 30 or later.
+    // A future schema change needs its migration written anew.
     MIN_SUPPORTED_VERSION: 30,
     // 29 added `cCurrency` to accounts; 30 replaced each of the 5 tax/fee
     // Credit/Debit pairs on a booking with a single signed field; 31
@@ -601,13 +592,8 @@ export const SETTINGS: StoresConfigType = {
 } as const;
 
 /**
- * Settings keys no longer used. `installStorageLocal` deletes them on install
- * and update, so a profile does not carry dead settings forever.
- *
- * - `sMarketDataService`, `sDatesService`: chose finanzen.net or the default
- *   source for commodities/indexes and for meeting/report dates. finanzen.net
- *   was removed in 2026-12 (its bot protection answered the extension with a
- *   403), leaving one source each, so both settings went with it.
+ * Settings keys no longer used. `installStorageLocal` deletes them on install and update, so a profile
+ * does not carry dead settings forever.
  */
 export const RETIRED_STORAGE_KEYS: readonly string[] = ["sMarketDataService", "sDatesService"];
 

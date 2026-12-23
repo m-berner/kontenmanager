@@ -53,12 +53,9 @@ const onClickOk = async (): Promise<void> => {
           {bookingData}
       );
 
-      // rateLimitMs: 0 — this dialog stays open after a save precisely because
-      // "bookings are typically entered several at a time" (addBookingUsecase's
-      // own comment). The alert adapter's default 1500 ms window keys on
-      // kind|title|message, all three of which are identical for every success
-      // here. So two quick saves showed ONE confirmation — no signal at all
-      // that the second write landed, in the one flow built for repetition.
+      // rateLimitMs: 0, because this dialog stays open after a save for entering several bookings in a
+      // row. Every success message is identical, so the alert adapter's default 1500 ms window would
+      // swallow the second confirmation.
       await alertAdapter.feedbackSuccess(
           t("components.dialogs.addBooking.title"),
           t("components.dialogs.addBooking.messages.success"),

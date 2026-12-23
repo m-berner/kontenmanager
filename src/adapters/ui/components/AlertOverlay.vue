@@ -117,14 +117,8 @@ log("COMPONENTS AlertOverlay: setup");
           </template>
         </v-alert>
       </v-card-text>
-      <!--
-        Translated, not a literal. This was the app's only hardcoded English
-        string in user-visible markup, so a German user read "3 more alerts
-        pending"; scripts/i18n-lint cannot catch that, since it verifies that
-        used keys EXIST rather than that rendered text is keyed.
-        Phrased with a trailing count instead of an English plural-`s` so it
-        needs no pluralization rules to read correctly for any value.
-      -->
+      <!-- Phrased with a trailing count, so it needs no pluralization rules to read correctly for any
+           value. -->
       <v-card-text
           v-if="pendingCount > 0"
           class="text-center text-caption pb-4">

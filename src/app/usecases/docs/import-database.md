@@ -112,7 +112,7 @@ twice.
    present) and rejects a version older than
    `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (30 and 31 today; a later build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
    function returns — nothing else in this list executes.
-3. **No integrity check** (removed 2026-12-20): every backup comes from this app's export,
+3. **No integrity check**: every backup comes from this app's export,
    and the export runs `validateDataIntegrity` on the file it is about to write
    (`verifyExportIntegrity`, see [Export Database](export-database.md) §4) and refuses to write
    one that fails it. Identifiers are stored already normalized, so the unique indexes cannot
@@ -148,10 +148,9 @@ twice.
 8. **Confirmation #2 — proceed**: `confirmProceed(counts, existingCounts)`. Every import
    fully clears each store before re-adding the backup's records, so this is the
    "existing data will be deleted" warning. Declining resets the file input and stops.
-9. **Rollback snapshot — taken here, after both confirmations, not before**: a comment on
-   this exact ordering explains the reasoning — it used to be the first thing the dialog
-   did, so choosing a malformed/oversize file or declining either confirmation still cost
-   a full-database read for a rollback that could never be needed. `prepareRollback()`
+9. **Rollback snapshot — taken here, after both confirmations, not before**: it reads
+   the full database, which choosing a malformed/oversize file or declining either
+   confirmation should not cost. `prepareRollback()`
    must still precede the active-account switch below, because the snapshot has to carry
    the *pre-import* `activeAccountId` for the rollback to restore it correctly. A failed
    snapshot (`false`) aborts the import entirely — writing without a way back is worse

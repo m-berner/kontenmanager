@@ -9,21 +9,13 @@ import type {BookingTypeRoleType} from "@/domain/constants";
 /**
  * Domain-level persisted account record (IndexedDB).
  *
- * `cIban` is **optional on purpose**, and that optionality is a load-bearing
- * part of the persistence design rather than laxness: IndexedDB indexes an
- * explicit `""` as a real, colliding value while an absent key is excluded from
- * the index entirely, so `accounts_uk1` (`unique: true` on `cIban`, and global
- * rather than account-scoped) would reject the second IBAN-less account if the
- * blank were stored. `accountRepository.save()` and
+ * `cIban` is **optional on purpose**: IndexedDB indexes an explicit `""` as a real, colliding value
+ * but leaves an absent key out, and `accounts_uk1` is `unique: true` on `cIban` across all accounts,
+ * so a stored blank would reject the second IBAN-less account. `accountRepository.save()` and
  * `importHelpers.stripBlankAccountIban` therefore `delete` it.
  *
- * Declaring it required instead would have meant both of those sites needed an
- * `as unknown as AccountDb` double cast to say what they do, and — worse — every raw repository row was
- * typed as though the field were always present. So `row.cIban.trim()`
- * type-checked and would have thrown for exactly the records those sites
- * create. See {@link AccountStoreItem}, which re-requires it: the *store* shape
- * genuinely always has it, because `initializeRecords` normalizes an absent
- * `cIban` to `""` on the way in.
+ * A raw repository row may thus lack the field. {@link AccountStoreItem} re-requires it:
+ * `initializeRecords` normalizes an absent `cIban` to `""` on the way into the store.
  */
 export interface AccountDb {
     cID: number;

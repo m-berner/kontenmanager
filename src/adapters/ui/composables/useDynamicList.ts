@@ -37,14 +37,9 @@ export function useDynamicList(deps: DynamicListDeps) {
     const {t} = deps;
     const isExchanges = deps.type === COMPONENTS.DYNAMIC_LIST.TYPES.EXCHANGES;
 
-    // `string | null`, not `string`: DynamicList's input is `clearable`, and Vuetify's
-    // clear button does not write "" - VTextField wires it to useValidation()'s
-    // `reset()`, which assigns `model.value = null`. TypeScript cannot catch the
-    // mismatch because the v-model prop is typed `any`, so a `ref<string>` was
-    // never contradicted; the first `newItem.trim()` after a clear then threw
-    // "Cannot read properties of null" inside the render function and took the
-    // whole card down. Same root cause as the `clearable` v-select findings, on
-    // the tree's only `clearable` v-text-field.
+    // `string | null`, not `string`: DynamicList's input is `clearable`, and Vuetify's clear button
+    // assigns `null`, not "". TypeScript cannot catch the mismatch because the v-model prop is typed
+    // `any`.
     const newItem = ref<string | null>("");
     const isAdding = ref<boolean>(false);
 
@@ -69,10 +64,8 @@ export function useDynamicList(deps: DynamicListDeps) {
             return;
         }
 
-        // A currency pair is two different three-letter codes. Anything was
-        // accepted before, persisted first and only then fetched, with the result
-        // ignored — so a typo such as "EURCHFF" was stored and requested on every
-        // later boot.
+        // A currency pair is two different three-letter codes. Checked before anything is stored: a
+        // typo such as "EURCHFF" would be requested on every start.
         if (isExchanges && !isCurrencyPair(normalizedItem)) {
             await deps.alertAdapter.feedbackInfo(
                 t("components.dynamicList.errorTitle"),

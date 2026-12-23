@@ -228,11 +228,8 @@ function validateExportData(
     if (!Array.isArray(bookings)) errors.push("Invalid bookings data");
 
     if (errors.length > 0) {
-        // `{errors}` passed as the detail's argument. This function did the work
-        // of identifying *which* collection is malformed and then discarded it.
-        // So a failing export reported "one of four arrays was invalid" when the
-        // code already knew exactly which — while every other throw in this file
-        // supplies context (`{originalError}`, `{reason}`).
+        // `{errors}` names the malformed collection, so a failing export says which of the four arrays
+        // is invalid.
         throw appError(
             ERROR_DEFINITIONS.IMPORT_EXPORT_SERVICE.H.CODE,
             ERROR_CATEGORY.VALIDATION,

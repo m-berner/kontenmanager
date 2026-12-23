@@ -115,10 +115,9 @@ export const useStocksStore = defineStore("stocks", function () {
 
         const newItems = [...items.value];
         const stockRam = extractRamData(newItems[index]);
-        // The quote fields belong to the security the ISIN names. Re-attaching
-        // them after an ISIN correction kept showing the previous security's
-        // price and range — and the win/loss and depot total computed from it —
-        // because the row's id is unchanged, so nothing on screen re-fetches.
+        // The quote fields belong to the security the ISIN names, so they are dropped when an edit
+        // changes it. The row's id stays the same, so nothing on screen would re-fetch them, and the
+        // previous security's price would go into the depot total.
         if ((newItems[index].cISIN ?? "") !== (stockDb.cISIN ?? "")) {
             const {mMin, mValue, mMax} = INDEXED_DB.STORE.STOCK_MEMORY;
             Object.assign(stockRam, {mMin, mValue, mMax});

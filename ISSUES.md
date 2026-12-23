@@ -7,7 +7,7 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-  - **Status:** I1 to I5, I7 to I9 and I13 are fixed, one commit each. I10 to I12 are open.
+  - **Status:** I1 to I5, I7 to I9, I12 and I13 are fixed, one commit each. I10 and I11 are open.
     I13 was found while fixing I8.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
@@ -35,7 +35,7 @@ are fixed.
 | I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms (**fixed**)             |
 | I10 | Medium | Small  | Releases      | A new version number per build, and a git tag per release          |
 | I11 | Low    | Large  | Dependencies  | Plan the move to Vuetify 4 and TypeScript 7                        |
-| I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code                 |
+| I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code (**fixed**)     |
 | I13 | Medium | Small  | Startup       | Show the data before the exchange rates have loaded (**fixed**)    |
 
 ## Details
@@ -162,8 +162,9 @@ About a third of the lines in `src/` are comments. Many are valuable because the
 something must stay as it is. Others describe what the code used to do, which git already records,
 and make the files longer to read.
 
-**Suggestion:** no big cleanup. When a file is changed anyway, shorten such comments to the rule
-that applies today, and keep the reason.
+**Fixed:** about 200 comments in `src/` now state only the rule that applies today and its reason. An
+automatic comparison of the code without its comments shows that nothing else changed. The comments in
+`tests/` are untouched.
 
 ### I13 — a network that does not answer delays the start by up to a minute
 

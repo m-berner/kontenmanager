@@ -105,14 +105,11 @@ const setChecked = async (): Promise<void> => {
   isSaving.value = true;
   error.value = null;
 
-  // No hand-rolled rollback anymore, and no per-item bookkeeping to get right.
-  // `updateSetting` reverts the store ref when the persist fails, and the
-  // `watch` above copies that revert back into `checked`. So the selection
-  // returns to its last persisted state as a whole, rather than this component
-  // un-toggling the one item it happened to be told about.
+  // No rollback here: `updateSetting` reverts the store ref when the persist fails, and the `watch`
+  // above copies that revert back into `checked`.
   //
-  // `{rethrow: true}` is what lets the failure reach the `catch`: by default the
-  // store reports it through the global alert instead.
+  // `{rethrow: true}` lets the failure reach the `catch`: by default the store reports it through the
+  // global alert instead.
   try {
     await activeConfig.persist([...checked.value], {rethrow: true});
   } catch (err) {
@@ -130,12 +127,8 @@ log("COMPONENTS CheckboxGrid: setup");
 </script>
 
 <template>
-  <!--
-    No loading state. The selection comes from the settings store, which the
-    options entrypoint has already loaded, so there is nothing to wait for — this
-    component used to run a `getStorage` read of its own purely to populate a ref
-    the store was holding anyway.
-  -->
+  <!-- No loading state: the selection comes from the settings store, which the options entrypoint has
+       already loaded. -->
   <!-- Error State -->
   <v-col v-if="error" cols="12">
     <v-alert closable type="error" @click:close="error = null">

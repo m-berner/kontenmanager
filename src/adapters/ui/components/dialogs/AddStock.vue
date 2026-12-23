@@ -66,23 +66,13 @@ const onClickOk = async (): Promise<void> => {
       );
       reset();
 
-      // addStockUsecase has already cleared every quote's freshness marker;
-      // fetch the new stock's quote now rather than on the next visit.
-      // `res.page` is the page being VIEWED, not the one the stock lands on
-      // (a stock without holdings sorts to the end of its cFirstPage group);
-      // it would only pick a positional slice if no ids were given; the stock
-      // itself is named by id below, so it is fetched wherever it landed.
+      // addStockUsecase has already cleared every quote's freshness marker; fetch the new stock's
+      // quote now rather than on the next visit. The stock is named by id, so it is fetched wherever
+      // it landed; `res.page` is the page being VIEWED and only matters if no ids were given.
       //
-      // Isolated from the add itself, in its own try/catch. This is a network
-      // call sitting AFTER the write committed and after the success alert has
-      // been shown, and `submitGuard` reports anything thrown out of `operation`
-      // through `feedbackError` with `errorContext: "ADD_STOCK"` — so a provider
-      // timeout produced "stock added successfully" immediately followed by an
-      // add-stock error, for a stock that was added. `importDatabaseUsecase`
-      // draws the same line for the same reason: "a failure in these purely
-      // cosmetic follow-up steps must not fall through to the catch below".
-      // `refreshStockQuote` never throws, and also brackets the fetch with
-      // both loading flags and names the row by id (see its doc comment).
+      // Outside the add itself: the write is committed and reported by now, so a provider timeout must
+      // not show up as a failed add. `refreshStockQuote` never throws, and brackets the fetch with
+      // both loading flags.
       await refreshStockQuote(
           {runtime, refreshOnlineData},
           res.page,

@@ -113,25 +113,17 @@ function extractWStreetStockData(doc: Document): FetchResult {
         if (quoteBody !== null) {
             const quote = quoteBody.querySelectorAll("tr td")[3]?.textContent;
             result.rate = extractFirstNumber(quote ?? "");
-            // `|| result.currency` — the preserving idiom this file already uses
-            // in the rate fallback below. A bare assignment overwrote a detected
-            // currency with `""` whenever the marker was missing from this cell,
-            // and the fallback that would have recovered it is gated on
-            // `result.rate === DEFAULT_VALUE`: it cannot run when the primary
-            // selector succeeds, which is precisely when the guard was needed.
+            // `|| result.currency` keeps an already detected currency when the marker is missing from
+            // this cell. The rate fallback below cannot recover it: it runs only when no rate was
+            // found here.
             result.currency = detectCurrency(quote ?? "") || result.currency;
         }
 
-        // Preferred for min/max: label-based scan across the whole document,
-        // matching by row label text ("52-Wochen Hoch"/"Tief") rather than
-        // table position. Unlike the rate, the 52-week row's *table* isn't
-        // stable: on a stock page it's the last 2 rows of div.omega, but on
-        // an ETF page div.omega is instead an unrelated, fixed-lookback
-        // "Performance" table with no Hoch/Tief row at all - a fixed flat-index
-        // read into that table (tds[5]/tds[7]) doesn't fail. It just
-        // silently returns a real-looking but wrong value (e.g. a %-change
-        // figure) from a totally different row. Label matching sidesteps
-        // that by finding the right row wherever it actually lives.
+        // Preferred for min/max: label-based scan across the whole document, matching by row label
+        // text ("52-Wochen Hoch"/"Tief") rather than table position. The 52-week row's *table* isn't
+        // stable: on a stock page it's the last 2 rows of div.omega, but on an ETF page div.omega is
+        // an unrelated "Performance" table, where a fixed index would silently return a real-looking
+        // but wrong value (e.g. a %-change figure).
         for (const table of doc.querySelectorAll("table")) {
             for (const row of table.querySelectorAll("tr")) {
                 const cells = row.querySelectorAll("th,td");

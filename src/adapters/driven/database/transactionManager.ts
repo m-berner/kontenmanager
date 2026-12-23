@@ -16,10 +16,8 @@ function waitForCompletion(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         tx.oncomplete = () => resolve();
-        // The error event's target is the failed request, which carries the
-        // cause. `tx.error` is still null while that event bubbles (it is set
-        // only once the transaction aborts), so rejecting with it dropped the
-        // cause from the TRANSACTION_FAILED error this becomes.
+        // The error event's target is the failed request, which carries the cause. `tx.error` is still
+        // null while that event bubbles (it is set only once the transaction aborts).
         tx.onerror = (event: Event) => reject((event?.target as IDBRequest | null)?.error ?? tx.error);
         tx.onabort = () => reject(
             appError(
@@ -123,11 +121,9 @@ export function createTransactionManager(connection: DatabaseConnection) {
 
         ensureConnected();
 
-        // `transaction()` throws synchronously when the browser has already
-        // force-closed the connection but `onclose` hasn't fired yet
-        // (InvalidStateError), or for an unknown store (NotFoundError). It runs
-        // before the try below, so without this the caller got a raw
-        // DOMException instead of TRANSACTION_FAILED like every other failure.
+        // `transaction()` throws synchronously when the browser has already force-closed the
+        // connection but `onclose` hasn't fired yet (InvalidStateError), or for an unknown store
+        // (NotFoundError). Reported as TRANSACTION_FAILED like every other failure.
         let tx: IDBTransaction;
         try {
             // Writes are strict: the browser's default reports a transaction
@@ -204,20 +200,12 @@ export function createTransactionManager(connection: DatabaseConnection) {
     }
 
     /**
-     * Executes multiple operations in a single transaction.
+     * Executes multiple operations in a single transaction, one after the other, so an operation may
+     * depend on the previous one's result.
      *
-     * **Test-only today.** Production code that needs several reads in one
-     * transaction passes the same `tx` down instead (`databaseAdapter`'s
-     * `Promise.all` of repository reads, which relies on each `findAll`/`findBy`
-     * issuing its `IDBRequest` synchronously before its first `await`), and the
-     * one place that needs several *writes* atomically goes through
-     * `batchOperations.executeAtomic`. Kept as the sequential counterpart to
-     * those two — note it awaits each operation in turn, so unlike the
-     * `Promise.all` shape it is safe for operations that depend on one another,
-     * which is exactly when it would be reached for.
-     *
-     * Documented rather than removed for the reason given on
-     * `BatchOperationBuilder`.
+     * **Used only by tests today**, and kept on purpose. Production code that needs several reads in
+     * one transaction passes the same `tx` down (`databaseAdapter`'s `Promise.all`), and several
+     * atomic writes go through `batchOperations.executeAtomic`.
      *
      * @param storeNames - Store(s) to include in transaction
      * @param mode - Transaction mode

@@ -47,15 +47,9 @@ export const createHomeHeaders = (t: (_key: string) => string): readonly HeaderI
         // booking). Unsortable for the same reason as the booking-type column
         // below it: sorting by the key would order rows by stock id, not by name.
         createHeaderItem(t, TRANSLATION_KEYS.HOME_COMPANY, "cStockID"),
-        // `cBookingTypeID` is the real field; the old "cBookingType" matched no
-        // property on a BookingDb at all. Inert while the column is unsortable
-        // and HomeContent renders every cell through its own `item` slot, but a
-        // phantom key silently no-ops the moment someone enables sorting.
-        //
-        // Must STAY unsortable: the cell displays a resolved name
-        // (bookingTypes.getNameById), so sorting by this key would order rows by
-        // the type's auto-increment id — i.e. by creation order, not
-        // alphabetically — which is not what the visible column implies.
+        // Must STAY unsortable: the cell displays a resolved name (bookingTypes.getNameById), so
+        // sorting by this key would order rows by the type's auto-increment id, i.e. by creation
+        // order, not alphabetically.
         createHeaderItem(t, TRANSLATION_KEYS.HOME_BOOKING_TYPE, "cBookingTypeID"),
         createHeaderItem(t, TRANSLATION_KEYS.HOME_DEBIT, "cDebit"),
         createHeaderItem(t, TRANSLATION_KEYS.HOME_CREDIT, "cCredit"),

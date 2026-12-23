@@ -52,14 +52,11 @@ const onClickOk = async (): Promise<void> => {
         return;
       }
 
-      // Build a fresh object instead of mutating `selected.value` in place:
-      // with return-object, v-model is bound directly to the
-      // live store record (records.stocks.passive doesn't clone), so writing
-      // to it here would flip the stock to "active" in the UI immediately,
-      // before the DB write below even starts. If repositories.stocks.save
-      // then throws, the store would be left permanently out of sync with
-      // the database until a reload. Only update the store after the save
-      // actually succeeds, matching UpdateStock.vue's pattern.
+      // Build a fresh object instead of mutating `selected.value` in place: with return-object,
+      // v-model is bound directly to the live store record (records.stocks.passive doesn't clone).
+      // Writing to it here would show the stock as active before the DB write below has even started,
+      // and leave it so if that write fails. The store is updated only after the save succeeds, as in
+      // UpdateStock.vue.
       const stock = {...selected.value!, cFadeOut: 0};
 
       await updateStockUsecase(

@@ -62,11 +62,8 @@ const getTextContent = (item: {
 };
 
 /**
- * Each section resolved once, instead of the template calling
- * `getListContent(item)` twice per item — once to decide which branch to render
- * (`v-if="…length > 0"`) and again to iterate it. Every call re-ran `tm()` and
- * mapped `rt()` over the whole array, and the duplication was invisible at the
- * call site because the two uses sit in different elements.
+ * Each section resolved once, because the template needs its list twice (`v-if` and `v-for`) and every
+ * call re-runs `tm()` and maps `rt()` over the whole array.
  */
 const sections = computed(() =>
     props.data.map((item) => ({
@@ -89,19 +86,9 @@ log("COMPONENTS ContentCard: setup");
         </v-card-title>
       </v-card>
     </v-col>
-    <!--
-      Keyed on the array index, not on `item.subTitle`. `subTitle` is free-form
-      content from the locale files (`tm('views.helpContent.paragraphs')`,
-      `tm('views.privacyContent.general.paragraphs')`) with nothing constraining
-      it to be unique and nothing that would flag a duplicate — two help sections
-      sharing a heading, or two items with an empty `subTitle`, silently gave Vue
-      two identical keys. Duplicate keys are not an error in Vue; they make it
-      reuse or misplace DOM nodes during patching, so it would have surfaced as
-      sections rendering the wrong body rather than as a crash.
-
-      The index is the honest key here: this is static, ordered content with no
-      identity of its own, never reordered or filtered.
-    -->
+    <!-- Keyed on the array index, not on `item.subTitle`, which is free-form text from the locale files
+         and may repeat or be empty. Duplicate keys make Vue reuse or misplace DOM nodes. The content is
+         static and never reordered or filtered. -->
     <v-col v-for="(section, index) in sections" :key="index" cols="12">
       <v-card>
         <v-card-title class="d-flex">

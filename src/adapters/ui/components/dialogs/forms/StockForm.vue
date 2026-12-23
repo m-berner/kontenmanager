@@ -47,9 +47,8 @@ const ISIN_RULES = [
 ];
 
 /**
- * On the update path a value equal to the stored one passes unchecked: import
- * and the repository legitimately store a stock with no ISIN or symbol, and
- * the add-time rules made such a record impossible to save at all — see
+ * On the update path a value equal to the stored one passes unchecked: import and the repository
+ * legitimately store a stock with no ISIN or symbol, and such a record must stay editable. See
  * `acceptUnchanged`.
  */
 const storedStock = () => (props.isUpdate ? records.stocks.getById(stockFormData.id) : null);
@@ -175,14 +174,9 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
       </v-col>
     </v-row>
     <v-row>
-      <!--
-        This was the only field in the form with no `:rules` binding at all, so
-        an arbitrary scheme (`javascript:`, `data:`, `file:`) was accepted here,
-        persisted, and later handed to `window.open` by `useMenu.openLink`.
-        `urlRules` allows blank — the link is optional — and otherwise requires
-        a credential-free http(s) URL, matching what `sanitizeExternalUrl`
-        enforces at the sink.
-      -->
+      <!-- `urlRules` allows blank, since the link is optional, and otherwise requires a credential-free
+           http(s) URL, matching what `sanitizeExternalUrl` enforces before `useMenu.openLink` hands it
+           to `window.open`. -->
       <v-text-field
           v-model="stockFormData.url"
           :label="t('components.dialogs.forms.stockForm.urlLabel')"

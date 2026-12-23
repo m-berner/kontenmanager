@@ -24,15 +24,11 @@ log("COMPONENTS MenuItem: setup");
   on the theme root, so nothing in the repo declares them and the IDE cannot
   resolve them.
 
-  Hover is left to v-list-item's own overlay. A v-hover wrapper used to drive an
-  orange `base-color` here, but it never fired: VHover only flips `isHovering`
-  from the onMouseenter/onMouseleave handlers it hands out in its slot's
-  `props`, and those were never bound, so `isHovering` sat at its `null`
-  default. Reviving the orange would also have hidden the danger red on hover.
+  Hover is left to v-list-item's own overlay: an own hover color would hide the
+  danger red.
 
-  No `active` highlight: DotMenu used to pass the same flag to every entry, so
-  opening a row's menu lit up all of them (Delete included) for ~3 s without
-  singling any out. The row is marked by the menu button's color instead.
+  No `active` highlight: the row whose menu is open is marked by the menu
+  button's color instead.
   -->
 <template>
   <v-list-item

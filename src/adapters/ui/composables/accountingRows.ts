@@ -16,14 +16,10 @@ import {resolveAccountingTotal} from "@/domain/logic";
 import type {AccountEntry, BookingTypeDb, NumberStringPair} from "@/domain/types";
 
 /**
- * `category-highlight` (style.css) — a translucent background wash on the
- * category cell, not a text color. An earlier `text-info` attempt (Vuetify's
- * per-theme `info` semantic color as text) read fine on paper but not on
- * screen: `info` was only ever measured against each theme's *surface*, not
- * against the *body-text* color every other cell already renders in, and on
- * `ocean`/`meadow` those two land close enough to be indistinguishable. See
- * style.css's comment on `.category-highlight` for the measured contrast
- * numbers and the reasoning. Applied to the category (name) column only.
+ * `category-highlight` (style.css): a translucent background wash on the category cell, not a text
+ * color, because Vuetify's `info` as text is hardly distinguishable from the other cells on `ocean`
+ * and `meadow`. See style.css's comment on `.category-highlight` for the measured contrast. Applied to
+ * the category (name) column only.
  */
 export const HIGHLIGHT_NAME_CLASS = "category-highlight";
 
@@ -53,12 +49,9 @@ export function accountingYearIds(bookedYears: Iterable<number>, hasUndatedBooki
 }
 
 /**
- * True for the "All Years" selection. The year select is `clearable`, which
- * emits `null` (not `undefined`) when cleared — treat that the same as "All
- * Years" instead of falling through to the per-year branch, where
- * aggregateBookingsPerType's truthy year check would silently return all-time
- * sums, while sumTaxes/sumFees's strict `=== year` equality would silently
- * return 0, producing a mismatched, wrong total.
+ * True for the "All Years" selection. The year select is `clearable`, which emits `null` (not
+ * `undefined`) when cleared; both mean "All Years". Passed on as a year, `null` would give all-time
+ * sums per type but 0 for taxes and fees.
  */
 export function isAllYears(year: number | null): year is null | typeof COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS_ID {
     return year === COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS_ID || year === null;

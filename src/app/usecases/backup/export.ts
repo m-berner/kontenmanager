@@ -75,13 +75,9 @@ export async function exportDatabaseUsecase(
         notifyEstimatedSize: (_estimatedSizeKb: number) => Promise<void>;
     }
 ): Promise<{ estimatedSizeKb: number; cancelled: boolean }> {
-    // One transaction, via `getAllRecords`, NOT four independent
-    // `repository.findAll()` calls. Those pass no `tx`, so each opens its own
-    // transaction and the four stores are read at four different points in
-    // time — and the very next thing this function does is check referential
-    // integrity across them. A write landing between two of the reads yields a
-    // survey of a state the database was never in, on the one path whose output
-    // the app must later be able to re-import. See `DatabaseSnapshotPort`.
+    // One transaction, via `getAllRecords`, NOT four independent `repository.findAll()` calls: those
+    // would read the four stores at four different points in time, and the next step checks the
+    // references between them. See `DatabaseSnapshotPort`.
     const {
         accountsDB: accounts,
         bookingsDB: bookings,
@@ -111,12 +107,10 @@ export async function exportDatabaseUsecase(
         );
     }
 
-    // An oversold sale (more shares sold than held at its date) would be
-    // copied into the backup unchanged. The booking usecases refuse to create
-    // one, so any found here predates those guards or came in by import.
-    // Refused before anything is written, and the affected companies are
-    // appended to the message: the user has to find and fix those bookings,
-    // and a bare "export cancelled" gives them nowhere to start.
+    // An oversold sale (more shares sold than held at its date) has no cost basis. The booking
+    // usecases refuse to create one, so any found here is older than those guards. Refused before
+    // anything is written, and the affected companies are appended to the message, because the user
+    // has to find and fix those bookings.
     const oversold = findOversoldStocks({bookings, stocks, bookingTypes});
     if (oversold.length > 0) {
         const error = appError(

@@ -13,29 +13,15 @@ import deDE from "@/adapters/ui/_locales/de/gui.json";
 import enUS from "@/adapters/ui/_locales/en/gui.json";
 
 const i18nConfig = {
-    // Composition mode, declared explicitly.
+    // Composition mode, declared explicitly: without this option vue-i18n defaults to the Legacy API,
+    // which is deprecated in v11 and removed in v12.
     //
-    // Without this option vue-i18n's `initFeatureFlags()` defaults
-    // `__VUE_I18N_LEGACY_API__` to `true` (nothing defines it in vite.config.js),
-    // and `createI18n` resolves `__legacyMode = true`. So the app ran on the
-    // Legacy API path — deprecated in v11 and removed in v12 — purely by
-    // omission, while every component uses the Composition API via `useI18n()`.
+    // In Composition mode `i18n.global.locale` is a ref, so it must be assigned through
+    // `.locale.value`. A bare assignment would replace the ref with a string, and the locale (texts
+    // and `datetimeFormats`) would silently stay at the default "en-US".
     //
-    // The reason this is written down rather than just flipped: the switch is
-    // NOT free, and the obvious one-line deprecation cleanup would have broken
-    // the locale silently. In Legacy mode `i18n.global` is a `VueI18n` whose
-    // `locale` is a real accessor pair, so a bare `i18n.global.locale = "de-DE"`
-    // worked. In Composition mode `i18n.global` is a **Composer**, whose
-    // `locale` is a `WritableComputedRef` — the bare assignment would *replace
-    // the ref with a string*, the locale would stay at the configured default
-    // "en-US", and nothing would throw or log. That is not merely an English
-    // UI: `locale` also selects the `datetimeFormats` block below. Hence,
-    // `.locale.value` at the assignment, and the `.numberFormats.value` the
-    // plugin's test now reads.
-    //
-    // `as const` is load-bearing. `createI18n`'s return type branches on
-    // `(typeof options)["legacy"] extends false`, so a widened `boolean` would
-    // land on neither branch and hand back `Composer | VueI18n`.
+    // `as const` is load-bearing. `createI18n`'s return type branches on `(typeof options)["legacy"]
+    // extends false`, so a widened `boolean` would hand back `Composer | VueI18n`.
     legacy: false as const,
     locale: "en-US", // Default, will be updated after creation
     fallbackLocale: "en-US",
@@ -43,11 +29,9 @@ const i18nConfig = {
         "de-DE": deDE,
         "en-US": enUS
     },
-    // Every format pins timeZone "UTC": the app's dates are calendar days
-    // stored as ISO strings and turned into UTC-midnight Dates (utcDate), so
-    // formatting them in the system time zone showed every date one day early
-    // west of UTC (2024-01-15 rendered as "Jan 14, 2024" in New York). No
-    // format here is used for a real point-in-time timestamp.
+    // Every format pins timeZone "UTC": the app's dates are calendar days stored as ISO strings and
+    // turned into UTC-midnight Dates (utcDate), so in the system time zone every date would be shown
+    // one day early west of UTC. No format here is used for a real point-in-time timestamp.
     datetimeFormats: {
         "de-DE": {
             numeric: {day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC"},

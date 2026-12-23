@@ -8,20 +8,12 @@ import type {AccountStoreItem, BookingTypeDb, StockItem} from "@/domain/types";
 import {normalizeBookingTypeName} from "@/domain/validation/validators";
 
 /**
- * Returns true if any existing account already uses the given IBAN.
- * Optionally excludes one entry by ID, used when validating an update — without
- * it, re-validating an unchanged account reports its own IBAN as a duplicate
- * and refuses to save. Matches `isDuplicateStockIsin`/`isDuplicateBookingTypeName`
- * below, which have always taken this parameter; accounts were the odd one out.
+ * Returns true if any existing account already uses the given IBAN. Optionally excludes one entry by
+ * ID, used when validating an update.
  *
- * A blank IBAN is never a duplicate, for exactly the reason
- * {@link isDuplicateStockSymbol} documents: `stripBlankAccountIban`
- * (`importHelpers.ts`) and `accountRepository.save()` omit a blank `cIban`
- * rather than storing `""`, so IndexedDB never indexes it and two IBAN-less
- * accounts cannot collide on `accounts_uk1`. Without this guard, a store
- * holding two such accounts — `initializeRecords` normalizes an absent `cIban`
- * back to `""` on the read path — reported them as duplicates of each other for
- * a database state that is perfectly legal.
+ * A blank IBAN is never a duplicate: `accountRepository.save()` and `stripBlankAccountIban`
+ * (`importHelpers.ts`) omit a blank `cIban` rather than storing `""`, so it is not in the index and
+ * two IBAN-less accounts cannot collide.
  *
  * @param items - Current list of accounts to check against.
  * @param iban - The IBAN to test for duplicates.
@@ -68,18 +60,12 @@ export function isDuplicateStockIsin(items: StockItem[], isin: string, excludeId
 /**
  * Returns true if any existing stock already uses the given trading symbol.
  *
- * Exists for the same reason as {@link isDuplicateStockIsin}: the stocks store's
- * `uk4` index is `unique: true` on `[cAccountNumberID, cSymbol]` (migrator.ts),
- * exactly like `uk3` is on `[cAccountNumberID, cISIN]` — but only the ISIN half
- * had a UI-level guard. A second stock with the same symbol therefore reached
- * `store.add()` and failed with a raw IndexedDB `ConstraintError`, which the
- * dialog could only surface as a generic database error naming no field.
+ * Mirrors the stocks store's `uk4` index, `unique: true` on `[cAccountNumberID, cSymbol]`
+ * (migrator.ts), so a clash shows on the field instead of as a raw `ConstraintError` on save.
  *
- * The comparison is case-insensitive because `mapStockFormToDb` uppercases the
- * symbol before persisting, so "abc" and "ABC" collide in the index while
- * looking distinct in the form. A blank symbol is never a duplicate:
- * `stockRepository.save()` omits blank identifiers entirely rather than
- * indexing them (see its own comment), so blanks cannot collide.
+ * The comparison is case-insensitive because `mapStockFormToDb` uppercases the symbol before
+ * persisting. A blank symbol is never a duplicate: `stockRepository.save()` omits blank identifiers
+ * entirely rather than indexing them.
  *
  * @param items - Current list of stocks to check against.
  * @param symbol - The symbol to test for duplicates.

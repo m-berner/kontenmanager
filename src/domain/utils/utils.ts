@@ -59,9 +59,8 @@ export function detectNumberFormat(str: string): "de" | "en" {
 /**
  * The local calendar day of `date` as YYYY-MM-DD.
  *
- * Unlike `isoDate`/`toISOString()`, which give the UTC day, this is the day on
- * the user's own clock — what a file "written today" should be stamped with.
- * `toISOString()` stamped an export made at 00:30 CET with the previous day.
+ * Unlike `isoDate`/`toISOString()`, which give the UTC day, this is the day on the user's own clock:
+ * at 00:30 CET the UTC day is still the previous one.
  *
  * @param date - The point in time (defaults to now).
  * @returns The local date string.
@@ -247,16 +246,12 @@ export function normalizeNumber(str: string, locale: "de" | "en"): string {
 /**
  * Rounds a given number to two decimal places.
  *
- * The scaled value is nudged by a *relative* epsilon before rounding to undo
- * binary-representation error: `1.005 * 100` is `100.49999999999999`, not
- * `100.5`, so a plain `Math.round` returned `1` instead of `1.01`. Every
- * aggregate in `domain/logic.ts` funnels through here, so that was a systematic
- * downward bias on exact half-cents.
+ * The scaled value is nudged by a *relative* epsilon before rounding to undo binary-representation
+ * error: `1.005 * 100` is `100.49999999999999`, so a plain `Math.round` would give `1` instead of
+ * `1.01`.
  *
- * The nudge is deliberately always positive rather than sign-symmetric: that
- * preserves JavaScript's round-half-toward-+Infinity semantics for negative
- * values, so this fixes the representation error without silently changing how
- * negative totals round.
+ * The nudge is deliberately always positive rather than sign-symmetric: that preserves JavaScript's
+ * round-half-toward-+Infinity semantics for negative values.
  *
  * @param value - The number to be rounded.
  * @returns The number rounded to two decimal places.
@@ -371,25 +366,18 @@ function utcFromParts(year: number, month: number, day: number): Date {
 }
 
 /**
- * Sort key for an ISO date string, mapping anything that is not a strict
- * `YYYY-MM-DD` date to `-Infinity` so it orders as "oldest" instead of
- * poisoning comparisons.
+ * Sort key for an ISO date string, mapping anything that is not a strict `YYYY-MM-DD` date to
+ * `-Infinity` so it orders as "oldest" instead of poisoning comparisons.
  *
- * Strict on purpose, not `new Date(str)`: the engine also parses
- * `"2024-6-1"`, `"2024/06/01"` or `"June 1, 2024"` (as local midnight), while
- * `isValidISODate`, `getBookingYear` and validateBooking's `normalizeDate`
- * treat those as undated. A legacy row with such a date then sorted at its
- * real date in FIFO but as undated after a backup round trip, so the export's
- * oversell check (raw rows) passed while the import's (normalized rows)
- * refused the app's own backup.
+ * Strict on purpose, not `new Date(str)`: the engine also parses `"2024-6-1"` or `"June 1, 2024"`,
+ * while `isValidISODate`, `getBookingYear` and `normalizeDate` treat those as undated. FIFO would then
+ * order such a row differently before and after a backup round trip.
  */
 function isoSortKey(isoDate: string): number {
-    // An arithmetic key from one allocation-free parse: only the order
-    // matters, and YYYYMMDD orders exactly like the date. Validating with
-    // isValidISODate and then parsing again with utcDate made every comparison
-    // ~10x slower, which the full-store sort in initializeRecords (boot,
-    // account switch, import) and the per-stock sorts behind portfolio.active
-    // pay on every call.
+    // An arithmetic key from one allocation-free parse: only the order matters, and YYYYMMDD orders
+    // exactly like the date. Validating with isValidISODate and parsing again with utcDate makes every
+    // comparison ~10x slower, in the full-store sort in initializeRecords and the per-stock sorts
+    // behind portfolio.active.
     const key = isoDateKey(isoDate);
     return key < 0 ? Number.NEGATIVE_INFINITY : key;
 }
@@ -397,20 +385,13 @@ function isoSortKey(isoDate: string): number {
 /**
  * Compares two ISO date strings, newest first, tolerating unparseable values.
  *
- * Must be used instead of the obvious
- * `new Date(b).getTime() - new Date(a).getTime()`, which is `NaN` for a blank
- * date (validateBooking's normalizeDate deliberately yields "" for a missing or
- * malformed date, which a backup import can carry in), and a comparator that
- * returns `NaN` does not merely misplace that one element. It makes the sort
- * result **arbitrary for the entire array**, because the engine's merge
- * decisions become undefined. Verified: three BUY lots with one blank date
- * produced a FIFO cost basis of 100 or 999 from the same input depending only on
- * the starting permutation, with the two VALID lots also coming out in the wrong
- * relative order.
+ * Must be used instead of `new Date(b).getTime() - new Date(a).getTime()`, which is `NaN` for a blank
+ * date (normalizeDate deliberately yields "" for a missing or malformed one). A comparator that
+ * returns `NaN` does not merely misplace that one element: it makes the sort result **arbitrary for
+ * the entire array**, and with it the FIFO cost basis.
  *
- * Subtraction is avoided entirely rather than just clamping the key, because
- * `-Infinity - -Infinity` is itself `NaN` — two dateless rows would have
- * reintroduced the same bug. Explicit comparison keeps every result finite.
+ * Explicit comparison rather than subtracting the keys, because `-Infinity - -Infinity` is itself
+ * `NaN`.
  *
  * @param a - First ISO date string.
  * @param b - Second ISO date string.
@@ -424,14 +405,8 @@ export function compareIsoDateDesc(a: string, b: string): number {
 }
 
 /**
- * Newest-first order for bookings: by booking date, then by `cID` (the higher
- * id is the later entry) so same-day bookings have one fixed order.
- *
- * The single definition of the bookings list order. `initializeRecords` used
- * to sort by date alone while `calculateInvestByStockId` added the `cID`
- * tie-break, so same-day rows came out in IndexedDB key order on load
- * (oldest id first) but newest-first for rows added in the session, and
- * swapped places on every reload.
+ * Newest-first order for bookings: by booking date, then by `cID` (the higher id is the later entry)
+ * so same-day bookings have one fixed order. The single definition of the bookings list order.
  */
 export function compareBookingsNewestFirst(
     a: { cBookDate: string; cID: number },

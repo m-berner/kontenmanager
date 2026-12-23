@@ -140,18 +140,14 @@ export const useRuntimeStore = defineStore("runtime", function () {
     const loadedStocksAt = ref<Map<number, number>>(new Map());
 
     /**
-     * Per-stock claim: the generation of the most recently started fetch that
-     * covers the stock. Several callers (visible-row refresh, holding sweep,
-     * header-bar refresh-all, add/update dialogs) can have fetches in flight
-     * at once, each with its own AbortController. A fetch writes back only the
-     * stocks it still owns, so a response that was superseded for a stock is
-     * discarded for that stock instead of clobbering fresher data.
+     * Per-stock claim: the generation of the most recently started fetch that covers the stock.
+     * Several callers (visible-row refresh, holding sweep, header-bar refresh-all, add/update dialogs)
+     * can have fetches in flight at once, each with its own AbortController. A fetch writes back only
+     * the stocks it still owns, so a superseded response is discarded instead of clobbering fresher
+     * data.
      *
-     * Per stock rather than per page number for the same reason as
-     * `loadedStocksAt`: with a page-number claim, a visible refresh of a
-     * sorted page superseded the sweep's in-flight fetch of the default-order
-     * page with that number, and the stocks only the sweep covered got no
-     * quote at all.
+     * Per stock rather than per page number for the same reason as `loadedStocksAt`: a page number
+     * names different stocks in the sorted table and in the sweep.
      */
     const stockClaims = ref<Map<number, number>>(new Map());
 
@@ -186,13 +182,10 @@ export const useRuntimeStore = defineStore("runtime", function () {
     }
 
     /**
-     * Forgets every quote's freshness and every claim. Clearing the claims
-     * rather than bumping them in place still discards each in-flight fetch's
-     * write-back: its stocks' claims come back `undefined` — and, once a newer
-     * fetch claims them, a number greater than its own (see
-     * `lastClaimGeneration`) — so they never match its generation again.
-     * (Named after the page-keyed markers it replaced; its callers mean
-     * "every loaded quote is stale now".)
+     * Forgets every quote's freshness and every claim: "every loaded quote is stale now". Clearing the
+     * claims also discards each in-flight fetch's write-back: its stocks' claims come back
+     * `undefined`, or, once a newer fetch claims them, as a number greater than its own (see
+     * `lastClaimGeneration`), so they never match its generation again.
      */
     function clearStocksPages(): void {
         loadedStocksAt.value.clear();

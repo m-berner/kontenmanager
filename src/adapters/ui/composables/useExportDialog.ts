@@ -39,13 +39,8 @@ export function useExportDatabaseDialogController(input: {
      */
     recordExport?: () => Promise<void>;
 }) {
-    // Delegates to `createExportFilename` rather than re-deriving the same
-    // `${date}_${dbVersion}_${dbName}.json` template inline. The helper was
-    // already exported, unit-tested and named in app/usecases/README.md as the source of
-    // this filename, but nothing called it. Two copies of one rule, which is
-    // exactly how they drift apart (see importExportAdapter.ts's note on the
-    // MAX_SIZE constants that did drift).
-    // The LOCAL day (localIsoDate), not toISOString()'s UTC day.
+    // The same helper the usecase documents as the source of the filename. The LOCAL day
+    // (localIsoDate), not toISOString()'s UTC day.
     const buildFilename = (): string => createExportFilename(localIsoDate());
 
     // `run()` re-derives its own filename (below) rather than reusing this
@@ -86,14 +81,10 @@ export function useExportDatabaseDialogController(input: {
                     );
                 },
                 confirmLargeFile: async (estimatedSizeKb) => {
-                    // `alerts.confirm()` REJECTS rather than resolving false
-                    // when a confirmation is already open, and that rejection
-                    // means "not confirmed" — `useMenu.confirmDestructive`
-                    // documents the contract. Unhandled, it escaped the export
-                    // usecase and surfaced as an export failure for what is
-                    // really just "a dialog was already up". Only that specific
-                    // rejection is absorbed; a sink that could not present the
-                    // confirmation at all still propagates.
+                    // `alerts.confirm()` REJECTS rather than resolving false when a confirmation is
+                    // already open, and that rejection means "not confirmed", as in
+                    // `useMenu.confirmDestructive`. Only that rejection is absorbed; a sink that could
+                    // not present the confirmation at all still propagates.
                     try {
                         return !!(await input.services.alertAdapter.feedbackConfirm?.(
                             input.t("components.dialogs.exportDatabase.largeFileTitle"),

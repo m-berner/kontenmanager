@@ -65,30 +65,11 @@ export async function addStockUsecase(
 }
 
 /**
- * Deletes a stock, refusing when bookings still reference it.
+ * Deletes a stock, refusing when bookings still reference it: they would point at nothing, and the
+ * next export would refuse the data.
  *
- * The `canDelete` predicate is injected exactly as `deleteBookingTypeUsecase`
- * injects its own, and for the same reason: the invariant belongs where
- * write happens, while the store-specific `hasBookings` lookup belongs to the
- * caller. This was the only deletion in the layer that trusted its callers —
- * `deleteActiveAccountUsecase` cascades, `deleteBookingTypeUsecase` takes this
- * predicate — even though its own add-path siblings (`addStockUsecase` above,
- * `addBookingUsecase`) both guard their referential invariant inline.
- *
- * The invariant was enforced twice in the adapter layer (`useMenu.deleteStock`
- * runs the domain's `hasBookings`, and `portfolio.active` computes
- * `mDeleteable` for the control's enabled state) and not at all here, so any
- * second call site — a keyboard shortcut, a bulk action, a test harness —
- * reached this function unprotected.
- *
- * What that cost is worth stating, because it is not merely untidy. A booking
- * left pointing at a deleted stock passes `healthChecker.performHealthCheck`
- * and passes `findExportConsistencyIssues`, so the backup file writes
- * successfully — and is then **rejected on import** by `validateForeignKeys`.
- * The app produced a database it could not restore from its own backup, and the
- * user found out at the worst possible moment, potentially after the original
- * was gone. (The three integrity checks now share one implementation, so the
- * export catches it too; this guard is what stops it being created.)
+ * The `canDelete` predicate is injected as in `deleteBookingTypeUsecase`: the invariant belongs where
+ * the write happens, while the store-specific `hasBookings` lookup belongs to the caller.
  *
  * @returns `{status: "not_allowed"}` when the predicate refuses, leaving the
  *   database untouched; `{status: "deleted"}` otherwise.
@@ -141,13 +122,11 @@ export async function restoreStockUsecase(
 /**
  * Drops the previous security's fetched dates when an edit changes the ISIN.
  *
- * The dates belong to the security the ISIN names, like the quote fields
- * `stocks.update` already drops. Kept, they stayed on screen for the new
- * security until they passed — possibly months — because `loadOnlineData`
- * asks for dates only once one is past AND the 7-day `cAskDates` throttle has
- * run out. `cAskDates` is always reset, so the next load fetches the new
- * security's dates. A meeting or quarter date is reset only when the edit left
- * it as it was: one the user typed in during the same edit is kept.
+ * The dates belong to the security the ISIN names, like the quote fields `stocks.update` drops. Kept,
+ * they would stay on screen for the new security possibly for months, because `loadOnlineData` asks
+ * for dates only once one is past AND the 7-day `cAskDates` throttle has run out. `cAskDates` is
+ * always reset, so the next load fetches the new security's dates. A meeting or quarter date is reset
+ * only when the edit left it as it was: one the user typed in during the same edit is kept.
  */
 function resetDatesOnIsinChange(
     items: RecordsPort["stocks"]["items"],

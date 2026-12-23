@@ -30,11 +30,9 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 /**
  * At most this many requests run against one host at a time; the rest wait.
  *
- * A quote refresh fires one request per stock on the page, and the holding
- * sweep walks every page, so a large depot sent dozens of parallel requests to
- * one site — the usual trigger for bot protection like the one that blocked
- * finanzen.net (removed for it in 2026-12). Four keeps a page's quotes fast
- * while bounding the burst.
+ * A quote refresh fires one request per stock on the page, and the holding sweep walks every page, so
+ * a large depot would send dozens of parallel requests to one site, the usual trigger for bot
+ * protection. Four keeps a page's quotes fast while bounding the burst.
  */
 export const MAX_CONCURRENT_PER_HOST = 4;
 
@@ -116,13 +114,10 @@ async function fetchAndRead<T>(
         true,
         {url, timeoutMs: TIMEOUT_MS, reason: "timeout"}
     );
-    // Started when the first host slot is granted, not here: time spent queued
-    // behind MAX_CONCURRENT_PER_HOST is not this request's own time. A 13-stock
-    // page runs in four waves per host, and on a slow host the last wave used
-    // to time out while waiting, reported as failed quotes although the host
-    // answered every request it got. The wait stays bounded: every request
-    // ahead holds its slot for at most its own budget, and a caller abort
-    // still cancels a waiting request.
+    // Started when the first host slot is granted, not here: time spent queued behind
+    // MAX_CONCURRENT_PER_HOST is not this request's own time, and on a slow host the last requests of
+    // a page would time out while waiting. The wait stays bounded: every request ahead holds its slot
+    // for at most its own budget, and a caller abort still cancels a waiting request.
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     let lastStatus: number | undefined;
     let lastError: unknown;
@@ -250,11 +245,8 @@ export async function fetchWithCache(
     ttl = CACHE_POLICY.DEFAULT_HTTP_TTL_MS,
     options: RequestInit = {}
 ): Promise<string> {
-    // `!== null` rather than a truthiness test: `getCache` already returns
-    // `entry.data` for a cached empty body, and `""` is falsy — so an empty
-    // response was read as a miss and re-fetched on *every* call, defeating both
-    // the cache and its TTL for that URL while `setCache` rewrote the same empty
-    // body each time. `null` is the only value that means "not cached".
+    // `!== null` rather than a truthiness test: `getCache` returns `""` for a cached empty body, and
+    // only `null` means "not cached".
     const cached = getCache(url, ttl);
     if (cached !== null) {
         log(`SERVICES fetch: Cache hit for ${url}`);

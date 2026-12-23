@@ -144,17 +144,9 @@ export function createAlertAdapter() {
     /**
      * Resolves the auto-dismiss duration for one call.
      *
-     * `!== undefined`, not `??`: an explicit `duration: null` means "do not
-     * auto-dismiss" and has to survive — `app.ts`'s database-versionchange
-     * notice passes exactly that, deliberately, because the app is read-only
-     * from that point and the message must stay on screen.
-     *
-     * The three helpers below used two different idioms for this: `feedbackInfo`
-     * and `feedbackWarning` had the `!== undefined` form. `feedbackError` used
-     * `??`. They agreed only because `DURATIONS.ERROR` is itself `null`, so
-     * `null ?? null` happened to give the right answer — the idioms would
-     * diverge the moment that default became a number, and one call site would
-     * silently start dismissing errors.
+     * `!== undefined`, not `??`: an explicit `duration: null` means "do not auto-dismiss" and has to
+     * survive. `app.ts`'s database-versionchange notice passes exactly that, because the app is
+     * read-only from that point and the message must stay on screen.
      */
     function resolveDuration(
         options: HandleUserAlertOptions | undefined,
@@ -241,19 +233,13 @@ export function createAlertAdapter() {
         options?: HandleUserAlertOptions
     ): Promise<boolean | void> {
         const message = normalizedError(error);
-        // Deliberately NOT rate-limited, unlike the notification helpers above.
-        // A confirmation is a request for input, not a fire-and-forget message:
-        // suppressing it returned `undefined`, and every caller coerces that to
-        // a boolean (`!!(await feedbackConfirm(...))`), so a suppressed dialog
-        // was indistinguishable from the user pressing Cancel. Within the 1.5 s
-        // window that silently aborted an import or export — no dialog, no
-        // explanation — and made HomeContent's Ctrl+Alt+R reset a no-op.
-        // Reentrancy is already handled one layer down: alerts.confirm()
-        // rejects when a confirmation dialog is already open.
+        // Deliberately NOT rate-limited, unlike the notification helpers above. A confirmation is a
+        // request for input: suppressing it would return `undefined`, which every caller coerces to
+        // "the user canceled", so an import or export would silently do nothing. Reentrancy is handled
+        // one layer down: alerts.confirm() rejects when a confirmation is already open.
         //
-        // `getAlertSinkOrThrow`, not the `Safe` variant: an unavailable sink is
-        // a failure to ask, not a "no". See that function's comment. Call sites
-        // distinguish the two rejections with `isConfirmDialogBusyError`.
+        // `getAlertSinkOrThrow`, not the `Safe` variant: an unavailable sink is a failure to ask, not
+        // a "no". Call sites distinguish the two rejections with `isConfirmDialogBusyError`.
         const alerts = getAlertSinkOrThrow();
         return await alerts.confirm(title, message, options?.confirm);
     }
@@ -270,12 +256,9 @@ export function createAlertAdapter() {
         }
         const message = normalizedError(error);
 
-        // Logged BEFORE the rate-limit check, and unconditionally. Rate limiting
-        // is about not spamming the user with the same toast; suppressing the
-        // diagnostic record too was a side effect. Two failures 200 ms apart
-        // share a message but can carry different `data`, `correlationId` and
-        // `errorStack`, and only the first survived — exactly the context needed
-        // to tell a burst of distinct failures from one repeated one.
+        // Logged BEFORE the rate-limit check, and unconditionally. Rate limiting only keeps the user
+        // from seeing the same toast twice; two failures 200 ms apart can share a message but carry
+        // different `data`, `correlationId` and `errorStack`.
         log(
             `SERVICES alert ${title}: ${message}`.trim(),
             {

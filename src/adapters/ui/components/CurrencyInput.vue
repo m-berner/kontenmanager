@@ -27,11 +27,8 @@ const formattedValue = ref<string>("");
 const isFocused = ref<boolean>(false);
 
 const wrappedRules = computed(() => {
-  // A disabled field must not gate the form. Vuetify validates a disabled input
-  // regardless — see the long note on `AccountForm`'s `ibanRules`, where the
-  // same shape made an account permanently unsavable. And while this instance
-  // is currently harmless (nothing passes `disabled`, and `oneOfTwo` accepts the
-  // 0 a disabled amount holds), it is the same trap one prop away.
+  // A disabled field must not gate the form: Vuetify validates a disabled input regardless. See the
+  // note on `AccountForm`'s `ibanRules`.
   if (props.disabled || !props.rules) return undefined;
   return props.rules.map((rule) => {
     return (v: string) => {
@@ -58,14 +55,9 @@ const formatCurrency = (value: number): string => {
 
 const onFocus = (): void => {
   isFocused.value = true;
-  // Show raw number for editing, always as a 2-decimal dot-decimal string —
-  // not `props.modelValue.toString()`, which could carry more precision (a
-  // pre-existing unrounded value, or a full-precision float like `12.1`
-  // rendering fine but `0.1 + 0.2` style residue rendering as
-  // "12.300000000000001"). A 2-decimal seed guarantees the raw editing text
-  // always matches parseCurrency's unambiguous dot-decimal fast path (see
-  // composables/currencyParsing.ts), instead of one that only works for
-  // values already exactly 1-2 digits.
+  // Show the raw number for editing, always as a 2-decimal dot-decimal string, not
+  // `props.modelValue.toString()`, which could carry float residue ("12.300000000000001"). It then
+  // always matches parseCurrency's unambiguous dot-decimal path (see composables/currencyParsing.ts).
   if (props.modelValue === 0) {
     formattedValue.value = "";
   } else {

@@ -26,8 +26,7 @@ Everything in [Add Booking Type](add-booking-type.md)'s file map applies unchang
 `HeaderBar.vue`'s **Update** entry opens `"updateBookingType"` the same way as
 [Add Booking Type](add-booking-type.md). `UpdateBookingType.vue`'s `onBeforeMount` calls
 `loadCurrentBookingType()`, which does nothing but `resetForm()` — no attempt is made to
-guess which type the user wants to edit from `runtime.activeId`. A comment in the file
-explains why that matters:
+guess which type the user wants to edit from `runtime.activeId`. This matters:
 
 > `runtime.activeId` is a generic "last booking/stock row acted on" id, written
 > unconditionally by `useMenu.ts`'s `executeAction()` for row actions. This dialog is
@@ -78,7 +77,7 @@ if (!bookingTypeFormData.id) {
 
 Both checks run **inside** `operation` (i.e. inside `submitGuard`'s `isLoading`
 reentrancy guard and after `formRef.validate()`), not as a pre-check ahead of
-`submitGuard` — a comment on this dialog notes it was moved there specifically so a
+`submitGuard`, so a
 selection made between the click and the operation actually running is picked up, and so
 a double-click can't slip past a reentrancy window that a pre-check outside the guard
 wouldn't close.

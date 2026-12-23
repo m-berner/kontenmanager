@@ -41,22 +41,10 @@ log("COMPONENTS DialogPort: setup");
           <component :is="runtime.dialogName" ref="dialogRef"/>
         </v-card-text>
         <v-card-actions class="pa-5">
-          <!--
-            No `type="submit"` on the OK button, deliberately.
-
-            It carried one and it was inert: this button lives in
-            `<v-card-actions>`, while each dialog's `<v-form>` is inside the
-            component rendered into `<v-card-text>` above. The button is
-            therefore a SIBLING of the form, not a descendant, so it submits
-            nothing. Enter in a field is handled by `BaseDialogForm`, which
-            has its own hidden submit button and calls the same `onClickOk`.
-
-            The real mechanism is the `@click` below: `submitGuard` calls
-            `formRef.validate()` explicitly and gates the operation on it. The
-            attribute stated a mechanism that is not the one in use, which is
-            worse than stating nothing — `validate-on="submit"` on each form
-            reads as though it pairs with it.
-          -->
+          <!-- No `type="submit"` on the OK button, deliberately: it lives in `<v-card-actions>`, outside
+               each dialog's `<v-form>`, so it would submit nothing. The `@click` below leads to
+               `submitGuard`, which calls `formRef.validate()` explicitly. Enter in a field is handled by
+               `BaseDialogForm`, which has its own hidden submit button and calls the same `onClickOk`. -->
           <v-tooltip :text="t('components.dialogs.ok')" location="bottom">
             <template v-slot:activator="{ props }">
               <v-btn

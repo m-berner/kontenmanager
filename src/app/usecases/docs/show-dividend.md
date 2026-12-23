@@ -80,9 +80,7 @@ the account's booking type whose `cRole` is `DIVIDEND` — never by name and nev
 fixed id. This is what makes the dialog keep working correctly after a type named
 "Dividend" is renamed (e.g. to "Dividende") through [Edit Booking Type](edit-booking-type.md):
 the role, not the label, is what every calculation in this app keys off. Each result row
-carries the booking's `cExDate` (labeled "Ex-date"/"Ex-Tag" in the table — a comment in
-`logic.ts` notes the field used to be misleadingly named `year` despite carrying the full
-date) and `cCredit` as the dividend amount received.
+carries the booking's `cExDate` (labeled "Ex-date"/"Ex-Tag" in the table) and `cCredit` as the dividend amount received.
 
 ### 4. Rendering — a defensive guard around a genuinely throwing formatter
 

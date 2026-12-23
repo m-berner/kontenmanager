@@ -156,14 +156,9 @@ log("VIEWS HomeContent: setup");
           variant="outlined"/>
     </v-col>
   </v-row>
-  <!--
-    `filter-mode="union"` is load-bearing, not a style choice. Vuetify's default
-    is "intersection", which requires EVERY entry in `custom-key-filter` to
-    match before a row is kept — so with the booking-type filter registered, a
-    search for "Miete" that matched only the description column would be
-    discarded because the type-name filter did not also match. "union" gives the
-    OR semantics a search box is expected to have.
-  -->
+  <!-- `filter-mode="union"` is load-bearing, not a style choice. Vuetify's default is "intersection",
+       which requires EVERY entry in `custom-key-filter` to match, so a search that matches only the
+       description column would find nothing. See createBookingSearchFilter. -->
   <v-data-table
       v-model:page="page"
       :custom-key-filter="customSearchKeys"

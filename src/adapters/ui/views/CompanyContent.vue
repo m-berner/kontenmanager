@@ -62,11 +62,9 @@ const {onCurrentItems} = quoteLoader;
 /**
  * Validates whether a date string is a real YYYY-MM-DD day after the epoch.
  *
- * Strict ISO parsing via isValidISODate/utcDate, like HomeContent and the
- * dividend/win-loss dialogs. `new Date(str)` accepted any string: a
- * date-time like "2024-05-15T00:00:00" (from an imported backup) parsed as
- * LOCAL midnight and, formatted in UTC, showed the previous day east of UTC,
- * and "2024-02-31" rolled over to March instead of being rejected.
+ * Strict ISO parsing via isValidISODate/utcDate, like HomeContent and the dividend/win-loss dialogs.
+ * `new Date(str)` accepts any string: a date-time parses as LOCAL midnight and, formatted in UTC,
+ * shows the previous day east of UTC, and "2024-02-31" rolls over to March.
  *
  * @param {string} dateString - ISO date string to validate
  * @returns {boolean} True if the date is valid and after epoch time (0)
@@ -173,15 +171,11 @@ watch(() => [runtime.curUsd, runtime.curEur], () => quoteLoader.onDivisorsChange
 onBeforeMount(async () => {
   log("VIEWS CompanyContent: onBeforeMount");
 
-  // `runtime.stocksPage` outlives this view, and an account switch, an import
-  // or an account delete (all done while it is unmounted) can leave it past
-  // the last page of the current stocks. Vuetify's own page clamp is a
-  // deliberately non-immediate watch on [page, pageCount]
-  // (VDataTable/composables/paginate.js), and with the items already loaded
-  // neither changes after mount, so it never fired: the table showed "no
-  // data" and a "21–6 of 6" footer for an account that has stocks, and
-  // the holding sweep below fetched nothing. Clamped here, before the table's
-  // setup reads the binding.
+  // `runtime.stocksPage` outlives this view, and an account switch, an import or an account delete
+  // (all done while it is unmounted) can leave it past the last page of the current stocks. Vuetify's
+  // own page clamp is a non-immediate watch on [page, pageCount] (VDataTable/composables/paginate.js),
+  // which does not fire when the items are already loaded: the table would show "no data" and the
+  // holding sweep below would fetch nothing. Clamped here, before the table's setup reads the binding.
   const lastPage = Math.max(1, Math.ceil(activeStockItems.value.length / stocksPerPage.value));
   if (runtime.stocksPage > lastPage) {
     runtime.stocksPage = lastPage;
@@ -237,17 +231,14 @@ log("VIEWS CompanyContent: setup");
         </td>
         <td>
           <template v-if="hasPortfolio(item.mPortfolio)">
-            <!-- n(), like ShowWinLoss's count: the raw float sum showed
-                 1.1 + 2.2 shares as 3.3000000000000003, and "2.5" in de-DE. -->
+            <!-- n(), like ShowWinLoss's count: a raw float sum shows 1.1 + 2.2 shares as
+                 3.3000000000000003, and ignores the locale's decimal separator. -->
             {{ n(item.mPortfolio as number) }}
           </template>
         </td>
-        <!--
-          hasQuote too, like the price/min/max cells: mChange is derived from
-          mValue, which is 0 until a quote lands, so without it every held stock
-          with no quote (provider "none", a failed ISIN, or simply still loading)
-          showed its whole investment as a red loss with a -100 % tooltip.
-        -->
+        <!-- hasQuote too, like the price/min/max cells: mChange is derived from mValue, which is 0 until
+             a quote lands. Without it, a held stock with no quote would show its whole investment as a
+             loss. -->
         <td>
           <v-tooltip
               v-if="hasPortfolio(item.mPortfolio) && hasQuote(item.mValue)"
@@ -262,43 +253,20 @@ log("VIEWS CompanyContent: setup");
             </template>
           </v-tooltip>
         </td>
-        <!--
-          A 52-week low/high of exactly 0 means "not reported", not a real
-          price: tgate never supplies a range at all and goyax/wstreet fall
-          back to DEFAULT_VALUE ("0") when they cannot parse one. Rendering that
-          as "0,00 €" presented a missing value as a real one — the same
-          phantom-zero class round 31 fixed for commodity prices by skipping the
-          row rather than reporting 0. Show an empty cell instead.
-        -->
+        <!-- A 52-week low/high of exactly 0 means "not reported", not a real price: tgate never supplies
+             a range at all and goyax/wstreet fall back to DEFAULT_VALUE ("0") when they cannot parse
+             one. Show an empty cell instead of a real-looking "0,00 €". -->
         <td>
           <template v-if="hasQuote(item.mMin)">
             {{ n(item.mMin as number, "currency") }}
           </template>
         </td>
-        <!--
-          Emphasis from `font-weight-bold` alone; the color is inherited.
+        <!-- Emphasis from `font-weight-bold` alone; the color is inherited, because a fixed black is
+             unreadable on the dark theme.
 
-          This cell used to also carry `color-black`, a literal `color: black`,
-          to override the `color: darkgray` the row inherited from style.css's
-          `tbody tr:nth-of-type(odd/even)` rules. That was safe only because
-          those rules ALSO hardcoded the row background to light gray in every
-          theme, beating Vuetify's
-          `.v-table { background: rgb(var(--v-theme-surface)) }` — a borrowed
-          safety, and its own comment said to drop this class in whatever change
-          made the table theme-aware. That change has happened: the striping is
-          now a translucent overlay over the theme surface, so black here would
-          be back to ~1.2:1 on `dark`, which is the exact bug that got it removed
-          from this cell once before.
-
-          Inheriting Vuetify's on-surface color is what winLossClass's
-          non-negative branch already settled on, for the same reason.
-
-          Guarded by hasQuote() for the same reason min/max already are: a stock
-          whose quote has not been fetched yet still has mValue === 0, and
-          rendering that unconditionally showed a real-looking "0,000 €" current
-          price. A traded instrument is never worth exactly 0, so an empty cell
-          is the honest representation of "not fetched".
-        -->
+             Guarded by hasQuote() like min/max: a stock whose quote has not been fetched yet has mValue
+             === 0, and a traded instrument is never worth exactly 0, so an empty cell is the honest
+             representation of "not fetched". -->
         <td class="color-orange font-weight-bold">
           <template v-if="hasQuote(item.mValue)">
             {{ n(item.mValue as number, "currency3") }}

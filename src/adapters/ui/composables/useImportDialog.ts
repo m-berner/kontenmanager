@@ -183,17 +183,13 @@ export function useImportDatabaseDialogController(input: {
         }
 
         try {
-            // These are post-DB-restore steps, same severity class as records.init()
-            // below (the DB write above already committed) - a failure here must not
-            // be reported as "Rollback failed", which would wrongly suggest the DB
-            // itself is still corrupted.
-            // Through `setActiveAccountIdPersisted`, not a bare ref assignment
-            // followed by a separate `setStorage`. That pairing had no rollback:
-            // if write rejected, the in-memory active account and the
-            // persisted one disagreed until the next reload — and the surrounding
-            // catch reported it as a generic post-restore failure rather than
-            // restoring the previous id. This helper reverts the in-memory value
-            // itself, so the two can never diverge.
+            // These are post-DB-restore steps, like records.init() below: the DB write above is
+            // already committed, so a failure here must not be reported as "Rollback failed", which
+            // would wrongly suggest the DB itself is still corrupted.
+            //
+            // Through `setActiveAccountIdPersisted`, not a bare ref assignment followed by
+            // `setStorage`: it reverts the in-memory value when the write fails, so the two can never
+            // diverge.
             await setActiveAccountIdPersisted(
                 {settings: input.settings, setStorage},
                 rollbackData.activeAccountId
@@ -307,20 +303,13 @@ export function useImportDatabaseDialogController(input: {
             return false;
         };
 
-        // Guards the two rollback paths below against both running for one
-        // failed import. `onError` rolls back and reports; the outer catch does
-        // the same, on the stated assumption that it "only runs if that attempt
-        // (or the alert it showed) itself threw". Nothing in the types or the
-        // call site enforces that `importDatabaseUsecase` cannot both invoke
-        // `onError` and throw — and if it does, the user watched the restore run
-        // twice and was told "rollback succeeded" twice for one failure.
-        // `restoreFromRollback` is a global clear + re-add, so the data ends up
-        // correct either way; the cost is duplicated work on a large database
-        // and a confusing double report.
+        // Keeps the two rollback paths below from both running for one failed import: `onError` rolls
+        // back and reports, and so does the outer catch, and nothing in the types says that
+        // `importDatabaseUsecase` cannot both invoke `onError` and throw. A second restore would do no
+        // harm to the data, but it is slow and reports twice.
         //
-        // It also returns `false` when there is no snapshot yet: the failure
-        // happened before `prepareRollback` ran, so there is nothing written to
-        // undo and nothing to undo it with.
+        // It also returns `false` when there is no snapshot yet: the failure happened before
+        // `prepareRollback` ran, so nothing was written.
         let rollbackAttempted = false;
         const rollbackOnce = async (): Promise<boolean> => {
             if (rollbackAttempted || !rollbackData) return false;

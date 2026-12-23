@@ -89,20 +89,16 @@ export async function importDatabaseUsecase(
             return;
         }
 
-        // No data-integrity check here (removed 2026-12-20). Every backup comes
-        // from this app's export, and the export runs `validateDataIntegrity`
-        // on the file it is about to write (`verifyExportIntegrity`) and
-        // refuses to write one that fails it. Identifiers are stored already
-        // normalized, so the unique indexes cannot collide either.
+        // No data-integrity check here. Every backup comes from this app's export, which runs
+        // `validateDataIntegrity` on the file it is about to write (`verifyExportIntegrity`) and
+        // refuses to write one that fails it. Identifiers are stored already normalized, so the unique
+        // indexes cannot collide either.
         //
-        // Refused, not confirmed: an oversold sale has no cost basis, so the
-        // win/loss dialog and the invested amount would disagree, and the next
-        // export would refuse the data anyway. Kept although the export now
-        // refuses one too: that refusal only exists since 2026-12-18, and an
-        // earlier build wrote schema-30 backups without it. Checked on the
-        // normalized data the import would write, and before both
-        // confirmations, so the user is never asked to wipe their database for
-        // a file that is then rejected.
+        // Oversold sales are the exception, because older builds of schema 30 could still export them.
+        // Refused, not confirmed: an oversold sale has no cost basis, so the win/loss dialog and the
+        // invested amount would disagree, and the next export would refuse the data anyway. Checked on
+        // the normalized data the import would write, and before both confirmations, so the user is
+        // never asked to wipe their database for a file that is then rejected.
         const normalized = normalizeModernBackup(backup);
 
         const oversold = findOversoldStocks(normalized);
@@ -114,19 +110,15 @@ export async function importDatabaseUsecase(
 
         const counts = getImportCounts(backup);
 
-        // Asked BEFORE the destructive confirmation below, so a user who does
-        // not want undated bookings can decline without first having agreed to
-        // wipe the existing database.
+        // Asked BEFORE the destructive confirmation below, so a user who does not want undated
+        // bookings can decline without first having agreed to wipe the existing database.
         //
-        // Undated bookings are not rejected outright because dropping them
-        // would silently lose real amounts from a backup the user chose to
-        // restore, and `normalizeDate` deliberately refuses to invent a date.
-        // But they cannot be imported silently either: an undated booking is
-        // counted by the all-time totals and by no calendar year, so it makes
-        // the accounting dialog's "Total" disagree with the sum of its own
-        // per-year rows. This is the only remaining way one can enter the
-        // database — both booking usecases now reject a blank date on the form
-        // path — so it is the one place the user has to be asked.
+        // Undated bookings are not rejected outright, because dropping them would silently lose real
+        // amounts, and `normalizeDate` deliberately refuses to invent a date. But they cannot be
+        // imported silently either: an undated booking is counted by the all-time totals and by no
+        // calendar year, so the accounting dialog's "Total" would disagree with the sum of its
+        // per-year rows. Both booking usecases reject a blank date, so this is the only way one can
+        // enter the database.
         if (counts.undatedBookings > 0) {
             const shouldImportUndated = await input.confirmUndatedBookings(counts);
             if (!shouldImportUndated) {
@@ -143,14 +135,9 @@ export async function importDatabaseUsecase(
         // existing data that is about to be destroyed, not just what's incoming.
         const existingCounts: ImportCounts = {
             accounts: deps.records.accounts.items.length,
-            // Excludes the cID-0 placeholder stock every account's stocks
-            // store carries (createPlaceholderStock, domain/logic.ts) so
-            // BookingForm's stock picker has a blank entry — `records.init`
-            // adds it unconditionally, including at boot with zero accounts.
-            // Counting it made `existingCounts.stocks` at least 1 always, so
-            // `hasExistingData` (useImportDialog.ts) was true even on a
-            // freshly installed, genuinely empty database — the confirmation
-            // warned about deleting data that did not exist.
+            // Excludes the cID-0 placeholder stock every account's stocks store carries
+            // (createPlaceholderStock, domain/logic.ts), or the confirmation would warn about deleting
+            // existing data on an empty database.
             stocks: deps.records.stocks.items.filter((s) => s.cID > 0).length,
             bookings: deps.records.bookings.items.length,
             bookingTypes: deps.records.bookingTypes.items.length,
@@ -171,14 +158,11 @@ export async function importDatabaseUsecase(
             return;
         }
 
-        // Snapshot for rollback, taken HERE — after the file has parsed, passed
-        // validation and been confirmed — rather than before any of it. It used
-        // to be the first thing the dialog did, so choosing a malformed or
-        // oversize file, or declining either confirmation, still read the entire
-        // database into memory for a rollback that could not be needed.
+        // Snapshot for rollback, taken only once the file has parsed, passed validation and been
+        // confirmed: it reads the entire database into memory.
         //
-        // It must still precede `setActiveAccountIdPersisted` below, because the
-        // snapshot carries `activeAccountId` and the rollback restores it.
+        // It must still precede `setActiveAccountIdPersisted` below, because the snapshot carries
+        // `activeAccountId` and the rollback restores it.
         if (!(await input.prepareRollback())) {
             input.onResetFileInput();
             return;

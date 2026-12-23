@@ -27,18 +27,11 @@ import {createTaskAdapter} from "@/adapters/driven/taskAdapter";
 export type AdaptersInternal = ReturnType<typeof createAdapters>;
 
 /**
- * The DI surface — what `useAdapters()` returns, and therefore what every
- * component, composable and store can reach.
+ * The DI surface: what `useAdapters()` returns, and therefore what every component, composable and
+ * store can reach.
  *
- * `alertAdapter` is narrowed to `AlertAdapter`, the deliberately reduced type
- * `alertAdapter.ts` defines with the note that `configureAlertSink` "is an
- * infrastructure-level setup concern and must not be callable from UI code".
- * That narrowing existed and was applied only where dependencies are declared
- * by hand (`useDialogGuards`' deps type, `useExportDialog`'s `services`), while
- * the path almost every consumer actually uses — `useAdapters()` — exposed the
- * full factory return. `useAdapters().alertAdapter.configureAlertSink(undefined)`
- * type-checked inside any component and would have silently disabled every
- * alert in the app for the rest of the session.
+ * `alertAdapter` is narrowed to `AlertAdapter`, so UI code cannot call `configureAlertSink`:
+ * `configureAlertSink(undefined)` would silently disable every alert for the rest of the session.
  */
 export type Adapters = Omit<AdaptersInternal, "alertAdapter"> & {
     alertAdapter: AlertAdapter;

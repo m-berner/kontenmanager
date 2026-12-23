@@ -7,9 +7,7 @@
 /**
  * Pure locale-aware number parsing behind `CurrencyInput.vue`'s text field.
  *
- * Extracted from the SFC purely so it can be tested: a `<script setup>` block
- * is not importable (same rationale as `bookingSearch.ts`, this folder's other
- * SFC-logic extraction). `CurrencyInput.vue` has never had a test otherwise.
+ * Extracted from the SFC so it can be tested: a `<script setup>` block is not importable.
  */
 
 import {round2} from "@/domain/utils/utils";
@@ -67,23 +65,14 @@ export function parseCurrency(value: string, locale: string): number {
     const withoutGroups = group ? trimmed.split(group).join("") : trimmed;
     const withDotDecimal = decimal === "." ? withoutGroups : withoutGroups.split(decimal).join(".");
     const normalized = withDotDecimal.replace(/\s/g, "");
-    // Magnitude and sign are matched SEPARATELY, not as one `-?\d+…` pattern.
-    // In a locale that prefixes the currency symbol the minus and the first
-    // digit are not adjacent — `n(-1234.56, "currency")` renders "-$1,234.56"
-    // on en-US — so `-?` could not match at the leading "-", and the match
-    // simply started at the digits and returned a POSITIVE number. Only
-    // suffix-symbol locales (de-DE's "-1.234,56 €") happened to work.
+    // Magnitude and sign are matched SEPARATELY, not as one `-?\d+…` pattern. In a locale that
+    // prefixes the currency symbol the minus and the first digit are not adjacent ("-$1,234.56" on
+    // en-US), so a single pattern would start at the digits and return a POSITIVE number.
     //
-    // That reached well past display. `CurrencyInput`'s `wrappedRules` runs
-    // this on the value Vuetify validates, which at submit time is the
-    // FORMATTED string — so `oneOfTwo`'s `v < 0` rejection
-    // (validationAdapter.ts) never fired on an en-US install: a negative
-    // Soll/Haben amount passed validation, was stored verbatim by `formMapper`
-    // (`cCredit: data.credit`), and flipped the sign of the collapsed
-    // `debit - credit` tax/fee fields.
+    // That reaches past display: `CurrencyInput`'s `wrappedRules` runs this on the FORMATTED string at
+    // submit time, so `oneOfTwo`'s `v < 0` rejection (validationAdapter.ts) depends on it.
     //
-    // U+2212 MINUS SIGN is accepted alongside ASCII "-": some locales' Intl
-    // output uses it, and reading it as "no sign" is the same silent error.
+    // U+2212 MINUS SIGN is accepted alongside ASCII "-", because some locales' Intl output uses it.
     const match = normalized.match(/\d+(\.\d*)?/);
     if (!match) return 0;
     const isNegative = /[-−]/.test(normalized.slice(0, match.index));

@@ -146,16 +146,12 @@ export async function fetchCompanyData(isin: string): Promise<CompanyData> {
             symbol = col1Rows[1]?.cells[1]?.textContent?.trim() || "";
         }
 
-        // A page that loaded but simply carries no company/symbol still returns
-        // blanks — that is a legitimate "not found", not a failure.
+        // A page that loaded but carries no company/symbol returns blanks: a legitimate "not found",
+        // not a failure.
         //
-        // Fetch and parse failures are NOT caught here anymore. Swallowing
-        // every error made a network failure, a 404 and "this page has no
-        // symbol" indistinguishable to the caller, which left StockForm.vue's
-        // dedicated ISIN-lookup error branch permanently unreachable: a lookup
-        // that failed for an infrastructure reason silently looked like "no
-        // data found". StockForm already clears the fields and alerts the user
-        // on a rejection, which is the intended behavior.
+        // Fetch and parse failures are NOT caught here. StockForm.vue clears the fields and alerts the
+        // user on a rejection; swallowing the error would make a network failure look like "no data
+        // found".
         return {company: company || "", symbol: symbol || ""};
     }
 }
@@ -294,36 +290,17 @@ export async function fetchDateData(
                 }
                 return {key: entry.key, value: found};
             } catch (error) {
-                // A cancellation is NOT a failed lookup, and must not arm the
-                // backoff below. The fetch rethrows immediately on
-                // caller abort, and aborts here are routine rather than
-                // exceptional: `CompanyContent`'s `startOnlineLoad()` aborts
-                // the previous controller on every `onCurrentItems` emission —
-                // a page change, a re-sort, any change to the rendered row set
-                // — and on the FX-divisor watcher. Caching those would let one
-                // ordinary pagination click suppress meeting/quarter-date
-                // lookups for every in-flight stock for the next ten minutes,
-                // which is the opposite of what the backoff is for.
+                // A cancellation is NOT a failed lookup, and must not arm the backoff below. Aborts
+                // are routine here: `CompanyContent` aborts the previous fetch on every page change or
+                // re-sort. Caching them would let one ordinary pagination click suppress the date
+                // lookups of every in-flight stock for ten minutes.
                 //
-                // `fetchMinRateMaxData` already special-cases the same class
-                // (see its `signal.aborted` check); this path was the one that
-                // missed it, and it also persisted the mistake.
+                // Still returns null ("no result"), so the caller leaves the stock's stored dates
+                // untouched.
                 //
-                // Still returns null — "no result", so the caller leaves the
-                // stock's stored dates untouched — just without the marker.
-                //
-                // The caller's own signal is the whole test, and it is exact
-                // rather than approximate. The network call on this path goes
-                // through `fetchTextNoCache`, which runs on the HTTP
-                // client's core (`fetchAndRead`); that rethrows a raw AbortError in
-                // one case only: `controller.signal.aborted && reason !==
-                // timeoutReason`, i.e. caller cancellation. Its own 30 s
-                // timeout aborts the INTERNAL controller with an AppError
-                // reason and is deliberately excluded there. So a timeout still
-                // arrives here as an ordinary failure and still arms the
-                // backoff — which is right, a timeout being a real failure.
-                // Sniffing `error.name` as well would add a branch that cannot
-                // be reached independently of this one.
+                // The caller's own signal is the whole test: the HTTP client rethrows a raw AbortError
+                // only for a caller cancellation. Its own timeout arrives as an ordinary failure and
+                // arms the backoff, which is right.
                 if (options?.signal?.aborted) {
                     log(
                         "SERVICES fetch: date data fetch aborted",
@@ -441,21 +418,12 @@ export async function fetchIndexData(
 /**
  * Tests internet connectivity by attempting to reach a known endpoint.
  *
- * **Any HTTP response means we are online — including a rejection.** This used
- * to go through the retrying HTTP client and return `response.ok`, which conflated two
- * different facts: "there is no internet" and "that one server refused us".
- * The probe's first target, finanzen.net, sat behind Akamai bot protection and
- * answered an extension's fetch (no site cookies, a `moz-extension://` origin)
- * with a flat `403 Forbidden` on every path. That client treats 403 as
- * final, threw, and TitleBar showed the "disconnected" icon permanently to a
- * user whose connection was fine. A 403 is
- * proof of connectivity: the packets reached Akamai and came back. Only a
- * request that never completes at all — DNS failure, no route, timeout — says
- * anything about the network.
+ * **Any HTTP response means we are online, including a rejection.** A 403 from a site's bot protection
+ * still proves that the packets got there and back. Only a request that never completes at all (DNS
+ * failure, no route, timeout) says anything about the network.
  *
- * The retrying client is bypassed for the same reason: its retry ladder exists to
- * turn a flaky request into a good response, and this probe does not need a good
- * response. Retrying a 403 three times over 3 s only delays the answer.
+ * The retrying HTTP client is bypassed for the same reason: it treats a 403 as a failure, and retrying
+ * would only delay an answer that is already clear.
  *
  * @returns True if the endpoint answered at all, false if the request could not
  *          complete
@@ -562,11 +530,8 @@ export async function fetchMinRateMaxData(
         key: item.id ?? -1
     }));
 
-    // No non-null assertion on `arr[0]`: a fetcher that resolved an empty array
-    // would put `undefined` into `data` despite the declared
-    // `(StockMarketData | null)[]`. Consumers only guard with `if (data)`, so it
-    // happened to work — but the assertion was a type lie of exactly the shape
-    // that hides real defects. Normalize a missing entry to `null` instead.
+    // No non-null assertion on `arr[0]`: a fetcher that resolves an empty array would put `undefined`
+    // into `data` despite the declared type. Normalize a missing entry to `null`.
     const settled = await Promise.allSettled(
         urls.map((urlObj) => fetcher([urlObj], options).then((arr) => arr[0] ?? null))
     );

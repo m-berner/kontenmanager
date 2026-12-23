@@ -335,14 +335,11 @@ export function urlRules(message: string): ValidationRuleType[] {
 /**
  * Wraps rules so a value equal to the record's STORED value passes unchecked.
  *
- * For the update path of fields whose stored value may legitimately fail the
- * add-time rules: import and the repositories accept a stock with no ISIN or
- * symbol (the key is omitted), and `cSwift` is stored without a format check.
- * With the add-time rules on the edit form, such a record could not be saved
- * at all — not even to tick "first page" — until the user invented a value,
- * and an invented ISIN then drives quote fetches. Any *changed* value is still
- * checked in full. Compared after `cleanString`, so a stored `undefined` (an
- * omitted key) and a blank field are the same value.
+ * For the update path of fields whose stored value may legitimately fail the add-time rules: import
+ * and the repositories accept a stock with no ISIN or symbol, and `cSwift` is stored without a format
+ * check. Such a record must stay editable without inventing a value. Any *changed* value is still
+ * checked in full. Compared after `cleanString`, so a stored `undefined` (an omitted key) and a blank
+ * field are the same value.
  *
  * Use on the update path only; the add path has no stored value.
  *

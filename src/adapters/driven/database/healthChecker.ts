@@ -26,18 +26,17 @@ import type {TransactionManagerContract} from "@/adapters/driven/database/transa
 /**
  * Service for database health checks and repairs.
  *
- * **Intentionally not wired into any app flow.** `databaseAdapter` exposes
- * `healthCheck()` and `repairDatabase()` and `database/README.md` documents
- * both, but nothing in `src/` calls them — this is a maintenance/diagnostic
- * surface, not dead code left behind by a refactor.
+ * **Intentionally not wired into any app flow.** `databaseAdapter` exposes `healthCheck()` and
+ * `repairDatabase()` and `database/README.md` documents both, but nothing in `src/` calls them: this
+ * is a maintenance surface.
  *
  * Two things to know before wiring either of them to a UI control:
- * - `repairDatabase()` **deletes orphaned records without confirmation**. It
- *   should sit behind an explicit, clearly-worded user action.
- * - The counts reported by `performHealthCheck()` come from a separate earlier
- *   transaction than the deletion, so they can disagree if another context
- *   mutates the database in between; `fixIssues` already reports the actual
- *   deleted count rather than the surveyed one.
+ *
+ * - `repairDatabase()` **deletes orphaned records without confirmation**. It should sit behind an
+ *   explicit, clearly-worded user action.
+ * - The counts reported by `performHealthCheck()` come from a separate earlier transaction than the
+ *   deletion, so they can disagree if another context mutates the database in between; `fixIssues`
+ *   reports the actual deleted count.
  */
 export function createDatabaseHealthService(
     repositoryFactory: RepositoryFactoryContract,
@@ -121,13 +120,9 @@ export function createDatabaseHealthService(
             });
         }
 
-        // Reported as `invalid_references`, deliberately NOT `orphaned_records`:
-        // `fixIssues` repairs the latter by *deleting* the rows, and these
-        // bookings must not be deleted. A booking pointing at a stock that was
-        // removed still carries real amounts the user entered; the reference is
-        // broken, the record is not. Surfacing it is what matters — it is
-        // exactly the state that made a backup export cleanly and then fail to
-        // re-import.
+        // Reported as `invalid_references`, deliberately NOT `orphaned_records`: `fixIssues` repairs
+        // the latter by *deleting* the rows, and a booking whose stock was removed still carries real
+        // amounts the user entered. The reference is broken, the record is not.
         if (stats.danglingStockReferences > 0) {
             issues.push({
                 type: "invalid_references",
@@ -237,13 +232,10 @@ export function createDatabaseHealthService(
                     // and this deletion, making them disagree.
                     result.fixed += await removeOrphanedRecords(issue.store);
                 }
-                // `invalid_references` is deliberately not handled here. The
-                // only repair this service knows is deletion, and a booking
-                // whose stock or booking type was removed still holds real
-                // amounts — dropping it would destroy user data to satisfy a
-                // constraint. These issues are reported so a human can decide;
-                // `repairDatabase` therefore returns success with them still
-                // present, which is the honest outcome.
+                // `invalid_references` is deliberately not handled here. The only repair this service
+                // knows is deletion, and a booking whose stock or booking type was removed still holds
+                // real amounts. These issues are reported so a human can decide; `repairDatabase`
+                // returns success with them still present.
             } catch (err) {
                 result.success = false;
                 result.errors.push({

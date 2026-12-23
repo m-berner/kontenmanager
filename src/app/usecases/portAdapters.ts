@@ -106,28 +106,17 @@ export async function setActiveAccountIdPersisted(
 /**
  * Maps the record stores onto the RecordsPort the usecases depend on.
  *
- * Every `add`/`update` is normalized through the *same* domain validator the
- * matching repository applies before writing to IndexedDB. Without this, the
- * two sides could disagree: a usecase persists via
- * `repositories.X.save(data)` — which validates — but then hands the store its
- * own *raw* `data`, so the DB held the normalized record while the in-memory
- * store held whatever the caller passed, until the next full reload re-read
- * from IndexedDB.
+ * Every `add`/`update` is normalized through the *same* domain validator the matching repository
+ * applies before writing to IndexedDB, so the store and the database can never hold different versions
+ * of a record. A usecase saves its raw `data` and hands the same object to the store; a share count
+ * typed into a Vuetify number field is a string there, and `acc + entry.cCount` would become string
+ * concatenation.
  *
- * That is not hypothetical: it is exactly how a share count typed into a
- * Vuetify `type="number"` field (a string, see validationAdapter.countRules)
- * reached the store as a string and turned `calculatePortfolioByStockId`'s
- * `acc + entry.cCount` into string concatenation — 100 + "10" = "10010" —
- * corrupting holdings, invest value and the depot total for the session.
+ * Validating here rather than in each usecase keeps the invariant at the single boundary the app layer
+ * writes through.
  *
- * Validating here rather than in each usecase keeps the invariant at the single
- * boundary the app layer actually writes through, so a future usecase cannot
- * reintroduce the divergence by forgetting to normalize.
- *
- * Note `init` is deliberately NOT wrapped: it takes whole-store `RecordsDbData`
- * rather than one record, and every caller already validates (backup import via
- * `validateBooking`/`applyBookingRoleInvariants`, app boot straight from
- * IndexedDB, which only ever received validated writes).
+ * Note `init` is deliberately NOT wrapped: it takes whole-store `RecordsDbData` rather than one
+ * record, and every caller passes validated data (backup import, or app boot straight from IndexedDB).
  */
 export function toRecordsPort(records: RecordsLike): RecordsPort {
     return {

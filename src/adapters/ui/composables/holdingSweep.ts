@@ -30,24 +30,18 @@ export interface HoldingSweepRequest {
 /**
  * Plans the sweep over every page from `startPage` to the last one.
  *
- * Pages are positional slices of `items` (`portfolio.active`, always in its
- * default order), so a page here is the table's page only while the table is
- * unsorted — enough for the sweep's purpose, which is that every holding gets
- * a quote for the depot total.
+ * Pages are positional slices of `items` (`portfolio.active`, always in its default order), so a page
+ * here is the table's page only while the table is unsorted. That is enough for the sweep's purpose:
+ * every holding gets a quote for the depot total.
  *
- * - A page without any holding >= `PORTFOLIO.MINIMUM_THRESHOLD` is skipped, not
- *   treated as a stop signal: `cFirstPage`-pinned stocks with no holdings sort
- *   ahead of unpinned ones that have them, so an empty page can sit between two
- *   that need quotes. The WHOLE page is checked, not its first item, because a
- *   page can straddle that pinned/unpinned boundary.
- * - Fresh stocks are left out, and a page whose stocks are all fresh is
- *   skipped (`loadOnlineData` never skips a fresh stock itself, so a sweep
- *   from page 1 would otherwise re-fetch quotes loaded less than a minute
- *   ago). Freshness is per stock, not per page number: the visible-row
- *   refresh loads the table's SORTED page, whose number this default-order page
- *   shares but not its stocks — a page-number marker set by it skipped this
- *   page's off-screen rows, which then kept quotes converted with the old
- *   divisors.
+ * - A page without any holding >= `PORTFOLIO.MINIMUM_THRESHOLD` is skipped, not treated as a stop
+ *   signal: `cFirstPage`-pinned stocks with no holdings sort ahead of unpinned ones that have them, so
+ *   an empty page can sit between two that need quotes. The WHOLE page is checked, because it can
+ *   straddle that boundary.
+ * - Fresh stocks are left out, and a page whose stocks are all fresh is skipped (`loadOnlineData`
+ *   never skips a fresh stock itself). Freshness is per stock, not per page number: the visible-row
+ *   refresh loads the table's SORTED page, which holds different stocks than this page of the same
+ *   number.
  *
  * @param items - `portfolio.active`, in its default order
  * @param perPage - `settings.stocksPerPage`

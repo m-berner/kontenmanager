@@ -108,53 +108,24 @@ export const UrlUtils = {
 };
 
 /**
- * Fail-closed validator for a URL that arrives from the user or from a backup,
- * and will later reach a navigation or resource sink.
+ * Fail-closed validator for a URL that arrives from the user or from a backup, and will later reach a
+ * navigation or resource sink.
  *
- * Returns the normalized absolute URL when it is safe to use, `null` otherwise.
- * `null` rather than the best guess is the whole point: a caller that gets
+ * Returns the normalized absolute URL when it is safe to use, `null` otherwise. A caller that gets
  * `null` must not navigate.
  *
- * **Why this exists.** Two URL fields are stored as arbitrary strings and no
- * layer checked either of them:
+ * Two stored fields need it. `StockDb.cURL` is handed to `window.open` by `useMenu.openLink`.
+ * `AccountDb.cLogoUrl` is rendered as an `<img src>` by `TitleBar` on every app load. A backup can set
+ * both to anything. Neither would run a script in the extension, but a foreign scheme must not reach a
+ * navigation in an extension page, and opening a file must not send a request to a host of its
+ * author's choosing.
  *
- * - `StockDb.cURL` — the stock form's URL field carried no `:rules` binding at
- *   all (the only field in that form without rules), `mapStockFormToDb` only
- *   trims it, `validateStock` only `normalizeString`s it, and
- *   `useMenu.openLink` handed it straight to `window.open`. So `javascript:`,
- *   `data:` and `file:` URLs were accepted, persisted and later opened.
- * - `AccountDb.cLogoUrl` — safe through the UI (the field has no text input;
- *   `AccountForm` writes it only from `faviconAdapter`'s constructed URLs) but
- *   not through import, where a backup can set it to anything and `TitleBar`
- *   renders it as an `<img src>` on every app load for the active account.
+ * Same approach as `sanitizeArdDetailUrlFromOnclick` (`fetch/providers/ard.ts`) and
+ * `buildWStreetDetailUrl` (`wstreet.ts`) for scraped URLs, minus the host allowlist: any host is
+ * legitimate for a user's own link.
  *
- * On impact, stated honestly: `window.open`'s `noopener` means the new context
- * gets no reference back, and current browsers largely neutralize top-level
- * `javascript:` navigations opened that way — this is not a claim of script
- * execution in the extension origin. `<img>` executes nothing at all, and does
- * not run scripts inside an SVG it loads. What is certain is that an
- * externally-supplied scheme reached a navigation sink in an extension page,
- * and that opening a shared backup issued an automatic request to a host of the
- * sharer's choosing. A load-time signal that the file was opened, from the
- * extension's own context. Neither depends on anything in this codebase for
- * mitigation, which is the part worth removing.
- *
- * **The repo already contained the model, three times.** Every provider that
- * consumes a URL from an untrusted document validates it fail-closed:
- * `sanitizeArdDetailUrlFromOnclick` (`fetch/providers/ard.ts`),
- * `buildWStreetDetailUrl` (`wstreet.ts`) and `resolveAcheckRedirect`
- * (`acheck.ts`, removed with that provider in 2026-12) — the last stating
- * outright that it is "matching how ard.ts and
- * wstreet.ts treat scraped navigation targets". So this was not an absent
- * capability but an established convention applied wherever a URL arrives from
- * *scraped* input and nowhere on the two that arrive from *user or backup*
- * input. `ard`'s is the fullest, and this follows it minus the host allowlist
- * and path prefix, which do not apply: any host is legitimate for a user's own
- * link.
- *
- * Note `UrlUtils.parseUrl` above is deliberately **not** used here — it
- * prepends `https://` whenever the string does not start with `http`, which
- * would mask exactly the schemes this rejects.
+ * `UrlUtils.parseUrl` above is deliberately **not** used here: it prepends `https://` whenever the
+ * string does not start with `http`, which would mask exactly the schemes this rejects.
  *
  * @param raw - The stored URL string.
  * @returns The normalized URL, or `null` when it must not be used.
@@ -164,23 +135,13 @@ export function sanitizeExternalUrl(raw: string | undefined | null): string | nu
     if (trimmed === "") return null;
 
     try {
-        // A string carrying no scheme at all gets `https://`, so a bare
-        // `www.example.com` is usable rather than rejected. This is NOT the
-        // blanket prepend `UrlUtils.parseUrl` does (`!startsWith("http")`),
-        // which would rewrite `javascript:alert(1)` into a valid https URL and
-        // defeat the allowlist below — the guard is the presence of a scheme,
+        // A string carrying no scheme at all gets `https://`, so a bare `www.example.com` is usable
+        // rather than rejected. This is NOT the blanket prepend `UrlUtils.parseUrl` does, which would
+        // rewrite `javascript:alert(1)` into a valid https URL: the guard is the presence of a scheme,
         // not the absence of "http".
         //
-        // Without it, `new URL()` threw for every scheme-less value and this
-        // returned `null`, which had two edges: `urlRules` rejected a bare
-        // domain at entry with "invalid URL" rather than "add https://", and a
-        // stock saved before that rule existed (the field had no `:rules`
-        // binding at all then, so bare domains are the expected legacy content)
-        // silently reported "no link" in `useMenu.openLink`.
-        //
-        // `host:port` with no scheme is unchanged: `example.com:8080` matches
-        // the scheme pattern, is parsed as-is, and is rejected by the allowlist
-        // — exactly as before.
+        // `example.com:8080` matches the scheme pattern, is parsed as-is, and is rejected by the
+        // allowlist.
         const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
         const url = new URL(hasScheme ? trimmed : `https://${trimmed}`);
 

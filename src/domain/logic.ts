@@ -45,26 +45,16 @@ function resolveTypeIdByRole(
 /**
  * The currency every monetary figure on screen is denominated in.
  *
- * One definition, because three different layers need the same answer and must
- * not drift: `useOnlineStockData` converts quotes into it, `currencySync`
- * formats with it, and `appAdapter` fetches the FX pairs for it. Deriving it
- * three times is how they would end up disagreeing — which is precisely the
- * class of bug this replaced, where the quote was converted to one currency and
- * the label printed another.
+ * One definition, because three layers need the same answer and must not drift: `useOnlineStockData`
+ * converts quotes into it, `currencySync` formats with it, and `appAdapter` fetches the FX pairs for
+ * it.
  *
- * The **active account's** `cCurrency` wins, because that is what the figures
- * actually are: booking amounts are stored as entered under that account, and a
- * quote is converted into it. `settings.currency` is only the fallback for when
- * no account is selected (a fresh install, or after deleting the last account),
- * where there are no account-scoped figures to label anyway.
+ * The **active account's** `cCurrency` wins, because that is what the figures are: booking amounts are
+ * stored as entered under that account. `settings.currency` is only the fallback for when no account
+ * is selected.
  *
- * Note this is deliberately NOT derived from the UI locale. Language and
- * currency are independent properties of a user — someone can run an
- * English-language browser and hold euros — and binding them put every eurozone
- * user whose browser was not German onto USD. The locale still decides
- * *formatting* (separators, grouping, symbol placement), which is the part a
- * locale should own: `Intl.NumberFormat("en-US", {currency: "EUR"})` renders
- * `€1,234.56` and `de-DE` renders `1.234,56 €` — same amount, same currency.
+ * Deliberately NOT derived from the UI locale: someone can run an English-language browser and hold
+ * euros. The locale only decides the *formatting* (separators, grouping, symbol placement).
  *
  * @param accounts - The accounts currently in the store.
  * @param activeAccountId - The selected account id, or the "none" sentinel.
@@ -81,15 +71,11 @@ export function resolveDisplayCurrency(
 }
 
 /**
- * Zeroes the stock/tax/soli/source-tax/fee/transaction-tax fields that don't
- * apply to a booking's resolved role, by the same `bookingFieldsForRole`
- * definition the booking form and `mapBookingFormToDb` use (which only runs
- * for form-entered bookings).
- * Used on the backup-import and rollback-restore paths, where a booking's raw
- * field values come from a JSON file rather than a role-aware form, so a
- * stray value left over from before the booking type's role changed (or from
- * a backup exported before roles existed) would otherwise be silently
- * imported and counted in calculateSumAllFees/Taxes/calculateTotalSum.
+ * Zeroes the stock/tax/soli/source-tax/fee/transaction-tax fields that don't apply to a booking's
+ * resolved role, by the same `bookingFieldsForRole` definition the booking form and
+ * `mapBookingFormToDb` use. Used on the backup-import and rollback-restore paths, where a booking's
+ * raw values come from a file rather than a role-aware form: a stray value would otherwise be counted
+ * in calculateSumAllFees/Taxes/calculateTotalSum.
  *
  * @param booking - The booking record to sanitize.
  * @param bookingTypes - The account's own booking types, to resolve the booking's role.
@@ -180,17 +166,13 @@ export function calculateInvestByStockId(
                 entry.cStockID === stockId &&
                 entry.cBookingTypeID === buyTypeId
         )
-        // compareIsoDateDesc, not a `new Date(...)` subtraction: a single booking with a
-        // blank cBookDate made that subtraction return NaN, which left the sort
-        // order arbitrary for EVERY lot — silently attributing the cost basis to
-        // the wrong ones. See the comparator's own doc comment.
+        // compareIsoDateDesc, not a `new Date(...)` subtraction: one blank cBookDate would make the
+        // sort order arbitrary for EVERY lot. See the comparator's own doc comment.
         //
-        // `b.cID - a.cID` breaks same-day ties: the higher id is the newer lot,
-        // so it is the one still held. Without it, same-day lots kept the array's
-        // order, which differs by origin — loaded bookings arrive oldest-id-first,
-        // ones added this session are prepended — so the invested amount (and
-        // mChange with it) changed on reload. It also matches
-        // getRealizedWinLossByStockId, which sells the lower id first.
+        // `b.cID - a.cID` breaks same-day ties: the higher id is the newer lot, so it is the one still
+        // held. The array's own order differs between loaded and newly added bookings, so the invested
+        // amount would change on reload. It also matches getRealizedWinLossByStockId, which sells the
+        // lower id first.
         .sort(compareBookingsNewestFirst)
         .reduce((acc, entry) => {
             const prev = runningCount;
@@ -249,9 +231,7 @@ export function getDividendBookingsByStockId(
                 entry.cStockID === stockId &&
                 entry.cBookingTypeID === dividendTypeId
         )
-        // Named `exDate`, not `year`: it carries the booking's full cExDate and
-        // the column that renders it is labeled "Ex-date"/"Ex-Tag", so the old
-        // name described neither the value nor its presentation.
+        // Carries the booking's full cExDate; its column is labeled "Ex-date"/"Ex-Tag".
         .map((entry) => ({id: entry.cID, exDate: entry.cExDate, sum: entry.cCredit}));
 }
 
@@ -650,14 +630,11 @@ export function createPlaceholderStock(activeAccountId: number): StockRecord {
  * @param storesDB - The raw data fetched from IndexedDB.
  * @param stores - The Pinia store instances to initialize.
  * @param messages - Localization messages for alerts.
- * @param removeAccounts - Whether the accounts store participates in this
- *        initialization. When `true` (the default) it is cleared and
- *        repopulated from `storesDB.accountsDB`; when `false` it is left
- *        untouched. The flag gates the **repopulate as well as the clear**:
- *        `accounts.add()` is a blind append with no upsert, so gating only the
- *        clear appended a second copy of every account — which then made
- *        `isDuplicateAccountIban` report every existing IBAN as taken and
- *        blocked account edits. The other three stores are always reloaded.
+ * @param removeAccounts - Whether the accounts store participates in this initialization. When `true`
+ *     (the default) it is cleared and repopulated from `storesDB.accountsDB`; when `false` it is left
+ *     untouched. The flag gates the **repopulate as well as the clear**: `accounts.add()` is a blind
+ *     append, so gating only the clear would add a second copy of every account. The other three
+ *     stores are always reloaded.
  */
 export async function initializeRecords(
     storesDB: RecordsDbData,
@@ -745,16 +722,9 @@ function calculateEntryTaxes(entry: BookingDb): number {
 /**
  * Extracts the year from the booking date of a given booking entry.
  *
- * Guarded with `isValidISODate` rather than calling `utcDate` directly:
- * `utcDate` returns an Invalid Date for `""` but **throws** an AppError for a
- * non-empty, non-ISO string (`utils.ts`), and nothing re-validates on the read
- * path — `databaseAdapter.getAccountRecords` hands back raw `IDBIndex.getAll()`
- * rows, so a pre-existing row holding e.g. `"15.03.2024"` reaches here intact.
- * Unguarded, that threw out of `sumByYear`/`aggregateBookingsPerType` and took
- * down the whole accounting view. Degrading to `NaN` matches the blank-date
- * branch `utcDate` already documents, so both malformed shapes now behave
- * alike. Same treatment `useOnlineStockData.toTimestamp` gives the three stock
- * date columns; the booking date was the one that was missed.
+ * Guarded with `isValidISODate` rather than calling `utcDate` directly: `utcDate` **throws** for a
+ * non-empty, non-ISO string, and nothing re-validates rows read from the database, so one such row
+ * would take down the whole accounting view. `NaN` matches what `utcDate` gives for a blank date.
  *
  * @param entry - An object containing the `cBookDate` property,
  *                which represents the booking date in string format.
@@ -770,13 +740,8 @@ function getBookingYear(entry: Pick<BookingDb, "cBookDate">): number {
 /**
  * Whether a booking belongs to the requested year.
  *
- * Exists because `getBookingYear(entry) === year` cannot express "undated":
- * an undated booking's year is `NaN`, and `NaN === NaN` is false, so a direct
- * comparison excludes those rows from every year while `sumAll`/`calculateTotalSum`
- * keep counting them — the all-time figure then differs from the sum of the
- * per-year figures with nothing on screen to explain the gap.
- *
- * `DATE.UNDATED_YEAR` selects exactly that population.
+ * Exists because `getBookingYear(entry) === year` cannot express "undated": an undated booking's year
+ * is `NaN`, which equals nothing. `DATE.UNDATED_YEAR` selects exactly those bookings.
  *
  * @param entry - The booking to test.
  * @param year - A calendar year, or `DATE.UNDATED_YEAR` for bookings with no

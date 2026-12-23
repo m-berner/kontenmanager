@@ -58,16 +58,14 @@ type DefaultBookingType = {
 };
 
 /**
- * Creates whichever of an account's default Buy/Sell/Dividend-role booking
- * types don't already exist. Shared by addAccountUsecase (new depot account —
- * existingRoles is always empty) and updateAccountUsecase (an existing account
- * whose withDepot flips from false to true). So both paths stamp the same
- * explicit cRole — relying on auto-increment order for role is what caused the
- * original bug this field fixes. Skipping already-present roles makes this
- * idempotent: toggling withDepot off and back on repeatedly (updateAccountUsecase
- * doesn't delete anything on the off transition) must not create duplicate
- * same-role types, since resolveTypeIdByRole (domain/logic.ts) only ever
- * resolves the first match and would silently drop bookings recorded under
+ * Creates whichever of an account's default Buy/Sell/Dividend-role booking types don't already exist.
+ * Shared by addAccountUsecase (new depot account, existingRoles is always empty) and
+ * updateAccountUsecase (an existing account whose withDepot flips from false to true), so both stamp
+ * the same explicit cRole.
+ *
+ * Skipping already-present roles makes this idempotent: toggling withDepot off deletes nothing, so
+ * toggling it back on must not create duplicate same-role types, since resolveTypeIdByRole
+ * (domain/logic.ts) only ever resolves the first match and would silently drop bookings recorded under
  * any later duplicate.
  */
 async function createDefaultBookingTypes(
@@ -97,13 +95,11 @@ async function createDefaultBookingTypes(
     ].filter((bt) => !existingRoles.has(bt.cRole));
 
     const createdTypes: DefaultBookingType[] = [];
-    // Every other create/rename path refuses a case-insensitive duplicate name.
-    // Skipping by role alone let an `other`-role type the user had named
-    // "Dividende" by hand get a second, role-dividend "Dividende" on the
-    // false → true withDepot transition: two indistinguishable ShowAccounting
-    // rows, and neither type could be saved unchanged (each was the other's
-    // duplicate). The user's type is NOT re-roled instead — its bookings would
-    // become dividend/buy/sell bookings and could break that role's invariants.
+    // Every create/rename path refuses a case-insensitive duplicate name. Skipping by role alone would
+    // let an `other`-role type the user named "Dividende" get a second, role-dividend "Dividende" when
+    // the depot is switched on: two indistinguishable ShowAccounting rows, and neither type could be
+    // saved unchanged. The user's type is NOT re-roled instead: its bookings would become
+    // dividend/buy/sell bookings and could break that role's invariants.
     const taken: BookingTypeDb[] = [...existing];
     for (const def of defaults) {
         let cName = def.cName;
@@ -169,19 +165,9 @@ export async function addAccountUsecase(
     // active account before populating the new account's own booking types.
     deps.records.clean(false);
     for (const bt of result.createdTypes) deps.records.bookingTypes.add(bt);
-    // Every other path that populates the stocks store (initializeRecords,
-    // used by account switch/delete/import/app boot) also seeds this
-    // sentinel "no stock" row that BookingForm.vue's stock picker relies on
-    // for a blank option. Without it, a booking added right after creating
-    // this account (before the next switch/reload re-seeds it) would have no
-    // blank entry in that dropdown.
-    //
-    // `prepend: true` matches initializeRecords, the only other seeder, so the
-    // sentinel occupies the same position on both paths. It is indistinguishable
-    // today (records.clean(false) above just emptied the store. So this is the
-    // only row), but the two call sites must not silently disagree — and until
-    // RecordsPort declared the flag, passing it here would have been dropped
-    // without a type error.
+    // Every path that populates the stocks store (see initializeRecords) also seeds this sentinel "no
+    // stock" row that BookingForm.vue's stock picker relies on for a blank option. `prepend: true`
+    // matches initializeRecords, so the sentinel has the same position on both paths.
     deps.records.stocks.add(createPlaceholderStock(result.accountId), true);
 
     try {
@@ -331,23 +317,13 @@ export async function updateAccountUsecase(
                 return [];
             }
 
-            // Read from the repository, not from `deps.records.bookingTypes`.
-            // The store holds only the **active** account's booking types — the
-            // contract `getAccountRecords` and `buildModernImportPlan` both
-            // follow — so filtering it by `cAccountNumberID` yields an empty set
-            // for any other account. And `createDefaultBookingTypes` would then
-            // create a *second* Buy/Sell/Dividend set for an account that
-            // already has them. That is the precise failure this guard exists to
-            // prevent: `resolveTypeIdByRole` resolves only the first match per
-            // role, so every booking recorded under a later duplicate silently
-            // disappears from the portfolio, invest and dividend calculations.
+            // Read from the repository, not from `deps.records.bookingTypes`: the store holds only the
+            // **active** account's booking types, so for any other account the set would be empty and
+            // `createDefaultBookingTypes` would create a *second* Buy/Sell/Dividend set.
+            // `resolveTypeIdByRole` resolves only the first match per role, so bookings under a
+            // duplicate would silently disappear from the portfolio, invest and dividend figures.
             //
-            // It happened to be correct only because the sole caller
-            // (`UpdateAccount.vue`) can edit nothing but the active account —
-            // an invariant this function never asserted and `useMenu`'s unwired
-            // `updateAccount` handler would break. The repository read is
-            // account-scoped by construction, and runs on the same `tx` so it
-            // sees a consistent view.
+            // Runs on the same `tx`, so it sees a consistent view.
             const existing = await deps.repositories.bookingTypes.findByAccount(input.account.cID, {tx});
             return createDefaultBookingTypes(
                 deps.repositories,

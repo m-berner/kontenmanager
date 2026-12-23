@@ -97,10 +97,9 @@ export const useBookingsStore = defineStore("bookings", function () {
      *
      * Built once per bookings change. `portfolio.active` calls the three
      * per-stock getters below for every active stock, and it re-evaluates
-     * whenever any stock field changes — every quote write — so each call used
-     * to scan the whole booking history: O(stocks × bookings) per quote
-     * refresh. A group keeps the bookings' relative order, so the FIFO
-     * calculations give the same result on it as on the full list.
+     * whenever any stock field changes, i.e. on every quote write, so scanning
+     * the whole booking history in each call would cost O(stocks × bookings).
+     * A group keeps the bookings' relative order, so the FIFO calculations give the same result on it as on the full list.
      */
     const bookingsByStockId = computed((): Map<number, BookingDb[]> => {
         const groups = new Map<number, BookingDb[]>();
@@ -227,14 +226,9 @@ export const useBookingsStore = defineStore("bookings", function () {
     /**
      * Set of all years that have at least one booking.
      *
-     * `isValidISODate` first: the `Number.isFinite` filter below catches the
-     * `NaN` that `utcDate("")` yields, but it cannot catch a **throw**, and
-     * `utcDate` throws an AppError on a non-empty, non-ISO string. Read-path
-     * rows are never re-validated (`databaseAdapter.getAccountRecords` returns
-     * raw IndexedDB rows), so a legacy row like `"15.03.2024"` reached this
-     * computed and threw out of it — and this computed's only consumer is
-     * ShowAccounting's year selector, so the dialog failed to open at all for a
-     * database every other view rendered fine.
+     * `isValidISODate` first: `utcDate` **throws** on a non-empty, non-ISO string, and rows read from
+     * the database are never re-validated. One such row would keep ShowAccounting, whose year selector
+     * uses this, from opening at all.
      */
     const bookedYears = computed(() => {
         const years = items.value

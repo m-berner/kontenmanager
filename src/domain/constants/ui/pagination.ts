@@ -20,17 +20,11 @@ export const ITEMS_PER_PAGE_OPTIONS = [
 ];
 
 /**
- * Page sizes offered by the dialog data tables (`ShowAccounting`,
- * `ShowDividend`). Contiguous rather than odd-only, and capped lower, because a
- * dialog has less vertical room than the page body.
+ * Page sizes offered by the dialog data tables (`ShowAccounting`, `ShowDividend`). Contiguous rather
+ * than odd-only, and capped lower than `ITEMS_PER_PAGE_OPTIONS`, because a dialog has less vertical
+ * room than the page body.
  *
  * Defaults land inside it: `sumsPerPage` is 11, `dividendsPerPage` is 9.
- *
- * Lives here rather than in the two dialogs, where each declared a *local
- * constant literally named `ITEMS_PER_PAGE_OPTIONS`* with these values —
- * silently shadowing the exported name above, which holds a different list. A
- * reader who had seen one had no reason to suspect the other. Two page-size
- * rules is a legitimate design choice; two things called the same name is not.
  */
 export const DIALOG_ITEMS_PER_PAGE_OPTIONS = [
     {value: 5, title: "5"},

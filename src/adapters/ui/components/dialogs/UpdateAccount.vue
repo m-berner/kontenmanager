@@ -44,20 +44,12 @@ const previousWithDepot = ref(false);
 const loadCurrentAccount = async (): Promise<void> => {
   const currentAccount = records.accounts.getById(activeAccountId.value);
 
-  // Bail out instead of leaving the dialog open on a blank form, mirroring
-  // UpdateBooking.vue's guard — a failed lookup must not be able to turn an
-  // update into an insert. The freshly-created form manager starts at
-  // `id: -1`, so mapAccountFormToDb's `data.id > 0` gate is false, and it
-  // returns an object with NO cID. validateAccount rebuilds that as `cID: 0`,
-  // baseRepository.save() reads 0 as "not an update" and `store.add()`s a
-  // SECOND account — while records.accounts.update() no-ops (nothing has
-  // cID 0), so the duplicate stays invisible until the next reload.
+  // Bail out instead of leaving the dialog open on a blank form: a failed lookup must not turn an
+  // update into an insert. A fresh form has `id: -1`, so mapAccountFormToDb returns an object with NO
+  // cID and baseRepository.save() would add a SECOND account, invisible until the next reload.
   //
-  // useHeaderBarActions gates this dialog behind records.hasActiveAccount,
-  // which performs the same lookup, so this is defense in depth against the
-  // window between that check and this one — and against any future call site
-  // that opens the dialog without the guard (useMenu.ts's updateAccount
-  // handler has none today; it is simply not wired to a menu).
+  // useHeaderBarActions gates this dialog behind records.hasActiveAccount, so this is defense in depth
+  // against the window between that check and this one, and against a call site without the guard.
   if (!currentAccount) {
     await alertAdapter.feedbackError(
         t("components.dialogs.updateAccount.title"),

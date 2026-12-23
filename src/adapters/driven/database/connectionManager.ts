@@ -90,11 +90,9 @@ export function createDatabaseConnectionManager(
      */
     function open(mustExist: boolean): Promise<void> {
         if (db) {
-            // `info`, not `warn`: re-entrant `connect()` is the ordinary case,
-            // not a fault. `appAdapter.initializeDatabase` calls it on every
-            // initialization — including `AppIndex`'s user-facing retry button —
-            // so a retry after an unrelated failure was emitting a warning for
-            // expected behavior.
+            // `info`, not `warn`: re-entrant `connect()` is the ordinary case.
+            // `appAdapter.initializeDatabase` calls it on every initialization, including `AppIndex`'s
+            // retry button.
             log("DATABASE connection: already connected", null, "info");
             return Promise.resolve();
         }
@@ -209,11 +207,9 @@ export function createDatabaseConnectionManager(
      * `beforeunload` is the wrong place for it).
      */
     async function disconnect(): Promise<void> {
-        // Wait for an in-flight connect() to settle first. `db` is undefined
-        // while a connection attempt is pending, so an early return here left
-        // the attempt running and its onsuccess then adopted the connection —
-        // a manager that was asked to disconnect ended up holding an open
-        // database.
+        // Wait for an in-flight connect() to settle first. `db` is undefined while a connection
+        // attempt is pending; returning early here would let its onsuccess adopt the connection after
+        // the manager was asked to disconnect.
         if (connectingPromise) {
             await connectingPromise.catch(() => undefined);
         }

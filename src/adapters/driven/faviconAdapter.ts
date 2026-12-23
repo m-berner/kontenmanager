@@ -17,19 +17,10 @@ export type FaviconAdapter = ReturnType<typeof createFaviconAdapter>;
 export function createFaviconAdapter() {
     const MAX_RETRIES = 2;
 
-    // One or more dot-separated labels ending in a TLD of at least two
-    // characters, with no whitespace.
+    // One or more dot-separated labels ending in a TLD of at least two characters, with no whitespace.
     //
-    // Replaces a `domain.length <= 5` floor, which rejected real registrable
-    // domains: "vw.de", "bp.de", "gm.de" and "x.com" are all exactly five
-    // characters, and the account form's logo lookup is one of the few places a
-    // user would type one.
-    //
-    // The two-character TLD minimum is what the length floor was really
-    // reaching for: no single-character TLD exists in the DNS root, so "abc.d"
-    // is still rejected. A single-character *label* is fine, though — "a.co"
-    // and "x.com" are both registrable — so shape, not total length, is the
-    // right test.
+    // Shape, not total length, is the test: "x.com", "vw.de" and "a.co" are all registrable, while
+    // "abc.d" is not, because no single-character TLD exists.
     const DOMAIN_SHAPE = /^[^\s.]+(\.[^\s.]+)*\.[^\s.]{2,}$/;
 
     function getFaviconUrl(domain: string, retryCount: number, size = 48): string {

@@ -19,10 +19,8 @@ export const ERROR_DEFINITIONS = {
     EXPORT_DATABASE: {
         A: {CODE: "#edx", MSG: "Export validation failed"},
         B: {CODE: "#edz", MSG: "Export integrity check failed"},
-        // Distinct from A on purpose. An empty database is not an inconsistent
-        // one: refusing to export nothing is defensible, but reporting it with
-        // A's "Export validation failed" told a user who had just installed the
-        // extension and clicked Export that their data had failed validation.
+        // Distinct from A on purpose: an empty database, as right after the installation, is not an
+        // inconsistent one.
         EMPTY: {CODE: "#ede", MSG: "There is nothing to export yet — add an account first"},
         C: {CODE: "#edm", MSG: "Export failed"},
         TOO_LARGE: {
@@ -125,12 +123,6 @@ export const ERROR_DEFINITIONS = {
             },
             A: {CODE: "#dbx", MSG: "Failed to open the IndexedDB connection"},
             B: {CODE: "#dca", MSG: "Error closing the database"},
-            // C (#dcb) and E (#dcd) both read "Delete operation requires a key";
-            // F (#dce) duplicated D's "Unknown operation type". All three were
-            // unreferenced — verified by symbol (ERROR_DEFINITIONS.SERVICES.
-            // DATABASE.x) and by raw code string across src/ and tests/ — so
-            // removing them also removes the duplicate messages. D is the only
-            // one with a caller (batchOperations' executeOperation default).
             D: {CODE: "#dcc", MSG: "Unknown operation type"},
             G: {CODE: "#dcf", MSG: "Database connection blocked by another open tab"},
             // IndexedDB's VersionError: the stored database has a higher version
@@ -276,22 +268,15 @@ export function isAppError(err: unknown): err is AppError {
 }
 
 /**
- * Whether the error is the alerts store's "a confirmation is already open"
- * rejection.
+ * Whether the error is the alerts store's "a confirmation is already open" rejection.
  *
- * `alerts.confirm()` **rejects** rather than resolving `false` when a second
- * confirmation is requested while one is up, and that rejection must be read as
- * *"not confirmed"* — a double delete click should quietly do nothing, not
- * surface an error about dialog state. `useMenu.confirmDestructive` had a local
- * `try/catch` saying exactly this; the import and export dialogs did not, so a
- * rejection there escaped into `runImport`'s catch, triggered a full rollback
- * and told the user their import had failed for an unrelated reason.
+ * `alerts.confirm()` **rejects** rather than resolving `false` when a second confirmation is requested
+ * while one is up, and that rejection must be read as *"not confirmed"*: a double delete click should
+ * quietly do nothing.
  *
- * The narrow code test matters. A blanket `catch` at those call sites would also
- * absorb `ALERTS.SINK_UNAVAILABLE` — the "could not present the confirmation at
- * all" failure that `alertAdapter.getAlertSinkOrThrow` was introduced to stop
- * being silently converted into a "no". Only this one rejection means "the user
- * did not confirm"; everything else is a real error and must propagate.
+ * The narrow code test matters. A blanket `catch` at the call sites would also absorb
+ * `ALERTS.SINK_UNAVAILABLE`, the "could not present the confirmation at all" failure, which must
+ * propagate like every other real error.
  */
 export function isConfirmDialogBusyError(err: unknown): boolean {
     return isAppError(err) && err.code === ERROR_DEFINITIONS.STORES.ALERTS.A.CODE;
@@ -398,15 +383,9 @@ function i18nMessage(key: string): string | undefined {
     }
 
     try {
-        // Called as a method, keeping `b.i18n` as the receiver. Pulling
-        // `getMessage` off its object and invoking it bare passed
-        // `this === undefined`; if the implementation or polyfill relies on the
-        // receiver that throws a TypeError, the catch below reads it as "no
-        // translation available", and every i18n-keyed error in the app then
-        // renders as "Missing translation: xx_…" — silent, uniform, and easy to
-        // misread as missing `_locales` entries rather than a binding bug.
-        // `browserAdapter` invokes it as a method at both of its call sites;
-        // this was the only place that did not.
+        // Called as a method, keeping `b.i18n` as the receiver. With a bare `getMessage` a
+        // `this`-dependent implementation throws a TypeError, which the catch below would read as "no
+        // translation available" for every error in the app.
         const msg = b.i18n.getMessage(key);
         if (msg.trim() !== "") {
             return msg;

@@ -287,13 +287,12 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     /**
      * Makes the first account active when the stored active id names none.
      *
-     * The id lives in `browser.storage.local`, the accounts in IndexedDB, so a
-     * crash between the two writes of an import or an account deletion leaves
-     * an id without an account. The app then showed no bookings at all until
-     * the user picked an account.
+     * The id lives in `browser.storage.local`, the accounts in IndexedDB, so a crash between the two
+     * writes of an import or an account deletion leaves an id without an account. The app would then
+     * show no bookings until the user picked an account.
      *
-     * A failed write is only logged: the session is right either way, and the
-     * next start repairs it again.
+     * A failed write is only logged: the session is right either way, and the next start repairs it
+     * again.
      *
      * @returns Whether the active account was changed.
      */

@@ -11,14 +11,10 @@ import {log} from "@/domain/utils/utils";
 /**
  * Last-resort reporter for uncaught failures.
  *
- * Deliberately writes to `console.error` directly instead of going through
- * `log()`. `log()` is silent unless `MODE === "development"` or
- * `VITE_DEBUG_LOGS` is set — and because installing `app.config.errorHandler`
- * *suppresses* Vue's own default console reporting, routing these through
- * `log()` meant a release build emitted nothing at all for a component error
- * or an unhandled rejection: strictly less visibility than not installing the
- * handler. These two sinks are the only thing standing between a production
- * failure and complete silence, so they always report.
+ * Deliberately writes to `console.error` directly instead of going through `log()`, which is silent in
+ * a release build unless debug logs are on. Installing `app.config.errorHandler` *suppresses* Vue's
+ * own console reporting, so with `log()` a component error or an unhandled rejection would leave no
+ * trace at all.
  */
 
 /* eslint-disable no-console */

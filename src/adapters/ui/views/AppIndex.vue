@@ -56,11 +56,11 @@ const hostPermissions = useHostPermissions({
 // required: the next sweep simply re-quotes everything. Invalidation only
 // — the refetch is deliberately left to `CompanyContent.onCurrentItems`, which
 // fires because the rendered row set changed and knows exactly which rows those
-// are. See the note at that end for the race that made this the rule.
+// are. A second fetch trigger here would race it.
 //
 // `service`'s own FX-refresh half is registered further down, alongside the
-// `displayCurrency` watcher it shares an abort controller with — see the comment there for why a provider change needs
-// more than cache invalidation.
+// `displayCurrency` watcher it shares an abort controller with. See the
+// comment there for why a provider change needs more than cache invalidation.
 watch(() => settings.activeAccountId, () => runtime.clearStocksPages());
 watch(() => settings.stocksPerPage, () => runtime.clearStocksPages());
 

@@ -21,20 +21,15 @@
 /**
  * The booking fields the search box may match.
  *
- * Without an explicit list, Vuetify's `useFilter` falls back to
- * `Object.keys(item)` and filters across **every property of the raw booking**,
- * so typing `5` matched any booking whose `cID`, `cStockID`,
- * `cAccountNumberID`, `cSoli`, `cTransactionTax`, … contained a 5 —
- * fields not rendered anywhere in the table.
+ * Without an explicit list, Vuetify's `useFilter` filters across **every property of the raw
+ * booking**, so typing `5` would match any booking whose `cID`, `cStockID`, `cSoli`, … contains a 5,
+ * although none of these is shown in the table.
  *
- * `cBookDate` is matched both as the raw ISO string (so a bare year like
- * "2024" still matches even though the cell shows a locale-formatted short
- * date that may not contain it verbatim — de-DE's short format uses a
- * 2-digit year) and, via `createBookingSearchFilter`'s `formatDate`, as the
- * formatted text the cell actually renders.
+ * `cBookDate` is matched both as the raw ISO string and, via `createBookingSearchFilter`'s
+ * `formatDate`, as the text the cell renders.
  *
- * Not `as const`: Vuetify's `filterKeys` prop is typed `string[]`, and a
- * readonly tuple is not assignable to it.
+ * Not `as const`: Vuetify's `filterKeys` prop is typed `string[]`, and a readonly tuple is not
+ * assignable to it.
  */
 export const BOOKING_SEARCH_KEYS: string[] = [
     "cBookDate",
@@ -46,54 +41,28 @@ export const BOOKING_SEARCH_KEYS: string[] = [
 ];
 
 /**
- * Builds the `custom-key-filter` entries for the columns whose rendered text
- * differs from the raw field Vuetify's default filter would otherwise match:
+ * Builds the `custom-key-filter` entries for the columns whose rendered text differs from the raw
+ * field Vuetify's default filter would match:
  *
- * - `cBookingTypeID`: the row carries only the numeric id; the Buchungstyp column
- *   renders `records.bookingTypes.getNameById(...)`, resolved at render time.
- *   So searching for "Dividende" matched nothing even though the word was on
- *   screen.
- * - `cStockID`: likewise only a numeric id; the Company column renders the
- *   stock's `cCompany`, resolved at render time (blank for a non-stock
- *   booking). Matching the raw id would hit numbers shown nowhere.
- * - `cDebit`/`cCredit`: the cells render `n(value, "currency")` (locale
- *   grouping/decimal separators and the currency symbol), while the default
- *   filter matches `String(value)` — the raw dot-decimal number. A de-DE user
- *   sees "12,50 €" but typing "12,50" found nothing, while "12.5" (never
- *   shown anywhere) matched.
- * - `cBookDate`: the cell renders a locale-formatted short date
- *   (`d(utcDate(value), "short")`) for a valid date and nothing for an
- *   invalid/blank one, while the default filter matches the raw ISO string
- *   verbatim — so typing the displayed date (e.g. "15.03.24") found nothing.
- *   Matched against BOTH the formatted text and the raw ISO string, not just
- *   the formatted one: a bare year ("2024") is still useful and may not
- *   appear in the formatted short date at all (de-DE's short format uses a
- *   2-digit year).
+ * - `cBookingTypeID`, `cStockID`: the row carries only a numeric id; the cell renders the type's name
+ *   or the stock's company.
+ * - `cDebit`/`cCredit`: the cell renders `n(value, "currency")`, e.g. "12,50 €" for 12.5.
+ * - `cBookDate`: the cell renders a locale-formatted short date. Matched against BOTH that and the raw
+ *   ISO string, because a bare year ("2024") may not appear in the short date (de-DE uses a 2-digit
+ *   year).
  *
- * All five keys share the exact same function, checking all five fields on
- * every call regardless of which key triggered it — not five independent
- * per-key checks. That is deliberate, not simpler-but-equivalent: Vuetify's
- * `filterMode="union"` does NOT independently OR every registered
- * `customKeyFilter` entry against the row. Its actual rule (`filter.js`):
- * keep the row if EITHER every custom filter matched, OR some *other*,
- * default-filtered key matched. With a single custom filter (the original
- * `cBookingTypeID`-only shape) those two things coincided, so it read as plain
- * OR-across-everything. Registering separate, independent filters for the
- * other keys breaks that: a type-name-only search would then have to satisfy
- * every registered filter at once to count as "all custom filters matched",
- * so a row matching only by type name would be dropped. Using one shared
- * "does anything match?" function for every custom key makes them agree
- * unanimously whenever any one of the fields actually matches, restoring the
- * OR semantics the single-filter case had by accident.
+ * All five keys share the exact same function, which checks all five fields. That is deliberate: with
+ * `filterMode="union"`, Vuetify keeps a row if EVERY custom filter matched, OR some *other*,
+ * default-filtered key matched (`filter.js`). Independent per-key filters would drop a row matching
+ * only by type name. One shared "does anything match?" function makes them agree, which gives the OR
+ * semantics a search box needs.
  *
- * Vuetify passes `customKeyFilter` entries `(value, query, item)` — the whole
- * item as the third argument — which is what lets every field be
+ * Vuetify passes `customKeyFilter` entries `(value, query, item)`, so every field can be
  * resolved/formatted here instead of denormalizing it onto every row.
  *
- * **`filterMode="union"` must still be set on the table.** Vuetify's other
- * mode, `"intersection"`, requires every registered custom filter AND at
- * least one default-filtered key to match, which would make a
- * description-only search fail because none of these five fields matched.
+ * **`filterMode="union"` must be set on the table.** The other mode, `"intersection"`, requires every
+ * custom filter AND at least one default-filtered key to match, which would make a description-only
+ * search fail.
  *
  * @param getNameById - Resolves a booking type's display name; returns `""` for
  *   an unknown id, and `"".indexOf(nonEmpty)` is `-1`, so a booking pointing at

@@ -56,12 +56,6 @@ async function deleteByCursor(
                 return;
             }
 
-            // `IDBCursor.delete()` always returns an IDBRequest — it throws on
-            // misuse rather than returning a falsy value — so the old
-            // `if (deleteRequest) … else cursor.continue()` had an unreachable
-            // else. Worse than dead: it implied a failure mode that cannot
-            // occur, and had it occurred it would have skipped the delete-error
-            // handling entirely and advanced the cursor as if the row were gone.
             const deleteRequest = cursor.delete();
             deleteRequest.onsuccess = () => cursor.continue();
             deleteRequest.onerror = rejectWithDeleteError;

@@ -95,12 +95,7 @@ export function hasReferentialIssues(issues: ReferentialIssues): boolean {
     return Object.values(issues).some((ids) => ids.length > 0);
 }
 
-/**
- * Renders the survey as the human-readable messages the import reports.
- *
- * Kept in the order the previous handwritten traversal produced them, so the
- * import's error text is unchanged.
- */
+/** Renders the survey as human-readable messages, in a fixed order. */
 export function describeReferentialIssues(issues: ReferentialIssues): string[] {
     return [
         ...issues.bookingsMissingAccount.map(

@@ -124,19 +124,10 @@ function willHaveDate(value: unknown): boolean {
 /**
  * Counts what an import is about to write.
  *
- * Every collection is guarded with `Array.isArray`, matching
- * `normalizeModernBackup`'s `(safeBackup.x || [])` in this same file. The
- * declared type says the guards are unnecessary — `ModernBackupData` declares
- * all four collections non-optional — but that type is *asserted*, not checked:
- * `importExportAdapter.parseJson` returns `parsed as BackupData` after verifying
- * only `typeof parsed === "object"`, so arbitrary JSON reaches here wearing a
- * shape nothing has confirmed. Unguarded, a backup missing one array threw a raw
- * `TypeError`, which is not an `AppError` and surfaced as an unhandled crash
- * rather than the intended "invalid backup" message.
- *
- * Ordering was the only protection: `import.ts` runs `validateBackup` first,
- * which refuses a backup missing one of the four arrays. That is a real
- * guarantee today and a fragile one to depend on from a separate function.
+ * Every collection is guarded with `Array.isArray`, like in `normalizeModernBackup`. The declared type
+ * says that is unnecessary, but it is *asserted*, not checked: `importExportAdapter.parseJson`
+ * verifies only that the file holds an object. `import.ts` runs `validateBackup` first, which refuses
+ * a backup missing an array, but this function should not depend on that order.
  *
  * @param backup - The raw, not-yet-normalized backup.
  * @returns The per-collection counts, plus how many bookings will end up undated.
@@ -182,19 +173,12 @@ export function normalizeModernBackup(backup: ModernBackupData): ModernBackupDat
 }
 
 /**
- * Omits a blank `cISIN`/`cSymbol` entirely rather than leaving it as `""`,
- * mirroring `stockRepository.save()`'s live-entry behavior. The stocks
- * store's `uk3`/`uk4` unique composite indexes are keyed on
- * `[cAccountNumberID, cISIN]` and `[cAccountNumberID, cSymbol]` — IndexedDB
- * still indexes an explicit empty string as a real, colliding value (unlike
- * an absent key, which is simply excluded from the index). So without this,
- * a backup with two same-account stocks that both lack an ISIN/Symbol (a
- * hand-edited backup, or a legacy import whose source data allowed blank
- * identifiers) would violate the unique constraint on the second `add()`. It would
- * abort the entire atomic import transaction with an opaque low-level error,
- * for backup data that's otherwise perfectly valid. `validateStock()` always
- * normalizes these fields to a string (never leaves them `undefined`) - so
- * this must run as a distinct step after it, not be folded into it.
+ * Omits a blank `cISIN`/`cSymbol` entirely rather than leaving it as `""`, like
+ * `stockRepository.save()`. IndexedDB indexes an empty string as a real, colliding value but leaves an
+ * absent key out, so two stocks of one account without an ISIN or symbol would violate the stocks
+ * store's `uk3`/`uk4` unique indexes and abort the whole import.
+ *
+ * Must run after `validateStock()`, which always normalizes these fields to a string.
  */
 function stripBlankStockIdentifiers(stock: StockDb): StockDb {
     const normalized: StockDb = {...stock};
@@ -208,16 +192,11 @@ function stripBlankStockIdentifiers(stock: StockDb): StockDb {
 }
 
 /**
- * Omits a blank `cIban` entirely rather than leaving it as `""`, same
- * mechanism and reason as {@link stripBlankStockIdentifiers}: the accounts
- * store's `uk1` index is `unique: true` on `cIban` alone (a global
- * constraint, not per-account), so a backup with two accounts that both
- * lack an IBAN (a hand-edited backup, or a legacy import whose source data
- * allowed blank IBANs) would otherwise collide on the second `add()` and
- * abort the entire atomic import transaction. `accountRepository.save()` now
- * applies the same strip on the live-entry path, so the two agree; this one is
- * still needed because the import writes through `batchOperations` rather than
- * the repository.
+ * Omits a blank `cIban` entirely rather than leaving it as `""`, for the same reason as {@link
+ * stripBlankStockIdentifiers}: the accounts store's `uk1` index is `unique: true` on `cIban` across
+ * all accounts, so two accounts without an IBAN would collide and abort the whole import.
+ * `accountRepository.save()` does the same; this one is needed because the import writes through
+ * `batchOperations` rather than the repository.
  */
 function stripBlankAccountIban(account: AccountDb): AccountDb {
     const normalized: AccountDb = {...account};

@@ -5,22 +5,15 @@
  */
 
 /**
- * Fetches the info-bar values (exchange rates, indexes, materials) that are
- * selected in the settings but have no value in the runtime store yet.
+ * Fetches the info-bar values (exchange rates, indexes, materials) that are selected in the settings
+ * but have no value in the runtime store yet.
  *
- * The app tab fills these maps once, after the start (`appAdapter.fetchExternalData`).
- * The selection, though, is edited on the options page, which is a separate
- * extension context with its own Pinia: the app tab receives the new
- * `settings.*` arrays through `storage.onChanged`, but nothing fetched their
- * values. A newly added currency pair showed with an empty value until the
- * app was reloaded. (DynamicList did fetch the rate, but into the options
- * page's own runtime store, which nothing there reads.) Indexes and
- * materials only appeared to work because wstreet fetched every one of them
- * at boot, selected or not; boot now fetches the selection only, so this
- * covers them as well.
+ * The app tab fills these maps once, after the start (`appAdapter.fetchExternalData`), for what is
+ * selected then. The selection is edited on the options page, a separate extension context with its
+ * own Pinia: the app tab receives the new `settings.*` arrays through `storage.onChanged` and fetches
+ * the missing values here.
  *
- * Extracted from AppIndex so it can be tested (a `<script setup>` block is not
- * importable).
+ * Extracted from AppIndex so it can be tested (a `<script setup>` block is not importable).
  */
 
 import {SETTINGS} from "@/domain/constants";
