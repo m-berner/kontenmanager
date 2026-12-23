@@ -624,6 +624,26 @@ describe("useOnlineStockData", () => {
         expect(stocks.items[0].mValue).toBe(150);
     });
 
+    it("asks for no dates when the quote service is deactivated", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        settings.service = "none";
+        // Due by its dates, so only the service setting can stop the lookup.
+        stocks.items = [createSampleStock({cID: 1, cISIN: "US123", cAskDates: ""})];
+
+        fetchMinRateMaxData.mockResolvedValue({data: [], failedIsins: []});
+        fetchDateData.mockResolvedValue([]);
+
+        const {loadOnlineData} = useOnlineStockData(t);
+        await loadOnlineData(1);
+
+        expect(fetchDateData).toHaveBeenCalledWith([], expect.anything());
+        expect(stocksUpdateDates).not.toHaveBeenCalled();
+    });
+
     it("treats a blank cAskDates as due rather than never re-fetching that stock's dates", async () => {
         // utcDate("") yields an Invalid Date, and a NaN comparison is always
         // false - so the stock was silently excluded from the date lookup for good.

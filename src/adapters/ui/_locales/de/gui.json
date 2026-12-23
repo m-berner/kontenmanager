@@ -559,7 +559,7 @@
           },
           {
             "subTitle": "Öffentliche Daten",
-            "content": "KontenManager übernimmt keine Garantie für die Richtigkeit der Daten. Beim Abruf werden URIs inklusive ISINs über das Internet versendet. Der gewählte Kursanbieter erfährt dadurch, zusammen mit Ihrer IP-Adresse, für welche Wertpapiere Kurse abgefragt werden, also welche Wertpapiere Sie halten. Dasselbe gilt für den Anbieter der Hauptversammlungs- und Quartalstermine (onvista), der zu einer Aktie gefragt wird, deren zuletzt bekannte Termine vorbei sind. Andere Daten werden nicht weitergegeben. Stellen Sie den Kursdienst in den Einstellungen auf \"Deaktiviert\", werden keine Kurse mehr abgefragt; die Terminabfragen lassen sich nicht abschalten.",
+            "content": "KontenManager übernimmt keine Garantie für die Richtigkeit der Daten. Beim Abruf werden URIs inklusive ISINs über das Internet versendet. Der gewählte Kursanbieter erfährt dadurch, zusammen mit Ihrer IP-Adresse, für welche Wertpapiere Kurse abgefragt werden, also welche Wertpapiere Sie halten. Dasselbe gilt für den Anbieter der Hauptversammlungs- und Quartalstermine (onvista), der zu einer Aktie gefragt wird, deren zuletzt bekannte Termine vorbei sind. Andere Daten werden nicht weitergegeben. Stellen Sie den Kursdienst in den Einstellungen auf \"Deaktiviert\", werden weder Kurse noch Termine zu Ihren Wertpapieren abgefragt.",
             "icon": ""
           },
           {

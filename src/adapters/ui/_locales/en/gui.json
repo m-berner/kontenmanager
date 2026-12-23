@@ -507,7 +507,7 @@
           },
           {
             "subTitle": "Public data",
-            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. The selected quote provider therefore learns, together with your IP address, which securities quotes are requested for, that is, which securities you hold. The same applies to the provider of the dates of annual general meetings and quarterly figures (onvista), which is asked about a stock whose last known dates have passed. Other data is not shared. Setting the quote service to \"Disabled\" in the settings stops the quote requests; the date requests cannot be switched off.",
+            "content": "KontenManager does not guarantee the accuracy of the data. When retrieving data, URIs including ISINs are sent over the Internet. The selected quote provider therefore learns, together with your IP address, which securities quotes are requested for, that is, which securities you hold. The same applies to the provider of the dates of annual general meetings and quarterly figures (onvista), which is asked about a stock whose last known dates have passed. Other data is not shared. Setting the quote service to \"Disabled\" in the settings stops both the quote and the date requests for your securities.",
             "icon": ""
           },
           {

@@ -758,7 +758,7 @@ CompanyContent.vue onMounted / page change
         │   │
         │   fetchAdapter.fetchDateData(isinDatesNeeded, {signal})
         │       └─ onvista (ONVISTA.STOCK + ISIN, `__NEXT_DATA__` calendarEvents)
-        │          → meeting / quarterly report dates (independent of `settings.service`)
+        │          → meeting / quarterly report dates (whichever provider is active; skipped for `none`)
         │ ])
         │
         ├─ Currency conversion (EUR ↔ USD, target = active account's cCurrency)

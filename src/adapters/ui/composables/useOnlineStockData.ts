@@ -228,7 +228,9 @@ export function useOnlineStockData(t: TFunction) {
             const quarterTime = toTimestamp(stock.cQuarterDay);
             const askTime = toTimestamp(stock.cAskDates);
 
-            if ((meetingTime < now || quarterTime < now) && askTime < now) {
+            // "Deactivated" means no request may name the user's stocks, so it
+            // covers the dates too, although their source is not the provider.
+            if (settings.service !== "none" && (meetingTime < now || quarterTime < now) && askTime < now) {
                 isinDates.push({key: id, value: stock.cISIN});
             }
         }

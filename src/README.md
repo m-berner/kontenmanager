@@ -556,14 +556,15 @@ went offline, and Finanzen.Net (`fnet`), whose Akamai bot protection answered th
 | `tgate`   | Tradegate         | current price only (min/max are not returned) |
 
 `none` is a first-class, user-selectable option (it appears in `ServiceSelector` like any other), which is also
-what the E2E suite selects so tests never hit the real network for quotes. It suppresses **quote** fetching
-only — startup Phase 3 (exchanges / indexes / commodities) does not consult `settings.service`, which is why
+what the E2E suite selects so tests never hit the real network for quotes. It suppresses the per-stock
+requests (quotes and dates) only — startup Phase 3 (exchanges / indexes / commodities) does not consult `settings.service`, which is why
 E2E tests additionally block external requests at the network layer (see `tests/README.md`).
 
 The active provider is stored in `settings.service`. The fetch service routes requests to the correct provider and falls
 back gracefully when a request fails. Meeting / quarterly-report dates do **not** follow the quote provider: they always
 come from onvista.de, whose stock page (addressed by ISIN, `https://www.onvista.de/aktien/<ISIN>`) embeds a
-`calendarEvents` JSON list (`fetchDateData` / `parseOnvistaDates` in `fetchAdapter.ts`). onvista has no calendar for
+`calendarEvents` JSON list (`fetchDateData` / `parseOnvistaDates` in `fetchAdapter.ts`). The one exception is `none`:
+`useOnlineStockData` then asks for no dates either, so that no request names the user's stocks. onvista has no calendar for
 some (mainly US/French) stocks; those read as "no dates", which leaves a still-future stored date untouched.
 
 Commodity/material prices and market index levels do not follow `settings.service` either: they always come from
