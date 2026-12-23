@@ -45,6 +45,8 @@ convention the code did not follow.
 - `useMenu.ts`: Menu action execution, and the temporary color of a row's menu button while its menu is open.
 - `useKeyboardShortcuts.ts`: Registration and cleanup of global keyboard shortcuts.
 - `useHeaderBarActions.ts`: Header bar icon/action handling (dialog opening, online data refresh).
+- `bookingFilter.ts`: Period and booking-type filter of the same table, applied to the rows before the table gets
+  them, so the search narrows down what the filter leaves.
 - `bookingSearch.ts`: Search configuration for `HomeContent`'s bookings table — filter keys plus the
   custom-key-filter that makes the booking-type and company columns searchable by their displayed names, the
   Debit/Credit columns searchable by their locale-formatted text rather than the raw number, and
@@ -111,6 +113,7 @@ convention the code did not follow.
 ### Files
 
 - `accountingRows.ts`: buildAccountingRows, accountingYearIds, isAllYears, HIGHLIGHT_NAME_CLASS, AccountingRowsInput
+- `bookingFilter.ts`: filterBookings, isPeriodReversed, BookingFilter
 - `bookingSearch.ts`: BOOKING_SEARCH_KEYS, createBookingSearchFilter
 - `companyQuoteLoader.ts`: createCompanyQuoteLoader, toStockIds, CompanyQuoteLoaderDeps
 - `companyViewGuard.ts`: watchCompanyViewGuard

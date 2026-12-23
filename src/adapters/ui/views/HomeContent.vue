@@ -9,14 +9,15 @@
  * @fileoverview HomeContent component displays the main dashboard with a searchable
  * data table of all bookings, including action menus and keyboard shortcuts.
  */
-import {computed, onBeforeMount, onUnmounted, ref} from "vue";
+import {computed, onBeforeMount, onUnmounted, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 
-import {createHomeHeaders, createHomeMenuItems, ITEMS_PER_PAGE_OPTIONS} from "@/domain/constants";
+import {createHomeHeaders, createHomeMenuItems, INDEXED_DB, ITEMS_PER_PAGE_OPTIONS} from "@/domain/constants";
 import {isValidISODate, log, utcDate} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import DotMenu from "@/adapters/ui/components/DotMenu.vue";
+import {filterBookings, isPeriodReversed} from "@/adapters/ui/composables/bookingFilter";
 import {BOOKING_SEARCH_KEYS, createBookingSearchFilter} from "@/adapters/ui/composables/bookingSearch";
 import {useKeyboardShortcuts} from "@/adapters/ui/composables/useKeyboardShortcuts";
 import {useResetStorage} from "@/adapters/ui/composables/useResetStorage";
@@ -36,6 +37,30 @@ const HEADERS = computed(() => createHomeHeaders(t));
 const MENU_ITEMS = computed(() => createHomeMenuItems(t));
 
 const search = ref<string>("");
+
+const from = ref<string>("");
+const to = ref<string>("");
+const typeIds = ref<number[]>([]);
+
+const filteredBookings = computed(() =>
+    filterBookings(records.bookings.items, {from: from.value, to: to.value, typeIds: typeIds.value})
+);
+// As Vuetify does for its search: a new filter starts on the first page.
+const page = ref<number>(1);
+watch([from, to, typeIds], () => {
+  page.value = 1;
+});
+const periodReversed = computed(() => isPeriodReversed({from: from.value, to: to.value}));
+const sortedBookingTypes = computed(() =>
+    [...records.bookingTypes.items].sort((a, b) => a.cName.localeCompare(b.cName))
+);
+
+// Booking types belong to one account: after an account switch (or a deleted
+// type) the old choice would hide every booking.
+watch(() => records.bookingTypes.items, (types) => {
+  const kept = typeIds.value.filter((id) => types.some((type) => type.cID === id));
+  if (kept.length !== typeIds.value.length) typeIds.value = kept;
+});
 
 /**
  * Company name for a booking's `cStockID`; blank for a non-stock booking
@@ -96,6 +121,41 @@ log("VIEWS HomeContent: setup");
       prepend-inner-icon="$magnify"
       single-line
       variant="outlined"/>
+  <v-row class="my-1" dense>
+    <v-col cols="6" md="3">
+      <v-text-field
+          v-model="from"
+          :error="periodReversed"
+          :label="t('views.homeContent.filter.from')"
+          density="compact"
+          hide-details
+          type="date"
+          variant="outlined"/>
+    </v-col>
+    <v-col cols="6" md="3">
+      <v-text-field
+          v-model="to"
+          :error="periodReversed"
+          :label="t('views.homeContent.filter.to')"
+          density="compact"
+          hide-details
+          type="date"
+          variant="outlined"/>
+    </v-col>
+    <v-col cols="12" md="6">
+      <v-select
+          v-model="typeIds"
+          :item-title="INDEXED_DB.STORE.BOOKING_TYPES.FIELDS.NAME"
+          :item-value="INDEXED_DB.STORE.BOOKING_TYPES.FIELDS.ID"
+          :items="sortedBookingTypes"
+          :label="t('views.homeContent.filter.bookingTypes')"
+          clearable
+          density="compact"
+          hide-details
+          multiple
+          variant="outlined"/>
+    </v-col>
+  </v-row>
   <!--
     `filter-mode="union"` is load-bearing, not a style choice. Vuetify's default
     is "intersection", which requires EVERY entry in `custom-key-filter` to
@@ -105,12 +165,13 @@ log("VIEWS HomeContent: setup");
     OR semantics a search box is expected to have.
   -->
   <v-data-table
+      v-model:page="page"
       :custom-key-filter="customSearchKeys"
       :filter-keys="BOOKING_SEARCH_KEYS"
       :headers="HEADERS"
       :hide-no-data="false"
       :hover="true"
-      :items="records.bookings.items"
+      :items="filteredBookings"
       :items-per-page="settings.bookingsPerPage"
       :items-per-page-options="ITEMS_PER_PAGE_OPTIONS"
       :items-per-page-text="t('views.homeContent.bookingsTable.itemsPerPageText')"

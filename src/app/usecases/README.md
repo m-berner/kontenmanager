@@ -479,10 +479,15 @@ removeBookingUsecase(deps, {bookingId})
 **User actions:**
 
 1. Types in the search field above the booking table
+2. Optionally sets a period (`From`/`To`, both days included) and one or more booking types
 
 **Processing:**
 
 ```
+HomeContent filter fields (from, to, typeIds)
+    └─ filterBookings() (composables/bookingFilter.ts) → the table's `:items`
+       (bookings without a valid date are in no period; page resets to 1)
+
 HomeContent search input (v-model="search")
     └─ VDataTable's own client-side filtering (Vuetify's useFilter), not a Pinia
        getter — `:search`, `:filter-keys="BOOKING_SEARCH_KEYS"`,

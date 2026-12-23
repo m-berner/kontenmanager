@@ -386,6 +386,11 @@
     "infoBar": {},
     "homeContent": {
       "search": "Suchen",
+      "filter": {
+        "from": "Von",
+        "to": "Bis",
+        "bookingTypes": "Buchungstypen"
+      },
       "bookingsTable": {
         "headers": {
           "action": "Aktionen",
@@ -465,7 +470,7 @@
           "content": [
             "Fügen Sie einzelne Buchungen für das ausgewählte Konto hinzu; über das Drei-Punkte-Menü am Anfang jeder Zeile bearbeiten oder löschen Sie eine bestehende Buchung.",
             "Kategorisieren Sie Ihre Transaktionen mit eigenen 'Buchungstypen', zum Beispiel für Miete, Gehalt oder Gebühren.",
-            "Nutzen Sie die Suche über der Tabelle, um Buchungen nach Datum, Unternehmen, Bemerkung, Betrag oder Buchungstyp zu finden.",
+            "Nutzen Sie die Suche über der Tabelle, um Buchungen nach Datum, Unternehmen, Bemerkung, Betrag oder Buchungstyp zu finden; mit den Feldern 'Von', 'Bis' und 'Buchungstypen' grenzen Sie die Liste ein.",
             "Der aktuelle Kontostand ist auf der Startseite immer in der Titelleiste sichtbar; das Symbol 'Jahres-Berechnungen' zeigt Ihre Buchungsergebnisse je Buchungstyp und Jahr."
           ],
           "icon": ""

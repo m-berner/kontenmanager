@@ -154,7 +154,7 @@ that applies today, and keep the reason.
 
 Only worth doing if you would use them:
 
-- **Filter bookings** by period and booking type; today there is only the text search.
+- **Filter bookings** by period and booking type (**done**).
 - **CSV export** of the bookings, for a spreadsheet or the tax return.
 - **Charts** of the account balance and the depot value over time.
 
