@@ -137,6 +137,26 @@ export async function ensureSingleAppTab(adapter: SingleTabGuardAdapter): Promis
 }
 
 /**
+ * Reloads the page when the browser shows it from its back/forward cache.
+ *
+ * Such a page continues where it was left, without running `app.ts` again. So
+ * {@link ensureSingleAppTab} is skipped, and if the app was opened in another
+ * tab meanwhile, this one would work on outdated records and overwrite newer
+ * ones. The reload loads current data and runs the check.
+ *
+ * @param reload - Replaceable for tests.
+ */
+export function reloadWhenRestoredFromCache(
+    reload: () => void = () => globalThis.location.reload()
+): void {
+    globalThis.addEventListener("pageshow", (event) => {
+        if (!event.persisted) return;
+        log("ENTRYPOINTS singleTabGuard: restored from the back/forward cache, reloading");
+        reload();
+    });
+}
+
+/**
  * Reactively closes a just-created duplicate app tab and focuses the
  * existing one, instead of waiting for the duplicate's own `app.ts`
  * bootstrap to notice via {@link ensureSingleAppTab}. Meant to be called

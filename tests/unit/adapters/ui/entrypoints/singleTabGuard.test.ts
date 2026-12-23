@@ -8,6 +8,7 @@ import {describe, expect, it, vi} from "vitest";
 import {
     closeDuplicateAppTab,
     ensureSingleAppTab,
+    reloadWhenRestoredFromCache,
     type SingleTabGuardAdapter
 } from "@/adapters/ui/entrypoints/singleTabGuard";
 
@@ -224,5 +225,20 @@ describe("closeDuplicateAppTab", () => {
         await closeDuplicateAppTab(adapter, newTab);
 
         expect(adapter.removeTab).toHaveBeenCalledWith(9);
+    });
+});
+
+describe("reloadWhenRestoredFromCache", () => {
+    it("reloads only when the page comes from the back/forward cache", () => {
+        const reload = vi.fn();
+        reloadWhenRestoredFromCache(reload);
+        const show = (persisted: boolean) =>
+            globalThis.dispatchEvent(Object.assign(new Event("pageshow"), {persisted}));
+
+        show(false);
+        expect(reload).not.toHaveBeenCalled();
+
+        show(true);
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 });

@@ -290,7 +290,8 @@ adapters/ui/entrypoints/app.ts
   id survives) is used so two tabs opened at nearly the same moment independently agree on the same outcome. This
   complements `background.ts`'s `onClick` handler below, which only cleans up duplicates reactively on a toolbar click;
   this check also catches a tab opened any other way (duplicated tab, manual navigation to the app URL, a browser
-  session restore reopening more than one saved app tab).
+  session restore reopening more than one saved app tab). A page the browser restores from its back/forward cache does
+  not start again, so `reloadWhenRestoredFromCache()` (same module) reloads it, which runs the check.
 
 ---
 

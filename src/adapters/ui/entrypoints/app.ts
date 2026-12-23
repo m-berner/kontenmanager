@@ -11,7 +11,7 @@ import {log} from "@/domain/utils/utils";
 import {createAdapters} from "@/adapters/container";
 import {provideAdapters} from "@/adapters/context";
 import {installUnhandledRejectionLogger, installVueGlobalHandlers} from "@/adapters/ui/entrypoints/errorHandling";
-import {ensureSingleAppTab} from "@/adapters/ui/entrypoints/singleTabGuard";
+import {ensureSingleAppTab, reloadWhenRestoredFromCache} from "@/adapters/ui/entrypoints/singleTabGuard";
 import componentsPlugin from "@/adapters/ui/plugins/components";
 import {startCurrencySync} from "@/adapters/ui/plugins/currencySync";
 import {createI18nPlugin} from "@/adapters/ui/plugins/i18n";
@@ -25,6 +25,7 @@ import AppIndex from "@/adapters/ui/views/AppIndex.vue";
 log("ENTRYPOINTS app: module start");
 
 installUnhandledRejectionLogger("app");
+reloadWhenRestoredFromCache();
 
 /**
  * Initializes and mounts the main application instance for the app view,
