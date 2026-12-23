@@ -460,9 +460,9 @@
         {
           "subTitle": "Buchungen verwalten",
           "content": [
-            "Fügen Sie einzelne Buchungen für das ausgewählte Konto hinzu; über das Drei-Punkte-Menü am Ende jeder Zeile bearbeiten oder löschen Sie eine bestehende Buchung.",
+            "Fügen Sie einzelne Buchungen für das ausgewählte Konto hinzu; über das Drei-Punkte-Menü am Anfang jeder Zeile bearbeiten oder löschen Sie eine bestehende Buchung.",
             "Kategorisieren Sie Ihre Transaktionen mit eigenen 'Buchungstypen', zum Beispiel für Miete, Gehalt oder Gebühren.",
-            "Nutzen Sie die Suche über der Tabelle, um Buchungen nach Datum, Bemerkung, Betrag oder Buchungstyp zu finden.",
+            "Nutzen Sie die Suche über der Tabelle, um Buchungen nach Datum, Unternehmen, Bemerkung, Betrag oder Buchungstyp zu finden.",
             "Der aktuelle Kontostand ist auf der Startseite immer in der Titelleiste sichtbar; das Symbol 'Jahres-Berechnungen' zeigt Ihre Buchungsergebnisse je Buchungstyp und Jahr."
           ],
           "icon": ""

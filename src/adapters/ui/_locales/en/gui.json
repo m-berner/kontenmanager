@@ -408,9 +408,9 @@
         {
           "subTitle": "Managing Bookings",
           "content": [
-            "Add individual bookings for the selected account; use the three-dot menu at the end of each row to edit or delete an existing booking.",
+            "Add individual bookings for the selected account; use the three-dot menu at the start of each row to edit or delete an existing booking.",
             "Categorize your transactions with your own 'booking types', for example for rent, salary, or fees.",
-            "Use the search field above the table to find bookings by date, remark, amount, or booking type.",
+            "Use the search field above the table to find bookings by date, company, remark, amount, or booking type.",
             "The current account balance is always visible in the title bar on the Home view; the 'Yearly calculations' icon shows your booking results by booking type and year."
           ],
           "icon": ""
