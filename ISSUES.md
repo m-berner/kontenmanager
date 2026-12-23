@@ -1,108 +1,131 @@
-# ISSUES — second review of the database layer, 2026-12-23
+# ISSUES — final review of the database, 2026-12-23
 
-**Status: all three findings are fixed**, one commit each: E1 `c085f37`, E2 `cf53b75`, E3 `bdb8bed`
-(its two code comments were corrected with E1). The text below describes the state before the
-fixes. The two checks by hand at the end are done too.
+**Status: all three findings are fixed**, one commit each: F1 `bbaa56a`, F2 `91ef82f`, F3 `fa313e4`.
+No database finding is open. The text below describes the state before the fixes; what was
+verified afterwards is at the end.
 
-The first review (D1–D9) is fixed. Its text is in git: `git show ef81506:ISSUES.md`.
+The two earlier reviews of the same day are fixed. Their texts are in git:
+`git show ef81506:ISSUES.md` (D1–D9) and `git show dec5cae:ISSUES.md` (E1–E3).
 
 ## Scope & method
 
-- **The question:** after the D1–D9 fixes, is there more to fix in the app's database?
-- **Branch and commit:** `dev-810` at `83b32ec`. Report only; no code was changed.
-- **Focus:**
-  - whether the D1–D9 fixes hold up, above all the new reconnect (D5) and schema 31 (D7);
-  - whether the app can save anything its own export would then refuse;
-  - who opens and closes the connection.
-- **How it was checked:** by reading the code, with a temporary test on `fake-indexeddb` (since
-  deleted), and with a small test page in the installed Firefox 162. The app itself was not
-  run in Firefox, and the e2e tests were not run.
+- **The question:** does the database follow best practices, and does everything work?
+- **Branch and commit:** `dev-810` at `dec5cae`. Report only; no code was changed.
+- **Read in full:** connection, transactions, schema, repositories, batch writes and health check;
+  the use cases for accounts, stocks, bookings, booking types, import and export; the import
+  rollback, the record validators, the database part of startup and the single-tab guard.
+- **Tested:**
+  - the whole life of the data with the real use cases on `fake-indexeddb` (temporary test, since
+    deleted);
+  - the Back button with a small test extension in a throwaway profile of Firefox 162.
+- **Not tested:** the app itself in Firefox, a disk that is really full, and a connection that
+  Firefox itself closes. The e2e tests were not run.
 
 ## Verdict
 
-The database is in good shape, and only small things are left. One is a real bug, though a
-rare one (E1). The others are a missing safeguard (E2) and outdated documentation (E3). None
-of them damages stored data in normal use.
+The database follows the usual best practices for IndexedDB, and no way was found to lose or
+damage data in normal use. **One real problem is left** (F1, Low): the Back button can bring back
+an outdated second app tab. F2 and F3 are small improvements. With F1 fixed, no known database
+problem remains. That is not proof that there are none.
 
-| #  | Severity | Area                             | Finding                                                                 |
-|----|----------|----------------------------------|-------------------------------------------------------------------------|
-| E1 | Low      | `views/AppIndex.vue`             | A navigation that never leaves the page cuts the app off from its data  |
-| E2 | Info     | `usecases/bookings.ts`           | A booking can be saved with a booking type or stock that does not exist |
-| E3 | Info     | `src/README.md`, code comments   | Some descriptions of the database no longer match the code              |
+| #  | Severity | Area                         | Finding                                                             |
+|----|----------|------------------------------|---------------------------------------------------------------------|
+| F1 | Low      | `entrypoints/app.ts`         | The Back button can bring back an old app tab next to the current one |
+| F2 | Info     | `database/README.md`         | Two code examples are wrong, one of them risky to copy              |
+| F3 | Info     | `transactionManager.ts`      | A full disk is reported only as "Transaction failed"                |
 
 ## Details
 
-### E1 — the database stays closed when the page is not left after all (Low)
+### F1 — the Back button can bring back an outdated app tab (Low)
 
-`AppIndex.vue:327` closes the database on `beforeunload`. That event means "the page is about
-to be left", not "the page was left". If the navigation then does not happen, the app stays
-open without a database.
+Only one app tab may be open, because each tab keeps its own copy of the data.
+`ensureSingleAppTab()` checks this when the app **starts**. When the user goes back to a page,
+Firefox can show it from its back/forward cache instead: exactly as it was left, without starting
+it again. The check then does not run.
 
-**When it happens:** the user starts loading another address in the app's tab and cancels it,
-or the address turns out to be a download or returns no content.
+**When it happens:**
+1. In the app's tab, the user opens another website.
+2. They open the app again from the toolbar. That creates a new tab, because the first one no
+   longer shows the app.
+3. They press Back in the first tab.
 
-**Effect:** every save fails with "Database connection failed" until the page is reloaded. The
-reconnect from D5 does not help: it reacts to the browser closing the connection, not to the
-app closing it itself. No permanent alert appears either.
+**Effect:** two app tabs are open, and the first shows the old data. Editing a stock, account or
+booking there saves the whole record and overwrites newer changes from the second tab. The check
+against selling more shares than are held is not affected; it reads the database.
 
-**Checked:** on a test page in Firefox 162, a link to an address without content fired
-`beforeunload`, the page stayed, and its database was closed. The adapter then rejects every
-access with "Database is not connected" and stays that way. The `mailto:` link in the footer
-was suspected too, but did **not** fire the event.
+**Checked:** with a test extension, the first tab came back from the cache in 6 of 6 runs, with
+its old state and an open database connection. The app itself was not tested. The removed
+`beforeunload` handler (E1) did not prevent the caching: with and without it, Firefox behaved the
+same. It did close the database, though, so saving from such a tab used to fail. Since E1 it
+succeeds, which makes this finding matter more.
 
-**Suggestion:** remove the `beforeunload` handler. The browser closes the connection itself
-when the page goes away, and lets transactions that are already committing finish.
-`disconnect()` can stay for the tests. The alternative, `pagehide`, has its own problem with
-the back/forward cache, which the comment above the handler describes.
+**Suggestion:** reload the page when it comes from the cache. That starts the app again, with
+current data and with the check:
 
-### E2 — booking type and stock are not checked on save (Info)
+```ts
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+});
+```
 
-`addBookingUsecase` checks the account, the date and overselling, but not that the booking type
-and the stock exist. `updateBookingUsecase` does not check them either. In the test, a booking
-with an unknown booking type and an unknown stock was saved without complaint.
+### F2 — two wrong examples in the database README (Info)
 
-Such a booking makes the export refuse the **whole** database. That is the very reason the code
-gives for checking the account at this point. Undoing a deletion (`restoreBookingUsecase`)
-already checks both.
+- `src/adapters/driven/database/README.md:72` imports `INDEXED_DB` from `@/constants`. That folder
+  does not exist; it is `@/domain/constants`.
+- The example under "Health and Maintenance" calls `repairDatabase()` as soon as the check finds
+  something. Repairing deletes records without asking, which the same README warns about further
+  up. The example should only show the check, or ask first.
 
-**Not reachable today:** the form accepts only entries from its lists, and types and stocks that
-are in use cannot be deleted. This is a safety net for future callers, not a current bug.
+The app does not run either example.
 
-**Suggestion:** move the two checks from `restoreBookingUsecase` into a shared function and call
-it when adding and updating as well.
+### F3 — a full disk is not named as the cause (Info)
 
-### E3 — outdated descriptions (Info)
+If a save fails because no storage space is left, the user sees only "Transaction failed", in
+English. The data stays intact, since the transaction is undone as a whole, but the user does not
+learn what to do.
 
-- `src/README.md:534` and the import section (step 4) name `executeBatch()` as the way an
-  import is written. It is `atomicImport()` / `executeAtomic()`; only tests call
-  `executeBatch()`.
-- `src/README.md`, "Booking-type roles", says a backup booking type without a valid role is
-  rejected on import. Since 2026-12-20 the import no longer checks this and stores the type as
-  `other`; the export is what refuses it.
-- `connectionManager.ts:214` attributes the `beforeunload` handler to `HomeContent`. It lives
-  in `AppIndex`.
-- `AppIndex.vue:323` says only startup ever connects. Since D5, the connection manager also
-  reconnects. This comment goes away with E1.
+**Checked:** with a simulated `QuotaExceededError` inside a write. The error text was
+"Transaction failed", and nothing of the write remained.
 
-## The D1–D9 fixes, rechecked
+**Suggestion:** recognize `QuotaExceededError` and show a translated message, such as "Not enough
+disk space. Nothing was saved."
 
-- **Reconnect (D5):** after a forced close, the connection was back without user action. After
-  the database had been deleted, no empty one was created, and the loss was reported.
-- **Schema 31 (D6, D7):** the permanent tests upgrade a version 30 database without losing a
-  record, and accept a version 30 backup.
-- **Undo:** restoring a record whose ID is taken is recognized as a conflict on a real
-  IndexedDB implementation too, not only in mocks.
-- **Speed:** importing 20,000 bookings took about 0.35 s in the test, in memory. Firefox also
-  writes to disk, so it will be slower there, but nothing here calls for optimization.
-- **Forms against export rules:** amounts, share counts, dates and names that the forms accept
-  also pass the export's checks.
+## Checked and found good
 
-## Checked by hand in Firefox
+| Best practice                        | State                                                                       |
+|--------------------------------------|-----------------------------------------------------------------------------|
+| All-or-nothing writes                | Related changes share one transaction; a failed write leaves nothing behind |
+| Safely on disk                       | Writes use strict durability; only refetchable dates are relaxed            |
+| Protected from automatic deletion    | Persistent storage, confirmed in Firefox (`persisted()` is `true`)          |
+| Schema changes                       | One schema table, applied on every upgrade; too old or too new is refused   |
+| Indexes                              | Unique where needed (IBAN; ISIN and symbol per account)                     |
+| References                           | Checked on save, delete, undo and export                                    |
+| Lost connection                      | Reopened without user action, otherwise a permanent alert                   |
+| Backup                               | Verified before it is written; a reminder appears when the last one is old  |
 
-Both checks left open by D1 are done, on 2026-12-23 with version 2026.810:
+**Tested with two accounts, stocks, bookings, special characters and fractional shares:**
+- Export and import into an empty database returned exactly the same content.
+- Deleting and undoing a booking, and a whole account, restored exactly the same data.
+- Deleting one account left the other one untouched.
+- After an import, new records get new IDs that are not in use.
+- The built-in health check found no problems.
 
-- `await navigator.storage.persisted()` in the console of the app's page returns `true`, so
-  Firefox does not delete the database on its own when disk space runs low.
-- Firefox does not ask for approval of `unlimitedStorage`, neither on install nor on update,
-  and does not list it under the extension's permissions. Firefox 162 itself counts it among
-  the permissions that need no prompt. It is visible in the manifest (`about:debugging`).
+## Verified after the fixes
+
+In Firefox 162, in a throwaway profile with a small test extension:
+
+- **F1:** with the reload in place, the old tab started again with current data in 6 of 6 runs.
+- **Lost connection:** the app's own database code ran in the test extension. Firefox closed its
+  connection three times; each time it was open again, the next save worked and no record was lost.
+  After Firefox had deleted the data, the loss was reported and no empty database was created.
+- **Storage:** `navigator.storage.persisted()` returned `true`.
+
+F3 is covered by unit tests with a simulated error; a disk that is really full was not tried.
+
+## Deliberately left as it is
+
+- **Functions only tests use** (health check and repair, batch builder, counting): listed with
+  reasons in the database README.
+- **No data migrations:** decided on 2026-12-20, since both users have version 30 or later.
+- **Import does not check the data again:** decided on 2026-12-20, since backups come only from
+  this app and the export verifies them.
