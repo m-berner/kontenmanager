@@ -7,7 +7,8 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-- **Status:** I1 to I5 and I7 are fixed, one commit each. I8 to I12 are open.
+  - **Status:** I1 to I5, I7 and I8 are fixed, one commit each. I9 to I13 are open.
+    I13 was found while fixing I8.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
 - **How it was checked:**
@@ -30,11 +31,12 @@ are fixed.
 | I4  | Medium | Small  | Accessibility | Name the icon buttons, set the page language (**fixed**)           |
 | I5  | Medium | Small  | Permissions   | Drop the `tabs` permission (**fixed**)                             |
 | I7  | Medium | Medium | Backup        | Include the settings in the backup (**fixed**)                     |
-| I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox                    |
+| I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox (**fixed**)        |
 | I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms                         |
 | I10 | Medium | Small  | Releases      | A new version number per build, and a git tag per release          |
 | I11 | Low    | Large  | Dependencies  | Plan the move to Vuetify 4 and TypeScript 7                        |
 | I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code                 |
+| I13 | Medium | Small  | Startup       | Show the data before the exchange rates have loaded                |
 
 ## Details
 
@@ -119,9 +121,14 @@ The e2e tests load the app as an ordinary web page with a simulated `browser` ob
 notice problems that exist only in the installed extension: permissions, persistent storage, the
 single-tab check or the reload after going back.
 
-**Suggestion:** one short test that installs the finished `.xpi` in a throwaway Firefox profile and
-checks that the app starts, stays the only tab and has persistent storage. Today's checks showed
-that Firefox can be controlled this way without additional packages.
+**Fixed:** `npm run test:extension` installs the finished `.xpi` in the installed Firefox, headless and
+in a throwaway profile. It takes about 17 seconds, needs no additional package and contacts no
+website. GitHub runs it after building the package.
+
+- It checks that the app starts from the toolbar button, writes its settings, has persistent storage,
+  stays the only app tab and starts afresh after going back.
+- It fails, as it should, on packages without the permissions for storage or unlimited storage,
+  without the single-tab check and without the reload after going back.
 
 ### I9 — the account and stock forms have no unit tests
 
@@ -155,6 +162,19 @@ and make the files longer to read.
 
 **Suggestion:** no big cleanup. When a file is changed anyway, shorten such comments to the rule
 that applies today, and keep the reason.
+
+### I13 — a network that does not answer delays the start by up to a minute
+
+The app shows its data only after the exchange rates, indexes and materials have been loaded or have
+failed. Without a network the requests fail quickly, and the app starts after about 6 seconds. If
+they get no answer at all, two timeouts of 30 seconds each add up: in the test, the app showed only
+the loading circle for 60 seconds, although all accounts and bookings are stored locally.
+
+**Where:** `fetchExternalData` in `appAdapter.ts`, awaited by `initializeApp`; the 30 seconds are
+`TIMEOUT_MS` in `httpClient.ts`.
+
+**Suggestion:** show the app once the database has been read and load the rest in the background, or
+at least use a shorter timeout during the start.
 
 ## Ideas for new features
 

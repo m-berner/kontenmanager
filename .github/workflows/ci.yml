@@ -57,6 +57,10 @@ jobs:
           npm run build:prod
           npm run lint:addon
 
+      # Installs that .xpi in the Firefox that comes with the runner image.
+      - name: Test the packaged add-on in Firefox
+        run: npm run test:extension
+
   # The Playwright suite drives the built extension in Firefox. It used to run
   # only when started by hand, and went unrun for long stretches.
   e2e:

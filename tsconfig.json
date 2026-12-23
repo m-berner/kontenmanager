@@ -6,6 +6,8 @@
     "./tests/unit/**/*.ts",
     "./tests/e2e/**/*.spec.ts",
     "./tests/live/**/*.ts",
+    "./tests/extension/**/*.ts",
+    "./vitest.extension.config.js",
     "./vitest.live.config.js",
     "./playwright.config.ts"
   ],

@@ -344,6 +344,7 @@ This uses Mozilla's `addons-linter` against `./releases/firefox/kontenmanager@gm
 - `npm run lint:i18n`: Lint i18n dictionaries.
 - `npm run test:unit`: Run Vitest unit tests.
 - `npm run test:coverage`: Run the unit tests with v8 coverage; fails below the thresholds in `vite.config.js` (what CI runs).
+- `npm run test:extension`: Install the packaged `.xpi` (run `build:prod` first) in the installed Firefox, headless and in a throwaway profile, and check that it starts, stays the only app tab and has persistent storage. Not part of `check`; CI runs it.
 - `npm run test:live`: Opt-in check of every scraper against the real websites (`tests/live/`, via Playwright's Firefox). Not part of `check` or CI; refuses a run within 30 minutes of the last one (`LIVE_FORCE=1` overrides).
 - `npm run test:typescript`: Run Vue/TypeScript type checks.
 - `npm run test:e2e`: Build (`build:dev`) and run Playwright E2E tests (all specs, one config).

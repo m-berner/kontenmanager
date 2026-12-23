@@ -6,6 +6,7 @@ Automated tests live under `tests/`:
   Database guarantees that IndexedDB itself provides run against `fake-indexeddb`
   (`adapters/driven/database/indexedDb.integration.test.ts`).
 - `tests/e2e`: Playwright E2E tests executed in Firefox.
+- `tests/extension`: a short test of the packaged `.xpi` in a real Firefox (not part of `check`; CI runs it).
 - `tests/live`: opt-in checks of every scraper against the real websites (not part of `check` or CI).
 
 ## Commands
@@ -18,6 +19,7 @@ Automated tests live under `tests/`:
 - `npm run test:e2e`: build (`build:dev`), then run the full Playwright suite (one config, all specs).
 - `npm run test:e2e:headed` / `npm run test:e2e:ui`: run the suite headed / in Playwright UI mode against the
   existing build (no rebuild).
+- `npm run test:extension`: run `tests/extension` against the `.xpi` of the last `build:prod` (see below).
 - `npm run test:live`: run `tests/live` against the real websites (see below).
 
 To run a single spec, filter by path against the existing build, e.g.
@@ -87,7 +89,7 @@ This gives reliable, fast regression coverage for:
 - UI happy path flows in `entrypoints/app.html`
 - background wiring logic in `entrypoints/background.html`
 
-It is not a full "installed extension" test (no `moz-extension://` origin, no real permissions), but it catches
+It is not a full "installed extension" test (no `moz-extension://` origin, no real permissions; `tests/extension` covers that), but it catches
 most UI and wiring regressions in a deterministic way.
 
 ### Test Harness (`tests/e2e/support/harness.ts`)
@@ -147,6 +149,18 @@ this: it failed only when run after the main suite, which was misattributed to b
 was the network dependency. With the block in place the separate config was unnecessary and has been removed —
 all specs now run under `playwright.config.js`.
 
+## Extension Test (`tests/extension`)
+
+The E2E tests load the app as a web page with a simulated `browser`. `npm run test:extension`
+(`vitest.extension.config.js`) installs the finished `.xpi` in a real Firefox instead and checks what depends on
+that: the app starts from the toolbar button, writes its settings, has persistent storage, stays the only app tab
+and starts afresh when it comes back from the back/forward cache.
+
+- Run `npm run build:prod` first. `EXTENSION_XPI` selects another `.xpi`, `FIREFOX_BIN` another Firefox.
+- `firefox.ts` starts Firefox headless with a temporary profile, which it deletes afterward, and controls it over
+  Marionette, the remote protocol built into Firefox. Your own Firefox and profiles are not touched, and no website
+  is contacted.
+
 ## Live Tests (`tests/live`)
 
 The unit tests parse saved HTML and stay green when a live site changes. `npm run test:live`
@@ -166,6 +180,7 @@ depends on third-party sites being up and unchanged.
 ### Directories
 
 - `e2e/`
+- `extension/`
 - `live/`
 - `unit/`
 
