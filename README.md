@@ -326,6 +326,18 @@ npm run lint:addon
 
 This uses Mozilla's `addons-linter` against `./releases/firefox/kontenmanager@gmx.de.xpi`.
 
+### Firefox for Android
+
+The app has the code and the layout for Firefox for Android, but has not been tried on a phone yet. The manifest
+therefore has no `gecko_android` entry: with it, addons.mozilla.org offers the add-on to phone users too. Once export,
+import and the single-tab check have worked on a phone, add it to `browser_specific_settings`:
+
+```json
+"gecko_android": {
+  "strict_min_version": "150.0"
+}
+```
+
 ### Known Addons-Linter Warnings
 
 `addons-linter` may report `UNSAFE_VAR_ASSIGNMENT` for `innerHTML` assignments in the generated bundle (currently `style.js` inside the packaged `.xpi`).
