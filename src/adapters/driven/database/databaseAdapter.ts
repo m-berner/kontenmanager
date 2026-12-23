@@ -21,6 +21,7 @@ import {createBatchOperationService} from "./batchOperations";
 import {createDatabaseConnectionManager} from "./connectionManager";
 import {createDatabaseHealthService} from "./healthChecker";
 import {setupDatabase} from "./migrator";
+import {requestPersistentStorage} from "./persistentStorage";
 import {createRepositoryFactory} from "./repositories/repositoryFactory";
 import {createTransactionManager} from "./transactionManager";
 
@@ -52,10 +53,12 @@ export function createDatabaseAdapter(
     }
 
     /**
-     * Connects to the database
+     * Connects to the database, and asks the browser not to evict it. The
+     * request is not awaited: startup must not depend on its answer.
      */
     async function connect(): Promise<void> {
-        return connection.connect();
+        await connection.connect();
+        void requestPersistentStorage();
     }
 
     /**

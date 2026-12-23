@@ -20,7 +20,7 @@
     "scripts": ["adapters/ui/entrypoints/background.js"],
     "type": "module"
   },
-  "permissions": ["downloads", "notifications", "storage", "tabs"],
+  "permissions": ["downloads", "notifications", "storage", "tabs", "unlimitedStorage"],
   "host_permissions": [
     "https://www.tradegatebsx.com/*",
     "https://www.tradegate.de/*",

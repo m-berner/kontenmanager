@@ -24,6 +24,7 @@ The database infrastructure is divided into several specialized modules:
 - **`batchOperations.ts`**: Adapters for high-performance bulk operations and atomic multi-store imports.
 - **`migrator.ts`**: Creates the stores and indexes during a database upgrade; there are no data migrations, and an
   existing database older than `INDEXED_DB.MIN_SUPPORTED_VERSION` is refused (`SERVICES.DATABASE.OLDER_VERSION`).
+- **`persistentStorage.ts`**: Asks the browser at every connect not to evict the database when the disk runs low.
 
 ## Surface that only tests exercise
 
@@ -110,5 +111,6 @@ if (report.issues.length > 0) {
 - `databaseAdapter.ts`: createDatabaseAdapter, Service
 - `healthChecker.ts`: createDatabaseHealthService
 - `migrator.ts`: setupDatabase
+- `persistentStorage.ts`: requestPersistentStorage
 - `transactionManager.ts`: createTransactionManager, TransactionManagerContract
 
