@@ -5,7 +5,7 @@
  */
 
 import {ERROR_CATEGORY} from "@/domain/constants";
-import {appError, ERROR_DEFINITIONS, isAppError, serializeError} from "@/domain/errors";
+import {appError, ERROR_DEFINITIONS, isAppError, isCausedBy, serializeError} from "@/domain/errors";
 import type {AppError, DatabaseConnection, TransactionOptions} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
@@ -57,11 +57,27 @@ function setupTimeout(
     }, timeout);
 }
 
+/** The `name` of the error IndexedDB reports when no storage space is left. */
+const QUOTA_EXCEEDED = "QuotaExceededError";
+
 function wrapTransactionError(
     err: unknown,
     stores: string[],
-    mode: IDBTransactionMode
+    mode: IDBTransactionMode,
+    txError: DOMException | null = null
 ): AppError {
+    // Its own, translated message: the user can free space, but "Transaction
+    // failed" does not say so. `txError` is checked too, because a request
+    // still pending when the browser aborts reports only an AbortError.
+    if (isCausedBy(err, QUOTA_EXCEEDED) || isCausedBy(txError, QUOTA_EXCEEDED)) {
+        return appError(
+            "xx_db_storage_full",
+            ERROR_CATEGORY.DATABASE,
+            true,
+            {stores, mode, originalError: serializeError(err)}
+        );
+    }
+
     if (isAppError(err)) {
         return err;
     }
@@ -162,6 +178,9 @@ export function createTransactionManager(connection: DatabaseConnection) {
                 clearTimeout(timeoutHandle);
             }
 
+            // Read before the abort below, which would be its own cause.
+            const txError = tx.error;
+
             // Abort transaction on error
             try {
                 tx.abort();
@@ -180,7 +199,7 @@ export function createTransactionManager(connection: DatabaseConnection) {
                 }
             }
 
-            throw wrapTransactionError(err, stores, mode);
+            throw wrapTransactionError(err, stores, mode, txError);
         }
     }
 

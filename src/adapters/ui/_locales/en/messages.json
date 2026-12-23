@@ -44,6 +44,9 @@
   "xx_oversold_sale": {
     "message": "The booking was not saved: afterwards, a sale would sell more shares than were held on its date."
   },
+  "xx_db_storage_full": {
+    "message": "There is not enough free storage space. The change was not saved."
+  },
   "xx_undo_conflict": {
     "message": "The deletion could not be undone: the data has changed since then."
   },

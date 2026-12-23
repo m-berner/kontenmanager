@@ -176,6 +176,40 @@ describe("TransactionManager", () => {
         expect(isAppError(caught)).toBe(true);
     });
 
+    describe("when no storage space is left", () => {
+        const quota = () => new DOMException("full", "QuotaExceededError");
+        const run = (operation: () => Promise<unknown>) =>
+            createTransactionManager(connection).execute("bookings", "readwrite", operation);
+
+        it("says so when the request failed with it", async () => {
+            const requestError = appError(
+                ERROR_DEFINITIONS.SERVICES.DATABASE.REQUEST_FAILED.CODE,
+                ERROR_CATEGORY.DATABASE,
+                false,
+                {name: "QuotaExceededError"}
+            );
+
+            await expect(run(() => Promise.reject(requestError))).rejects.toMatchObject({code: "xx_db_storage_full"});
+        });
+
+        it("says so when the transaction aborts with it while committing", async () => {
+            const promise = run(() => Promise.resolve());
+            tx.error = quota();
+            tx.onabort?.();
+
+            await expect(promise).rejects.toMatchObject({code: "xx_db_storage_full"});
+        });
+
+        it("says so when the pending request reports only the abort", async () => {
+            const promise = run(() => {
+                tx.error = quota();
+                return Promise.reject(new DOMException("aborted", "AbortError"));
+            });
+
+            await expect(promise).rejects.toMatchObject({code: "xx_db_storage_full"});
+        });
+    });
+
     describe("when the transaction had already ended", () => {
         const COMMITTED = "DATABASE transaction: failed after its writes were committed";
 

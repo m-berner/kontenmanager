@@ -298,6 +298,21 @@ export function isConfirmDialogBusyError(err: unknown): boolean {
 }
 
 /**
+ * Whether an error is, or was caused by, one with the given `name` (e.g.
+ * `"ConstraintError"`). The name of an IndexedDB failure sits at a different
+ * depth depending on where the transaction reported it (the request's own
+ * error, or the abort that wraps it), so this looks a few levels into
+ * `context`/`originalError`.
+ */
+export function isCausedBy(err: unknown, name: string, depth = 0): boolean {
+    if (depth > 4 || err === null || typeof err !== "object") return false;
+    const record = err as { name?: unknown; context?: unknown; originalError?: unknown };
+    return record.name === name
+        || isCausedBy(record.context, name, depth + 1)
+        || isCausedBy(record.originalError, name, depth + 1);
+}
+
+/**
  * Serializes an error into a plain, log-friendly record.
  *
  * For an {@link AppError} this also carries `code`, `category` and `context`:

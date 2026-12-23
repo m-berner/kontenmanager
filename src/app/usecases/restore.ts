@@ -5,7 +5,7 @@
  */
 
 import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
-import {appError} from "@/domain/errors";
+import {appError, isCausedBy} from "@/domain/errors";
 import type {BatchOperationDescriptor, RecordsDbData} from "@/domain/types";
 
 /** Writes several stores in one IndexedDB transaction (`databaseAdapter.atomicImport`). */
@@ -19,19 +19,6 @@ export type AtomicWritePort = {
  */
 export function undoConflict(context: Record<string, unknown>): Error {
     return appError("xx_undo_conflict", ERROR_CATEGORY.VALIDATION, true, context);
-}
-
-/**
- * Whether an IndexedDB failure is a key or unique-index collision. The name
- * sits at a different depth depending on where the transaction reported it
- * (the request's own error, or the abort that wraps it), so this looks a few
- * levels into `context`/`originalError`.
- */
-function isConstraintError(err: unknown, depth = 0): boolean {
-    if (depth > 4 || err === null || typeof err !== "object") return false;
-    const record = err as { name?: unknown; context?: unknown; originalError?: unknown };
-    if (record.name === "ConstraintError") return true;
-    return isConstraintError(record.context, depth + 1) || isConstraintError(record.originalError, depth + 1);
 }
 
 /**
@@ -62,7 +49,7 @@ export async function insertWithOriginalIds(deps: AtomicWritePort, data: Partial
     try {
         await deps.atomicImport(descriptors);
     } catch (err) {
-        if (isConstraintError(err)) throw undoConflict({reason: "constraint"});
+        if (isCausedBy(err, "ConstraintError")) throw undoConflict({reason: "constraint"});
         throw err;
     }
 }
