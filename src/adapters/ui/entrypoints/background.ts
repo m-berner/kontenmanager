@@ -8,7 +8,7 @@ import {BROWSER_STORAGE} from "@/domain/constants";
 import {log, setRuntimeDebugLogs} from "@/domain/utils/utils";
 
 import {createBackgroundAdapters} from "@/adapters/containerBackground";
-import {closeDuplicateAppTab, pickSurvivor} from "@/adapters/ui/entrypoints/singleTabGuard";
+import {pickSurvivor} from "@/adapters/ui/entrypoints/singleTabGuard";
 
 const services = createBackgroundAdapters();
 const {installStorageLocal, getStorage, addStorageChangedListener} = services.storageAdapter();
@@ -112,25 +112,8 @@ async function onClick(): Promise<void> {
     }
 }
 
-/**
- * Handles the creation of any new tab in the browser.
- *
- * Delegates to `singleTabGuard.ts`'s `closeDuplicateAppTab()` for any tab
- * already showing the app's URL at creation time — see that function's doc
- * comment for why this exists (in short: it's the only way to react to the
- * browser's native "Duplicate Tab" context-menu action, since there's no
- * WebExtension API to remove or disable that menu item itself).
- */
-async function onTabCreated(tab: browser.tabs.Tab): Promise<void> {
-    if (!browserAdapter.isAppTabUrl(tab.url)) {
-        return;
-    }
-    await closeDuplicateAppTab(browserAdapter, tab);
-}
-
 browserAdapter.runtimeOnInstalled(onInstall);
 browserAdapter.actionOnClicked(onClick);
-browserAdapter.tabsOnCreated(onTabCreated);
 
 addStorageChangedListener((changes) => {
     const change = changes[BROWSER_STORAGE.DEBUG_LOGS.key];

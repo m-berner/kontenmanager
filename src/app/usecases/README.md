@@ -1272,23 +1272,6 @@ browser.action.onClicked
 This only runs on a toolbar click. `app.ts`'s own `ensureSingleAppTab()` startup check (§1) enforces the same
 single-app-tab rule for every other way a tab could appear (duplicated tab, manual URL navigation, session restore).
 
-#### 12.4 New Tab Created (any tab, not just the toolbar click path)
-
-```
-browser.tabs.onCreated fires (every new tab in the browser, not just this extension's)
-    └─ isAppTabUrl(tab.url)?
-        ├─ No  → ignore
-        └─ Yes → browser.tabs.query({ url: app.html }) for other app tabs
-            ├─ None found → nothing to do (this is the only app tab)
-            └─ Found      → focus the existing one, close this new tab immediately
-```
-
-This exists specifically for the browser's native "Duplicate Tab" context-menu action: there's no
-WebExtension API to remove or disable that menu item, but duplicating a tab copies its URL onto the new tab
-right away (unlike a blank new tab), so this listener recognizes and closes the duplicate before it even
-finishes loading — faster than waiting for `ensureSingleAppTab()` to catch it once the duplicate's own
-`app.ts` runs.
-
 ---
 
 ### 13. E2E Test Coverage

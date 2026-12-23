@@ -7,7 +7,7 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-- **Status:** I1, I2, I3 and I4 are fixed, one commit each. I5 and I7 to I12 are open.
+- **Status:** I1 to I5 are fixed, one commit each. I7 to I12 are open.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
 - **How it was checked:**
@@ -28,7 +28,7 @@ are fixed.
 | I2  | Medium | Small  | Help text     | The help describes the row menu in the wrong place (**fixed**)     |
 | I3  | High   | Small  | Ease of use   | Save a dialog with the Enter key (**fixed**)                       |
 | I4  | Medium | Small  | Accessibility | Name the icon buttons, set the page language (**fixed**)           |
-| I5  | Medium | Small  | Permissions   | Probably drop the `tabs` permission                                |
+| I5  | Medium | Small  | Permissions   | Drop the `tabs` permission (**fixed**)                             |
 | I7  | Medium | Medium | Backup        | Include the settings in the backup                                 |
 | I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox                    |
 | I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms                         |
@@ -86,17 +86,18 @@ for deleting, importing or exporting.
 remove. The page language is set at startup. A new test fails if a button in the header, a dialog, a
 message or a settings list has no name. Not yet tried with a real screen reader.
 
-### I5 — the `tabs` permission is probably unnecessary
+### I5 — the `tabs` permission was unnecessary
 
 `tabs` lets an extension see the addresses of all open tabs, which is a lot for a finance app. The
 app only looks for its own tab.
 
-**Checked:** in Firefox 162, finding, focusing and closing the extension's own tabs also worked
-without the permission.
+**Fixed:** the permission is gone. The real app was compared with and without it in a throwaway profile
+of Firefox 162: opening and focusing it with the toolbar button, "Duplicate Tab" (three times) and
+opening its address in a second tab. Both behaved the same; a second tab closed itself after about
+0.1 seconds.
 
-**Still to check:** the quick reaction to "Duplicate Tab" in `background.ts` needs the address of a
-new tab, which was missing without the permission. The check at startup would still close the
-duplicate, perhaps after a brief flash. Try this with the real menu entry before removing it.
+The reaction to new tabs in `background.ts` is removed as well. It never took effect, even with the
+permission, because Firefox reports a duplicated tab as `about:blank` at first.
 
 ### I7 — settings are missing from the backup
 

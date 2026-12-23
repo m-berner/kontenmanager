@@ -14,9 +14,8 @@ The mission of the entrypoints layer is to:
 - **DI Wiring**: Create the adapter container per context and provide it via Vue DI (`provideAdapters`).
 - **Lifecycle Orchestration**: Register listeners for extension-specific events (e.g., installation, clicking the
   extension icon).
-- **Single-Tab Enforcement**: `app.ts` runs `singleTabGuard.ts`'s `ensureSingleAppTab()` before mounting, and
-  `background.ts` reacts to `browser.tabs.onCreated` via the same module's `closeDuplicateAppTab()` — together they
-  keep at most one app tab open, including against the browser's native "Duplicate Tab" action, which has no
+- **Single-Tab Enforcement**: `app.ts` runs `singleTabGuard.ts`'s `ensureSingleAppTab()` before mounting, which
+  keeps at most one app tab open, including against the browser's native "Duplicate Tab" action, which has no
   WebExtension API to block directly. See `src/README.md` §5/§6 (Architecture section) for the full design.
 - **DOM Anchoring**: Provide the static HTML structures where the dynamic UI is mounted.
 
@@ -31,5 +30,5 @@ The mission of the entrypoints layer is to:
 - `errorHandling.ts`: installUnhandledRejectionLogger, installVueGlobalHandlers
 - `options.html`
 - `options.ts`
-- `singleTabGuard.ts`: ensureSingleAppTab, closeDuplicateAppTab, reloadWhenRestoredFromCache
+- `singleTabGuard.ts`: ensureSingleAppTab, pickSurvivor, reloadWhenRestoredFromCache
 

@@ -6,7 +6,6 @@
 
 import {describe, expect, it, vi} from "vitest";
 import {
-    closeDuplicateAppTab,
     ensureSingleAppTab,
     reloadWhenRestoredFromCache,
     type SingleTabGuardAdapter
@@ -172,59 +171,6 @@ describe("ensureSingleAppTab", () => {
         const result = await ensureSingleAppTab(adapter);
 
         expect(result).toBe(false);
-    });
-});
-
-describe("closeDuplicateAppTab", () => {
-    it("does nothing when it's the only app tab open", async () => {
-        const newTab = makeTab(9, 900);
-        const adapter = makeAdapter({tabsQuery: vi.fn().mockResolvedValue([newTab])});
-
-        await closeDuplicateAppTab(adapter, newTab);
-
-        expect(adapter.removeTab).not.toHaveBeenCalled();
-        expect(adapter.tabsUpdate).not.toHaveBeenCalled();
-    });
-
-    it("closes the new tab and focuses the existing one when a duplicate is detected", async () => {
-        const existing = makeTab(2, 200);
-        const newTab = makeTab(9, 900);
-        const adapter = makeAdapter({tabsQuery: vi.fn().mockResolvedValue([existing, newTab])});
-
-        await closeDuplicateAppTab(adapter, newTab);
-
-        expect(adapter.windowsUpdate).toHaveBeenCalledWith(200);
-        expect(adapter.tabsUpdate).toHaveBeenCalledWith(2);
-        expect(adapter.removeTab).toHaveBeenCalledWith(9);
-    });
-
-    it("does nothing (and doesn't throw) when the new tab has no id", async () => {
-        const newTab = makeTab(undefined);
-        const adapter = makeAdapter();
-
-        await expect(closeDuplicateAppTab(adapter, newTab)).resolves.toBeUndefined();
-
-        expect(adapter.tabsQuery).not.toHaveBeenCalled();
-    });
-
-    it("never throws, even if the underlying check fails entirely", async () => {
-        const newTab = makeTab(9, 900);
-        const adapter = makeAdapter({tabsQuery: vi.fn().mockRejectedValue(new Error("tabs API unavailable"))});
-
-        await expect(closeDuplicateAppTab(adapter, newTab)).resolves.toBeUndefined();
-    });
-
-    it("still closes the duplicate even if focusing the existing tab fails", async () => {
-        const existing = makeTab(2, 200);
-        const newTab = makeTab(9, 900);
-        const adapter = makeAdapter({
-            tabsQuery: vi.fn().mockResolvedValue([existing, newTab]),
-            windowsUpdate: vi.fn().mockRejectedValue(new Error("window already closed"))
-        });
-
-        await closeDuplicateAppTab(adapter, newTab);
-
-        expect(adapter.removeTab).toHaveBeenCalledWith(9);
     });
 });
 

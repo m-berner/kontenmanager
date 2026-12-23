@@ -158,59 +158,6 @@ describe("browserAdapter.writeBufferToFile", () => {
     });
 });
 
-describe("browserAdapter.isAppTabUrl", () => {
-    const APP_URL = "moz-extension://abc123/adapters/ui/entrypoints/app.html";
-
-    beforeEach(() => {
-        (globalThis as unknown as { browser: unknown }).browser = {
-            runtime: {
-                getURL: (path: string) => (path === "adapters/ui/entrypoints/app.html" ? APP_URL : path)
-            }
-        };
-    });
-
-    afterEach(() => {
-        delete (globalThis as unknown as { browser?: unknown }).browser;
-    });
-
-    it("returns true for the app page's own URL", () => {
-        const adapter = createBrowserAdapter();
-        expect(adapter.isAppTabUrl(APP_URL)).toBe(true);
-    });
-
-    it("returns false for an unrelated URL", () => {
-        const adapter = createBrowserAdapter();
-        expect(adapter.isAppTabUrl("https://example.com/")).toBe(false);
-    });
-
-    it("returns false when the URL is undefined (e.g. a brand-new tab whose navigation hasn't committed yet)", () => {
-        const adapter = createBrowserAdapter();
-        expect(adapter.isAppTabUrl(undefined)).toBe(false);
-    });
-
-    // The router uses createWebHashHistory(), so an app tab's URL gains a
-    // "#/route" fragment the moment the user navigates. A strict equality check
-    // failed for every app tab except a freshly-loaded one, silently disabling
-    // background.ts's tabs.onCreated fast path — the thing that closes a native
-    // "Duplicate Tab" result immediately instead of waiting for it to boot.
-    it("returns true for a navigated app tab carrying a hash-router fragment", () => {
-        const adapter = createBrowserAdapter();
-        expect(adapter.isAppTabUrl(`${APP_URL}#/`)).toBe(true);
-        expect(adapter.isAppTabUrl(`${APP_URL}#/company`)).toBe(true);
-        expect(adapter.isAppTabUrl(`${APP_URL}#/help`)).toBe(true);
-    });
-
-    it("still rejects a different extension page that merely shares the prefix", () => {
-        const adapter = createBrowserAdapter();
-        expect(
-            adapter.isAppTabUrl("moz-extension://abc123/adapters/ui/entrypoints/options.html")
-        ).toBe(false);
-        expect(
-            adapter.isAppTabUrl("moz-extension://abc123/adapters/ui/entrypoints/app.html.other")
-        ).toBe(false);
-    });
-});
-
 describe("browserAdapter host permissions", () => {
     const ECB = "https://www.ecb.europa.eu/*";
     const FX = "https://fx-rate.net/*";

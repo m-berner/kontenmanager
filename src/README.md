@@ -312,29 +312,17 @@ adapters/ui/entrypoints/background.ts
 │                        app.ts/options.ts do, so it stays live via its own
 │                        addStorageChangedListener instead
 │
-├─ browserAdapter.actionOnClicked(onClick)
-│       └─ tabsQuery() to find existing app tabs
-│              ├─ none found  → tabsCreate()  (opens a new tab)
-│              └─ found       → windowsUpdate() + tabsUpdate()  (focus the first tab)
-│                                + removeTab() for any duplicate tabs
-│
-└─ browserAdapter.tabsOnCreated(onTabCreated)   ← fires for every new tab in the browser
-        └─ isAppTabUrl(tab.url)?
-               ├─ no  → ignore (not our page)
-               └─ yes → singleTabGuard.ts's closeDuplicateAppTab()
-                              └─ another app tab already exists?
-                                     ├─ no  → nothing to do
-                                     └─ yes → focus it, close this new tab immediately
+└─ browserAdapter.actionOnClicked(onClick)
+        └─ tabsQuery() to find existing app tabs
+               ├─ none found  → tabsCreate()  (opens a new tab)
+               └─ found       → windowsUpdate() + tabsUpdate()  (focus the first tab)
+                                 + removeTab() for any duplicate tabs
 ```
 
-There's no WebExtension API to remove or disable a native browser context-menu item — so the "Duplicate
-Tab" action can't be blocked directly. `tabsOnCreated` is what makes it harmless instead: duplicating the
-app tab copies its URL onto the new tab immediately (unlike a blank new tab), so `isAppTabUrl` recognizes
-it synchronously and `closeDuplicateAppTab()` closes it before it even finishes loading. See §5's note
-above for how this relates to `ensureSingleAppTab()`'s startup-time check in `app.ts`, which is the
-fallback for any tab-creation path where the URL isn't known yet at this point (e.g. a blank new tab
-manually navigated to the app's URL) — together, the three mechanisms (`onClick`, `onTabCreated`,
-`ensureSingleAppTab`) keep at most one app tab open regardless of how a second one might otherwise appear.
+There's no WebExtension API to remove or disable a native browser context-menu item, so the "Duplicate Tab" action
+can't be blocked. The duplicate closes itself at startup instead (`ensureSingleAppTab()`, see §5), after about 0.1 s.
+The background does not watch for new tabs: Firefox reports a duplicated tab as `about:blank` at creation, so it could
+not be recognized there. None of this needs the `tabs` permission, because an extension may always see its own pages.
 
 The background bundle is deliberately kept small: only `browserAdapter` and
 `storageAdapter` are included to avoid pulling in the full adapter graph.

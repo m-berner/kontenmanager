@@ -40,7 +40,6 @@ export function createBrowserAdapter() {
         actionOnClicked,
         getMessage,
         getUserLocale,
-        isAppTabUrl,
         manifest,
         missingHostPermissions,
         openOptionsPage,
@@ -50,7 +49,6 @@ export function createBrowserAdapter() {
         showSystemNotification,
         tabsCreate,
         tabsGetCurrent,
-        tabsOnCreated,
         tabsQuery,
         tabsUpdate,
         windowsUpdate,
@@ -138,25 +136,6 @@ function getUserLocale(): "de-DE" | "en-US" {
         log("SERVICES browserAdapter: getUserLocale fallback", err, "warn");
         return "en-US";
     }
-}
-
-/**
- * Returns whether the given URL is the extension's main app page — used to
- * tell an app tab apart from any other tab (e.g. the options page, or an
- * unrelated site) without exposing the raw `APP_URL` constant itself.
- *
- * The `#fragment` is stripped before comparing: the router uses hash history,
- * so a navigated app tab's URL is `…/app.html#/company`. This matches what
- * `browser.tabs.query({url})` does in `tabsQuery()`, and keeps
- * `background.ts`'s `tabs.onCreated` duplicate-tab fast path working.
- *
- * @param url - The tab URL to check, if known (maybe `undefined` for a
- *   brand-new tab whose navigation hasn't committed yet).
- */
-function isAppTabUrl(url: string | undefined): boolean {
-    if (url === undefined) return false;
-    const withoutFragment = url.split("#")[0];
-    return withoutFragment === browser.runtime.getURL(APP_URL);
 }
 
 /**
@@ -356,17 +335,8 @@ async function tabsGetCurrent(): Promise<browser.tabs.Tab | undefined> {
 }
 
 /**
- * Registers a listener for new tab creation, across every tab in the
- * browser (not just this extension's own).
- *
- * @param listener - Called with the newly created tab.
- */
-function tabsOnCreated(listener: (_tab: browser.tabs.Tab) => void): void {
-    browser.tabs.onCreated.addListener(listener);
-}
-
-/**
- * Returns all open tabs showing the extension's main page.
+ * Returns all open tabs showing the extension's main page, on any route.
+ * Needs no `tabs` permission: Firefox lets an extension see its own pages.
  *
  * @throws {AppError} If the browser API call fails.
  */
