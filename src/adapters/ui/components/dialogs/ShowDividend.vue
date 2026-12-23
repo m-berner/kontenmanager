@@ -33,7 +33,7 @@ log("COMPONENTS DIALOGS ShowDividend: setup");
 <template>
   <v-form validate-on="submit" @submit.prevent>
     <v-card>
-      <v-card-text class="pa-5">
+      <v-card-text class="pa-0 pa-sm-5">
         <v-data-table
             :headers="HEADERS"
             :hide-no-data="false"

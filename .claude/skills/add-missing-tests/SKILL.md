@@ -287,7 +287,7 @@ Write-Host "TOTAL: $($missing.Count)"
 Find `HeaderBar.vue`-style action ids with no e2e coverage (checks whether `#<id>` is referenced
 anywhere in `tests/e2e/*.spec.ts`):
 ```powershell
-$ids = Select-String -Path "src/adapters/ui/views/*.vue" -Pattern 'id="([a-zA-Z][\w-]*)"' -AllMatches |
+$ids = Select-String -Path "src/adapters/ui/views/*.vue" -Pattern '\bid(?:=|: )"([a-zA-Z][\w-]*)"' -AllMatches |
   ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
 
 $specFiles = Get-ChildItem -Recurse "tests/e2e" -Filter *.spec.ts

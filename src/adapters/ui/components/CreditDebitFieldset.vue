@@ -90,5 +90,16 @@ log("COMPONENTS CreditDebitFieldset: setup");
   flex: 1;
   min-width: 200px;
 }
+
+/* Below Vuetify's `sm`: both fields side by side, or up to six of these make a very long form. */
+@media (max-width: 599.98px) {
+  .horizontal-fieldset {
+    width: 100%;
+  }
+
+  .fields-container > * {
+    min-width: 110px;
+  }
+}
 </style>
 

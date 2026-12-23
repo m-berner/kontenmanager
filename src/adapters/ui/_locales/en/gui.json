@@ -327,6 +327,7 @@
       "exportToFile": "Export database",
       "importDatabase": "Import database",
       "showAccounting": "Yearly calculations",
+      "more": "More actions",
       "settings": "Settings",
       "messages": {
         "noAccount": "No account exists yet.",

@@ -24,6 +24,7 @@ import {isValidISODate, log, utcDate, winLossClass} from "@/domain/utils/utils";
 import {useAdapters} from "@/adapters/context";
 import DotMenu from "@/adapters/ui/components/DotMenu.vue";
 import {createCompanyQuoteLoader} from "@/adapters/ui/composables/companyQuoteLoader";
+import {useCompactLayout} from "@/adapters/ui/composables/useCompactLayout";
 import {useOnlineStockData} from "@/adapters/ui/composables/useOnlineStockData";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
@@ -40,7 +41,14 @@ const {loadOnlineData, refreshOnlineData} = useOnlineStockData(t);
 const activeStockItems = computed(() => records.portfolio.active);
 const stocksPerPage = computed(() => settings.stocksPerPage);
 
-const HEADERS = computed(() => createCompanyHeaders(t));
+const {compact} = useCompactLayout();
+// In a narrow window the table scrolls sideways; the company stays in view, or
+// the figures would not tell whose they are. `bg-surface` covers what scrolls
+// beneath it.
+const companyCellClass = computed(() => (compact.value ? "sticky-cell bg-surface" : ""));
+const HEADERS = computed(() => createCompanyHeaders(t).map((header) =>
+    header.key === "cCompany" ? {...header, headerProps: {class: companyCellClass.value}} : header
+));
 const MENU_ITEMS = computed(() => createCompanyMenuItems(t));
 
 // The sweep, the visible-rows fetch, the divisor refresh and their two abort
@@ -217,7 +225,7 @@ log("VIEWS CompanyContent: setup");
         <td>
           <DotMenu :items="MENU_ITEMS" :record-id="item.cID as number"/>
         </td>
-        <td>{{ item.cCompany }}</td>
+        <td :class="companyCellClass">{{ item.cCompany }}</td>
         <td>{{ item.cISIN }}</td>
         <td>
           <template v-if="isValidDate(item.cQuarterDay)">

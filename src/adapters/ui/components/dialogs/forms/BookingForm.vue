@@ -15,12 +15,14 @@ import {log} from "@/domain/utils/utils";
 
 import CreditDebitFieldset from "@/adapters/ui/components/CreditDebitFieldset.vue";
 import ValidationMessage from "@/adapters/ui/components/ValidationMessage.vue";
+import {useCompactLayout} from "@/adapters/ui/composables/useCompactLayout";
 import {creditDebitPair, useBookingForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 import {bookingTypeRules, countRules, isoDateRules, stockRules} from "@/adapters/ui/validationAdapter";
 
 const {t} = useI18n();
+const {narrow} = useCompactLayout();
 const {bookingFormData} = useBookingForm();
 const {bookingTypes, stocks} = useRecordsStore();
 const {markets} = storeToRefs(useSettingsStore());
@@ -69,9 +71,9 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
 </script>
 
 <template>
-  <v-container class="booking-form">
+  <v-container class="booking-form pa-1 pa-sm-4">
     <v-row density="compact">
-      <v-col cols="6">
+      <v-col cols="12" sm="6">
         <v-text-field
             v-model="bookingFormData.bookDate"
             :label="t('components.dialogs.forms.bookingForm.dateLabel')"
@@ -86,7 +88,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           </template>
         </v-text-field>
       </v-col>
-      <v-col>
+      <v-col :class="{'d-none': narrow && !fields.stock}" cols="12" sm="6">
         <v-select
             v-if="fields.stock"
             v-model="bookingFormData.stockId"
@@ -98,7 +100,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             clearable
             density="compact"
             hide-details="auto"
-            max-width="300"
+            :max-width="narrow ? undefined : 300"
             variant="outlined">
           <template #message="{ message }">
             <ValidationMessage :message="message"/>
@@ -107,7 +109,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
       </v-col>
     </v-row>
     <v-row class="justify-center" density="compact">
-      <v-col cols="6">
+      <v-col cols="12" sm="6">
         <v-select
             v-model="bookingFormData.selected"
             :item-title="INDEXED_DB.STORE.BOOKING_TYPES.FIELDS.NAME"
@@ -118,14 +120,14 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             clearable
             density="compact"
             hide-details="auto"
-            max-width="300"
+            :max-width="narrow ? undefined : 300"
             variant="outlined">
           <template #message="{ message }">
             <ValidationMessage :message="message"/>
           </template>
         </v-select>
       </v-col>
-      <v-col>
+      <v-col :class="{'d-none': narrow && !fields.stock}" cols="12" sm="6">
         <v-text-field
             v-if="fields.stock"
             v-model="bookingFormData.count"
@@ -143,7 +145,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
       </v-col>
     </v-row>
     <v-row class="justify-center" density="compact">
-      <v-col cols="6">
+      <v-col :class="{'d-none': narrow && !fields.exDate}" cols="12" sm="6">
         <v-text-field
             v-if="fields.exDate"
             v-model="bookingFormData.exDate"
@@ -159,7 +161,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
           </template>
         </v-text-field>
       </v-col>
-      <v-col>
+      <v-col :class="{'d-none': narrow && !fields.marketPlace}" cols="12" sm="6">
         <v-select
             v-if="fields.marketPlace"
             v-model="bookingFormData.marketPlace"
@@ -167,7 +169,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             :label="t('components.dialogs.forms.bookingForm.marketPlaceLabel')"
             density="compact"
             hide-details="auto"
-            max-width="350"
+            :max-width="narrow ? undefined : 350"
             variant="outlined"/>
       </v-col>
     </v-row>

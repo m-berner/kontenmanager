@@ -43,6 +43,7 @@ convention the code did not follow.
 ### UI Interaction
 
 - `useMenu.ts`: Menu action execution, and the temporary color of a row's menu button while its menu is open.
+- `useCompactLayout.ts`: Which layout fits the window (`compact`, `narrow`, `short`), for phones and small windows.
 - `useKeyboardShortcuts.ts`: Registration and cleanup of global keyboard shortcuts.
 - `useHeaderBarActions.ts`: Header bar icon/action handling (dialog opening, online data refresh).
 - `bookingFilter.ts`: Period and booking-type filter of the same table, applied to the rows before the table gets
@@ -123,6 +124,7 @@ convention the code did not follow.
 - `marketDataTopUp.ts`: fetchMissingMarketData, MarketDataTopUpDeps
 - `stockQuoteRefresh.ts`: refreshStockQuote, refreshQuoteIfIsinChanged, QuoteRefreshDeps, QuoteRefreshRuntime
 - `useAccountSwitch.ts`: useAccountSwitch, accountSwitcherLabel, AccountSwitchDeps
+- `useCompactLayout.ts`: useCompactLayout
 - `useConnectionStatus.ts`: useConnectionStatus, ConnectionState, ConnectionStatusDeps
 - `useHostPermissions.ts`: useHostPermissions, hostOfPattern, HostPermissionsDeps
 - `useResetStorage.ts`: useResetStorage, ResetStorageDeps

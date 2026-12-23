@@ -21,6 +21,7 @@ The mission of the components layer is to:
 
 ### Files
 
+- `AccountSelect.vue`
 - `AlertOverlay.vue`
 - `BuildInfo.vue`
 - `CheckboxGrid.vue`

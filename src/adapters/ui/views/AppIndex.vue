@@ -26,12 +26,16 @@ import UndoSnackbar from "@/adapters/ui/components/UndoSnackbar.vue";
 import {watchCompanyViewGuard} from "@/adapters/ui/composables/companyViewGuard";
 import {createExternalDataLoader} from "@/adapters/ui/composables/externalDataLoader";
 import {fetchMissingMarketData} from "@/adapters/ui/composables/marketDataTopUp";
+import {useCompactLayout} from "@/adapters/ui/composables/useCompactLayout";
 import {useHostPermissions} from "@/adapters/ui/composables/useHostPermissions";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 const {t, d} = useI18n();
+const {compact} = useCompactLayout();
+// Beside the text of the banner there is no room for its button in a narrow window.
+const grantButtonSlot = computed(() => (compact.value ? "default" : "append"));
 const settings = useSettingsStore();
 const records = useRecordsStore();
 const runtime = useRuntimeStore();
@@ -311,9 +315,10 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
             type="warning"
             variant="tonal"
             @click:close="hostPermissions.dismiss()">
-          <template #append>
+          <template #[grantButtonSlot]>
             <v-btn
                 id="grant-host-permissions"
+                :class="{'d-flex mt-2': compact}"
                 :loading="hostPermissions.isRequesting.value"
                 color="warning"
                 variant="elevated"

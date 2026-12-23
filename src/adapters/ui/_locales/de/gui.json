@@ -379,6 +379,7 @@
       "exportToFile": "Datenbank exportieren",
       "importDatabase": "Datenbank importieren",
       "showAccounting": "Jahres-Berechnungen",
+      "more": "Weitere Aktionen",
       "settings": "Einstellungen",
       "messages": {
         "noAccount": "Es ist noch kein Konto vorhanden.",

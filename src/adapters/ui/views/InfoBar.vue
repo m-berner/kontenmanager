@@ -19,6 +19,7 @@ import {createMaterialLabel, SETTINGS} from "@/domain/constants";
 import type {MaterialItemKeyType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
+import {useCompactLayout} from "@/adapters/ui/composables/useCompactLayout";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
@@ -26,6 +27,7 @@ const {n, t} = useI18n();
 const runtime = useRuntimeStore();
 const {curUsd, infoMaterials} = storeToRefs(runtime);
 const settings = useSettingsStore();
+const {short} = useCompactLayout();
 
 const materialValues = computed(() => {
   const result = new Map<string, { usd: number; local: number }>();
@@ -56,7 +58,7 @@ log("VIEWS InfoBar: setup");
 </script>
 
 <template>
-  <v-app-bar app color="secondary" flat>
+  <v-app-bar :absolute="short" app color="secondary" flat>
     <v-list bg-color="secondary" class="horizontal-list" lines="two">
       <!-- Blank, not a fallback number. fetchExchangesData leaves out any code that failed to quote, so
            an absent entry means "not fetched", not "parity": "1,000" or an index level of 0 would look

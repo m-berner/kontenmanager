@@ -112,7 +112,7 @@ log("COMPONENTS DIALOGS ShowAccounting: setup");
         max-width="300"
         variant="outlined"/>
     <v-card>
-      <v-card-text class="pa-5">
+      <v-card-text class="pa-0 pa-sm-5">
         <v-data-table
             :headers="HEADERS"
             :hide-no-data="false"

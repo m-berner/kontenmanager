@@ -100,7 +100,7 @@ log("COMPONENTS AlertOverlay: setup");
       :model-value="showOverlay"
       class="align-center justify-center"
       persistent>
-    <v-card class="mx-auto" max-width="500">
+    <v-card class="mx-4" max-width="500">
       <v-card-text class="pa-6">
         <v-alert
             :title="renderedAlert.title"

@@ -48,7 +48,7 @@ log("VIEWS OptionsIndex: setup", window.location.href, "info");
             {{ item.title }}
           </v-tab>
         </v-tabs>
-        <v-tabs-window v-model="tab" class="pa-5">
+        <v-tabs-window v-model="tab" class="pa-2 pa-sm-5">
           <v-tabs-window-item :value="0">
             <v-row>
               <v-col cols="12" md="6" sm="6">
@@ -71,7 +71,7 @@ log("VIEWS OptionsIndex: setup", window.location.href, "info");
             </v-row>
           </v-tabs-window-item>
           <v-tabs-window-item :value="3">
-            <v-row class="pa-10 justify-center">
+            <v-row class="pa-0 pa-sm-10 justify-center">
               <v-col cols="12" md="10" sm="10">
                 <DynamicList :type="DYNAMIC_LIST_TYPES.MARKETS"/>
               </v-col>
@@ -88,7 +88,7 @@ log("VIEWS OptionsIndex: setup", window.location.href, "info");
             </v-row>
           </v-tabs-window-item>
           <v-tabs-window-item :value="6">
-            <v-row class="pa-12 justify-center">
+            <v-row class="pa-0 pa-sm-12 justify-center">
               <v-col cols="12" md="10" sm="10">
                 <DynamicList :type="DYNAMIC_LIST_TYPES.EXCHANGES"/>
               </v-col>

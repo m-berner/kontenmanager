@@ -13,6 +13,7 @@ import type {StockFormProps} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
+import {useCompactLayout} from "@/adapters/ui/composables/useCompactLayout";
 import {useStockForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
@@ -21,6 +22,7 @@ import {acceptUnchanged, isinRules, required, symbolRules, urlRules} from "@/ada
 const props = defineProps<StockFormProps>();
 
 const {t} = useI18n();
+const {narrow} = useCompactLayout();
 const {stockFormData} = useStockForm();
 const {fetchAdapter, alertAdapter} = useAdapters();
 const settings = useSettingsStore();
@@ -131,7 +133,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
           variant="outlined"/>
     </v-row>
     <v-row density="compact">
-      <v-col/>
+      <v-col v-if="!narrow"/>
       <v-col>
         <v-text-field
             v-model="stockFormData.symbol"
@@ -144,14 +146,14 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
   </v-container>
   <v-container v-if="props.isUpdate">
     <v-row density="compact">
-      <v-col>
+      <v-col cols="12" sm="6">
         <v-text-field
             v-model="stockFormData.meetingDay"
             :label="t('components.dialogs.forms.stockForm.meetingDayLabel')"
             type="date"
             variant="outlined"/>
       </v-col>
-      <v-col>
+      <v-col cols="12" sm="6">
         <v-text-field
             v-model="stockFormData.quarterDay"
             :label="t('components.dialogs.forms.stockForm.quarterDayLabel')"

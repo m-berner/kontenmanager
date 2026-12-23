@@ -841,6 +841,15 @@ WebExtension URL schemes.
 `AppIndex.vue` renders five `<RouterView>` outlets: `title`, `header`, `info`,
 `default`, and `footer`. Named outlets allow different views to share the same chrome without duplication.
 
+The layout follows the window's size, not the platform (`composables/useCompactLayout.ts`), so a phone and a small
+desktop window look the same:
+
+| Flag      | When              | Effect                                                                                                     |
+|-----------|-------------------|------------------------------------------------------------------------------------------------------------|
+| `compact` | narrower than 840 | `HeaderBar` moves most actions into a menu, the account select gets its own row, tables scroll sideways    |
+| `narrow`  | narrower than 600 | Dialogs fill the screen, form fields are stacked                                                           |
+| `short`   | lower than 500    | The bars scroll with the page instead of staying in place, dialogs fill the screen                         |
+
 The router's `afterEach` hook syncs `runtime.currentView` so stores and composables can react to navigation without
 coupling to `useRoute()`.
 

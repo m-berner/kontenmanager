@@ -9,6 +9,35 @@
     height: calc(100vh - 300px);
 }
 
+/* The sizes of useCompactLayout.ts. The page scrolls instead of a box in it, which would be too low. */
+@media (max-width: 839.98px), (max-height: 499.98px) {
+    .sheet {
+        height: auto;
+    }
+}
+
+/* Tables scroll sideways rather than wrap a date or an amount over several lines. */
+@media (max-width: 839.98px) {
+    .v-table th,
+    .v-table td {
+        white-space: nowrap;
+    }
+
+    .v-table .v-table__wrapper > table > thead > tr > th,
+    .v-table .v-table__wrapper > table > tbody > tr > td {
+        padding: 0 8px;
+    }
+}
+
+.sticky-cell {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .d-none {
     display: none;
 }

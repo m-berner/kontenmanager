@@ -10,17 +10,20 @@ import {useI18n} from "vue-i18n";
 import type {ViewPathType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
+import {useCompactLayout} from "@/adapters/ui/composables/useCompactLayout";
+
 const MAILTO = "mailto:kontenmanager@gmx.de";
 const HELP: ViewPathType = "/help";
 const PRIVACY: ViewPathType = "/privacy";
 
 const {t} = useI18n();
+const {short} = useCompactLayout();
 
 log("VIEWS FooterBar: setup");
 </script>
 
 <template>
-  <v-bottom-navigation color="secondary">
+  <v-bottom-navigation :absolute="short" color="secondary">
     <v-btn :to="HELP" color="white">
       <v-icon icon="$help"/>
       <div>{{ t("views.footerBar.help") }}</div>
