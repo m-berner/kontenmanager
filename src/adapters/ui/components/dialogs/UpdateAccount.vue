@@ -122,7 +122,7 @@ log("COMPONENTS DIALOGS UpdateAccount: setup");
 </script>
 
 <template>
-  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading">
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <AccountForm :isUpdate="true"/>
   </BaseDialogForm>
 </template>

@@ -119,7 +119,7 @@ log("COMPONENTS DIALOGS UpdateStock: setup");
 </script>
 
 <template>
-  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading">
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <StockForm :isUpdate="true"/>
   </BaseDialogForm>
 </template>

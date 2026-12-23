@@ -11,20 +11,24 @@
  * - Error boundary for dialog failures
  * - Consistent structure for all dialog forms
  */
-import {onErrorCaptured, ref} from "vue";
+import {nextTick, onErrorCaptured, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 
 import type {FormContract} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
+import {useAlertsStore} from "@/adapters/ui/stores/alerts";
 
 const props = defineProps<{ isLoading?: boolean }>();
+/** Enter was pressed in a field: run the same function as the OK button. */
+const emit = defineEmits<{ submit: [] }>();
 
 const {t} = useI18n();
 const {alertAdapter} = useAdapters();
 const formRef = ref<FormContract | null>(null);
 const hasError = ref(false);
+const alerts = useAlertsStore();
 
 // Error boundary for dialog component failures
 onErrorCaptured((err, _instance, info) => {
@@ -34,13 +38,46 @@ onErrorCaptured((err, _instance, info) => {
   return false; // Prevent error from propagating
 });
 
-defineExpose({formRef});
+/** The field that gets the focus back once the save flow has ended. */
+let returnFocusTo: HTMLElement | null = null;
+
+const onSubmit = (): void => {
+  // The focus stays in the form behind a message, so without this a second
+  // Enter would save again or pile up warnings.
+  if (props.isLoading || alerts.showOverlay || alerts.showConfirmation) return;
+
+  // Leave the field first, as a click on OK does: CurrencyInput takes over a
+  // typed amount only on blur, so Enter would otherwise save the old one.
+  const field = document.activeElement;
+  if (field instanceof HTMLElement) {
+    returnFocusTo = field;
+    field.blur();
+  }
+  emit("submit");
+};
+
+/** After a save that keeps the dialog open: continue in the first field. */
+const focusFirstField = (): void => {
+  const form = (formRef.value as unknown as { $el?: HTMLElement } | null)?.$el;
+  returnFocusTo = form?.querySelector<HTMLElement>("input:not([disabled])") ?? null;
+};
+
+// Only once the flow has ended: a currency field focused earlier would keep
+// its old text through the dialog's reset and write it back on the next blur.
+watch(() => props.isLoading, async (loading) => {
+  if (loading) return;
+  await nextTick();
+  if (returnFocusTo?.isConnected) returnFocusTo.focus();
+  returnFocusTo = null;
+});
+
+defineExpose({formRef, focusFirstField});
 
 log("COMPONENTS DIALOGS FORMS BaseDialogForm: setup");
 </script>
 
 <template>
-  <v-form ref="formRef" validate-on="submit" @submit.prevent>
+  <v-form ref="formRef" validate-on="submit" @submit.prevent="onSubmit">
     <template v-if="!hasError">
       <slot/>
     </template>
@@ -63,6 +100,9 @@ log("COMPONENTS DIALOGS FORMS BaseDialogForm: setup");
           class="d-none"
           hide-details/>
     </template>
+    <!-- Makes Enter work: browsers submit a form with several fields only if it
+         has a submit button. The visible OK button is outside, in DialogPort. -->
+    <button :disabled="props.isLoading" hidden type="submit"/>
     <!-- persistent: a one-way model is uncontrolled in Vuetify, so without it Esc
          or a scrim click hid the spinner mid-save and unblocked the form. -->
     <v-overlay

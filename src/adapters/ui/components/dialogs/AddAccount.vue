@@ -94,7 +94,7 @@ log("COMPONENTS DIALOGS AddAccount: setup");
 </script>
 
 <template>
-  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading">
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <AccountForm :isUpdate="false"/>
   </BaseDialogForm>
 </template>

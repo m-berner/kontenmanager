@@ -191,11 +191,14 @@ log("COMPONENTS DIALOGS FORMS AccountForm: setup");
       :rules="ibanRules"
       variant="outlined"
       @update:model-value="onUpdateIban"/>
+  <!-- No saving with Enter here: the logo is looked up only after typing, so
+       the account would be saved without it. -->
   <v-text-field
       v-model="search"
       :label="t('components.dialogs.forms.accountForm.searchLabel')"
       :placeholder="COMPONENTS.DIALOGS.PLACEHOLDER.ACCOUNT_LOGO_URL"
-      variant="outlined"/>
+      variant="outlined"
+      @keydown.enter.prevent/>
   <!-- Logo Preview -->
   <div class="mb-4">
     <v-avatar class="me-3" color="white" size="48">

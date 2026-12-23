@@ -100,7 +100,7 @@ log("COMPONENTS DIALOGS AddBookingType: setup");
 </script>
 
 <template>
-  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading">
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <BookingTypeForm :mode="'add'"/>
   </BaseDialogForm>
 </template>

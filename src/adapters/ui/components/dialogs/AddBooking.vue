@@ -65,6 +65,7 @@ const onClickOk = async (): Promise<void> => {
           {rateLimitMs: 0}
       );
       reset();
+      baseDialogRef.value?.focusFirstField();
     }
   });
 };
@@ -80,7 +81,7 @@ log("COMPONENTS DIALOGS AddBooking: setup");
 </script>
 
 <template>
-  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading">
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <BookingForm/>
   </BaseDialogForm>
 </template>

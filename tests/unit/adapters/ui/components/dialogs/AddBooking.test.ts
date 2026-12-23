@@ -14,6 +14,7 @@
  * concatenation. Neither showed up in a plain-TS test.
  */
 
+import {flushPromises} from "@vue/test-utils";
 import {afterEach, describe, expect, it, vi} from "vitest";
 
 vi.unmock("vuetify");
@@ -22,9 +23,10 @@ import {BOOKING_TYPE_ROLE} from "@/domain/constants";
 import {type BookingFieldSet, bookingFieldsForRole} from "@/domain/mapping/bookingFields";
 import en from "@/adapters/ui/_locales/en/gui.json";
 import AddBooking from "@/adapters/ui/components/dialogs/AddBooking.vue";
+import {useAlertsStore} from "@/adapters/ui/stores/alerts";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
-import {createTestAdapters, mountWithApp, pickInSelect, typeAmount, typeInto} from "@test/mount";
+import {createTestAdapters, fieldByLabel, mountWithApp, pickInSelect, typeAmount, typeInto} from "@test/mount";
 import {createRepositoriesPortMock, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 
 const L = en.components.dialogs.forms.bookingForm;
@@ -97,6 +99,63 @@ describe("AddBooking (mounted with real Vuetify)", () => {
         expect(typeof saved.cCount).toBe("number");
         expect(adapters.alertAdapter.feedbackSuccess).toHaveBeenCalled();
         wrapper.unmount();
+    });
+
+    describe("saving with Enter", () => {
+        /** What the browser does on Enter: it submits the form, and the field keeps the focus. */
+        const pressEnter = async (wrapper: Awaited<ReturnType<typeof setup>>["wrapper"]) => {
+            await wrapper.find("form").trigger("submit");
+            await flushPromises();
+        };
+        const debitInput = (wrapper: Awaited<ReturnType<typeof setup>>["wrapper"]) =>
+            wrapper.findAll("fieldset").find((f) => f.find("legend").text() === L.bookingLabel)!.findAll("input")[1];
+
+        it("has the submit button browsers need for Enter in a form with several fields", async () => {
+            const {wrapper} = await setup();
+            expect(wrapper.find("form button[type=submit]").attributes("hidden")).toBeDefined();
+            wrapper.unmount();
+        });
+
+        it("saves the amount still being typed, then starts over in the first field", async () => {
+            const {wrapper, save} = await setup();
+            await fillBuy(wrapper);
+            const debit = debitInput(wrapper);
+            debit.element.focus();
+            await debit.setValue("2500");
+
+            await pressEnter(wrapper);
+
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(save.mock.calls[0][0].cDebit).toBe(2500);
+            expect(document.activeElement).toBe(fieldByLabel(wrapper, L.dateLabel).element);
+            // The saved amount must not come back into the next booking.
+            expect(debitInput(wrapper).element.value).toBe("");
+            wrapper.unmount();
+        });
+
+        it("saves nothing when invalid, and returns to the same field", async () => {
+            const {wrapper, save} = await setup();
+            await fillBuy(wrapper, "");
+            const debit = debitInput(wrapper);
+            debit.element.focus();
+
+            await pressEnter(wrapper);
+
+            expect(save).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(debit.element);
+            wrapper.unmount();
+        });
+
+        it("does nothing while a message is shown", async () => {
+            const {wrapper, save} = await setup();
+            await fillBuy(wrapper);
+            useAlertsStore().info("title", "message", null);
+
+            await pressEnter(wrapper);
+
+            expect(save).not.toHaveBeenCalled();
+            wrapper.unmount();
+        });
     });
 
     it("accepts a fractional share count, as a number", async () => {

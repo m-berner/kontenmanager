@@ -139,7 +139,7 @@ log("COMPONENTS DIALOGS UpdateBookingType: setup");
 </script>
 
 <template>
-  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading">
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <BookingTypeForm ref="bookingTypeRef" :mode="'update'"/>
   </BaseDialogForm>
 </template>

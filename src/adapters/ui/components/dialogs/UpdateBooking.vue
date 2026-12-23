@@ -115,7 +115,7 @@ log("COMPONENTS DIALOGS UpdateBooking: setup");
     bookings have no uniqueness constraint and no update-mode behavior, so
     there is nothing for it to drive.
   -->
-  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading">
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <BookingForm/>
   </BaseDialogForm>
 </template>

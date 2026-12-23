@@ -48,7 +48,8 @@ log("COMPONENTS DialogPort: setup");
             `<v-card-actions>`, while each dialog's `<v-form>` is inside the
             component rendered into `<v-card-text>` above. The button is
             therefore a SIBLING of the form, not a descendant, so it submits
-            nothing. Every dialog's form also has `@submit.prevent`.
+            nothing. Enter in a field is handled by `BaseDialogForm`, which
+            has its own hidden submit button and calls the same `onClickOk`.
 
             The real mechanism is the `@click` below: `submitGuard` calls
             `formRef.validate()` explicitly and gates the operation on it. The
