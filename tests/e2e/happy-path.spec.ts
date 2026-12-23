@@ -82,10 +82,11 @@ test("happy path (firefox): import backup and see Company content", async ({page
         // Navigate to the Company view.
         await page.locator("#company").click();
 
-        // Assert stock from the fixture is visible.
-        // Use a longer timeout and check for content specifically.
-        await expect(page.getByText("AAPL")).toBeVisible({timeout: 20_000});
-        await expect(page.getByText("US0378331005")).toBeVisible({timeout: 10_000});
+        // Assert stock from the fixture is visible. By company and ISIN: this view
+        // does not show the symbol, only the Home view's booking "BUY AAPL" does.
+        const stockRow = page.locator("tr.table-row", {hasText: "US0378331005"});
+        await expect(stockRow).toBeVisible({timeout: 20_000});
+        await expect(stockRow).toContainText("Apple");
     } finally {
         await server.close();
     }

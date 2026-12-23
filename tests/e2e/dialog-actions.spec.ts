@@ -950,9 +950,11 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
 
             // ...and the adopted account's records are re-hydrated, not left stale:
             // the account switcher must be usable immediately after the reset.
-            await expect(
-                page.getByRole("combobox").filter({hasText: /DE36|TESTBIC0/i}).first()
-            ).toBeVisible({timeout: 10_000});
+            // By the select, not by the role "combobox": Vuetify gives that role to
+            // the input, while the chosen account's text stands beside it.
+            const accountSelect = page.locator("header.v-app-bar .v-select");
+            await expect(accountSelect).toContainText("DE36000000000000000000", {timeout: 10_000});
+            await expect(accountSelect.getByRole("combobox")).toBeEnabled();
         } finally {
             await server.close();
         }
