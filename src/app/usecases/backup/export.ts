@@ -17,9 +17,11 @@ import {findOversoldStocks} from "@/domain/logic";
 
 import {
     createExportMetadata,
+    describeExportProblems,
     estimateSizeKb,
     findExportConsistencyIssues,
-    hasExportConsistencyIssues
+    hasExportConsistencyIssues,
+    listExportConsistencyProblems
 } from "./exportHelpers";
 
 /**
@@ -45,6 +47,21 @@ export type ExportDatabaseUsecaseDeps = {
     importExportAdapter: ImportExportPort;
     runtime: RuntimePort;
 };
+
+/**
+ * The error for an export refused because of the data itself. Its message
+ * lists the affected records: without them the user can neither make a backup
+ * nor find what to correct.
+ */
+function refusedExport(
+    code: string,
+    problems: string[],
+    records: Parameters<typeof describeExportProblems>[1]
+): Error {
+    const error = appError(code, ERROR_CATEGORY.DATABASE, false, {problems});
+    error.message = `${error.message}\n${describeExportProblems(problems, records)}`;
+    return error;
+}
 
 export async function exportDatabaseUsecase(
     deps: ExportDatabaseUsecaseDeps,
@@ -83,7 +100,11 @@ export async function exportDatabaseUsecase(
     }
 
     if (hasExportConsistencyIssues(issues)) {
-        throw appError(ERROR_DEFINITIONS.EXPORT_DATABASE.A.CODE, ERROR_CATEGORY.DATABASE, false);
+        throw refusedExport(
+            ERROR_DEFINITIONS.EXPORT_DATABASE.A.CODE,
+            listExportConsistencyProblems({accounts, bookings, stocks, bookingTypes}),
+            {bookings, stocks, bookingTypes}
+        );
     }
 
     // An oversold sale (more shares sold than held at its date) would be
@@ -114,7 +135,11 @@ export async function exportDatabaseUsecase(
     );
     const verification = deps.importExportAdapter.verifyExportIntegrity(dataString);
     if (!verification.valid) {
-        throw appError(ERROR_DEFINITIONS.EXPORT_DATABASE.B.CODE, ERROR_CATEGORY.DATABASE, false);
+        throw refusedExport(
+            ERROR_DEFINITIONS.EXPORT_DATABASE.B.CODE,
+            verification.errors,
+            {bookings, stocks, bookingTypes}
+        );
     }
 
     // The bytes written are exactly the bytes verified above, so

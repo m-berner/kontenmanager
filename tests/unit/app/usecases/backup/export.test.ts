@@ -147,6 +147,43 @@ describe("usecases/backup/export", () => {
         expect(deps.browserAdapter.writeBufferToFile).not.toHaveBeenCalled();
     });
 
+    it("names the records behind a dangling reference", async () => {
+        const {deps} = makeDeps({
+            records: {
+                bookingsDB: [makeBookingDb({
+                    cID: 17, cAccountNumberID: 1, cStockID: 99, cBookDate: "2024-03-01", cDescription: "Kauf"
+                })]
+            }
+        });
+
+        const err = await exportDatabaseUsecase(deps, {
+            filename: "backup.json",
+            confirmLargeFile: vi.fn(),
+            notifyEstimatedSize: vi.fn()
+        }).catch((e: unknown) => e);
+
+        expect(err).toMatchObject({code: ERROR_DEFINITIONS.EXPORT_DATABASE.A.CODE});
+        expect((err as Error).message)
+            .toContain("Booking 17 (2024-03-01, Kauf) references a non-existent stock");
+    });
+
+    it("lists what the integrity check found, shortened after ten entries", async () => {
+        const errors = Array.from({length: 12}, (_, i) => `Booking ${i + 100} has a negative count`);
+        const {deps} = makeDeps({verify: {valid: false, errors}});
+
+        const err = await exportDatabaseUsecase(deps, {
+            filename: "backup.json",
+            confirmLargeFile: vi.fn(),
+            notifyEstimatedSize: vi.fn()
+        }).catch((e: unknown) => e);
+
+        expect(err).toMatchObject({code: ERROR_DEFINITIONS.EXPORT_DATABASE.B.CODE, context: {problems: errors}});
+        const lines = (err as Error).message.split("\n");
+        expect(lines).toContain("Booking 109 has a negative count");
+        expect(lines).not.toContain("Booking 110 has a negative count");
+        expect(lines.at(-1)).toBe("… (+2)");
+    });
+
     it("asks for large-file confirmation instead of notifying when over the size threshold, and skips the write if declined", async () => {
         const {deps, writeBufferToFile} = makeDeps();
         // Force a large export by making stringifyDatabase return a big string.

@@ -6,7 +6,7 @@
 
 import {INDEXED_DB} from "@/domain/constants";
 import type {AccountDb, BookingDb, BookingTypeDb, StockDb} from "@/domain/types";
-import {findReferentialIssues} from "@/domain/validation/referentialIntegrity";
+import {describeReferentialIssues, findReferentialIssues} from "@/domain/validation/referentialIntegrity";
 
 export type ExportConsistencyIssues = {
     noAccounts: boolean;
@@ -112,6 +112,53 @@ export function findExportConsistencyIssues(input: {
         invalidStocks: issues.stocksMissingAccount.length,
         invalidBookingTypes: issues.bookingTypesMissingAccount.length
     };
+}
+
+/** How many problems a refused export lists before it only counts the rest. */
+const MAX_LISTED_PROBLEMS = 10;
+
+/**
+ * Renders the problems behind a refused export, one per line.
+ *
+ * The validators name a record by its `cID`, which the app shows nowhere, so
+ * each line gets what the user can look the record up by: a booking's date and
+ * description, a stock's company, a booking type's name.
+ */
+export function describeExportProblems(
+    problems: string[],
+    records: { bookings: BookingDb[]; stocks: StockDb[]; bookingTypes: BookingTypeDb[] }
+): string {
+    const labelOf = (kind: string, id: number): string => {
+        if (kind === "Booking type") {
+            return records.bookingTypes.find((bt) => bt.cID === id)?.cName ?? "";
+        }
+        if (kind === "Stock") {
+            return records.stocks.find((s) => s.cID === id)?.cCompany ?? "";
+        }
+        const booking = records.bookings.find((b) => b.cID === id);
+        return [booking?.cBookDate, booking?.cDescription].filter(Boolean).join(", ");
+    };
+
+    const lines = problems.slice(0, MAX_LISTED_PROBLEMS).map((problem) =>
+        problem.replace(/^(Booking type|Booking|Stock) (\d+)/, (match, kind: string, id: string) => {
+            const label = labelOf(kind, Number(id));
+            return label ? `${match} (${label})` : match;
+        })
+    );
+    if (problems.length > MAX_LISTED_PROBLEMS) {
+        lines.push(`… (+${problems.length - MAX_LISTED_PROBLEMS})`);
+    }
+    return lines.join("\n");
+}
+
+/** The dangling references of the data about to be exported, as messages. */
+export function listExportConsistencyProblems(input: {
+    accounts: AccountDb[];
+    bookings: BookingDb[];
+    stocks: StockDb[];
+    bookingTypes: BookingTypeDb[];
+}): string[] {
+    return describeReferentialIssues(findReferentialIssues(input));
 }
 
 /**

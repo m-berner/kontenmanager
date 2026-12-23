@@ -94,7 +94,8 @@ right now.
    throws `EXPORT_DATABASE.A` under `ERROR_CATEGORY.DATABASE`. These used to share one
    error code, which told a user exporting immediately after a fresh install that their (nonexistent) data had "failed
    validation" — the refusal was right, the diagnosis
-   was not.
+   was not. `EXPORT_DATABASE.A` (and `B` below) appends the affected records to its message,
+   each with its date, company or name (`describeExportProblems`, at most ten).
 4. **Oversell check**: `findOversoldStocks` replays each stock's buys and sells with its
    own account's booking types (`findOversoldSaleIds`, the same check the booking
    add/update/delete usecases run). If any sale sells more shares than are held at its
