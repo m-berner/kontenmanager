@@ -171,23 +171,22 @@ export default defineConfig(({ mode }) => {
         // text summary printed by the run is that mixed total; the thresholds
         // below are what is enforced.
         thresholds: {
-          // .ts measured 2026-12-20 after W14 step 2: 88.1% statements,
-          // 82.6% branches, 88.9% functions, 89.0% lines.
+          // .ts measured 2026-12-23 (I9): 89.5% statements, 84.4% branches,
+          // 92.0% functions, 90.3% lines.
           "src/**/*.ts": {
-            statements: 87,
-            branches: 81.5,
-            functions: 88,
-            lines: 88
+            statements: 88.5,
+            branches: 83.5,
+            functions: 91,
+            lines: 89.5
           },
-          // Components (W14). Separate and lower: only a few are mounted in
-          // unit tests yet. Measured 2026-12-20 after W14 step 2: 15.8%
-          // statements, 14.9% branches, 16.6% functions, 15.7% lines, with
-          // AddBooking/UpdateBooking (and so BookingForm) and TitleBar mounted.
+          // Components. Separate and lower: many are not mounted in unit tests.
+          // Measured 2026-12-23 (I9): 41.9% statements, 40.6% branches, 38.9%
+          // functions, 42.9% lines.
           "src/**/*.vue": {
-            statements: 15,
-            branches: 14,
-            functions: 14,
-            lines: 15
+            statements: 41,
+            branches: 39.5,
+            functions: 38,
+            lines: 42
           }
         }
       }

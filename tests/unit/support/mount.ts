@@ -157,9 +157,13 @@ export async function mountWithApp<C extends Component>(
  * The input of the text field with this label, as a user sees it. Fails
  * loudly when there is none, so a test cannot silently skip a field that a
  * `v-if` hid (the e2e addBooking test once passed for exactly that reason).
+ * A label that shows the typed value too can be given as a pattern.
  */
-export function fieldByLabel(wrapper: VueWrapper, label: string): DOMWrapper<HTMLInputElement> {
-    const field = wrapper.findAllComponents(VTextField).find((c) => c.props("label") === label);
+export function fieldByLabel(wrapper: VueWrapper, label: string | RegExp): DOMWrapper<HTMLInputElement> {
+    const field = wrapper.findAllComponents(VTextField).find((c) => {
+        const text = String(c.props("label"));
+        return typeof label === "string" ? text === label : label.test(text);
+    });
     if (!field) {
         throw new Error(`No text field labelled "${label}"`);
     }
@@ -167,7 +171,7 @@ export function fieldByLabel(wrapper: VueWrapper, label: string): DOMWrapper<HTM
 }
 
 /** Types `text` into the field with this label: Vuetify receives a string. */
-export async function typeInto(wrapper: VueWrapper, label: string, text: string): Promise<void> {
+export async function typeInto(wrapper: VueWrapper, label: string | RegExp, text: string): Promise<void> {
     await fieldByLabel(wrapper, label).setValue(text);
     await flushPromises();
 }

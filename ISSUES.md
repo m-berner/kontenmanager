@@ -7,7 +7,7 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-  - **Status:** I1 to I5, I7 and I8 are fixed, one commit each. I9 to I13 are open.
+  - **Status:** I1 to I5 and I7 to I9 are fixed, one commit each. I10 to I13 are open.
     I13 was found while fixing I8.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
@@ -32,7 +32,7 @@ are fixed.
 | I5  | Medium | Small  | Permissions   | Drop the `tabs` permission (**fixed**)                             |
 | I7  | Medium | Medium | Backup        | Include the settings in the backup (**fixed**)                     |
 | I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox (**fixed**)        |
-| I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms                         |
+| I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms (**fixed**)             |
 | I10 | Medium | Small  | Releases      | A new version number per build, and a git tag per release          |
 | I11 | Low    | Large  | Dependencies  | Plan the move to Vuetify 4 and TypeScript 7                        |
 | I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code                 |
@@ -136,8 +136,10 @@ Coverage is 72.7 % of all lines, but most components are at 0 %. The e2e tests d
 not every rule. The forms matter most: earlier audits found serious errors in form validation, such
 as an account that could no longer be edited.
 
-**Suggestion:** test `AccountForm` and `StockForm` with their add and update dialogs, the same way
-as `AddBooking.test.ts`. Then raise the thresholds in `vite.config.js`.
+**Fixed:** 40 new tests for `AccountForm` and `StockForm` with their add and update dialogs: every rule
+with its message, the company lookup by ISIN, the logo search, and that records with a missing or
+invalid IBAN, SWIFT, ISIN or symbol stay editable. Coverage is now 79.4 % of all lines, 42.9 % for
+components (before: 15.7 %, measured on December 20). The limits in `vite.config.js` are raised.
 
 ### I10 — different builds share one version number
 
