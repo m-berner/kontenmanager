@@ -7,7 +7,7 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-  - **Status:** I1 to I5, I7 to I9, I12 and I13 are fixed, one commit each. I10 and I11 are open.
+  - **Status:** I1 to I5, I7 to I9, I12 and I13 are fixed, one commit each. I10 is fixed except for the release tags. I11 is open.
     I13 was found while fixing I8.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
@@ -33,7 +33,7 @@ are fixed.
 | I7  | Medium | Medium | Backup        | Include the settings in the backup (**fixed**)                     |
 | I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox (**fixed**)        |
 | I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms (**fixed**)             |
-| I10 | Medium | Small  | Releases      | A new version number per build, and a git tag per release          |
+| I10 | Medium | Small  | Releases      | Show the build in the app (**fixed**), and a git tag per release   |
 | I11 | Low    | Large  | Dependencies  | Plan the move to Vuetify 4 and TypeScript 7                        |
 | I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code (**fixed**)     |
 | I13 | Medium | Small  | Startup       | Show the data before the exchange rates have loaded (**fixed**)    |
@@ -147,8 +147,10 @@ Two different builds were both called 2026.810 today (10:24 and 10:44). Only the
 which one had all the fixes. The repository also has no git tags, so it is hard to tell which code a
 released version contains.
 
-**Suggestion:** show the build time or commit in the app, for example on the options page, and set
-a tag such as `v2026.810` for every release.
+**Fixed (the display):** the options page shows the version, the build time and the commit below the
+tabs, and says when a build contains uncommitted changes.
+
+**Still open:** set a git tag such as `v2026.810` for every release.
 
 ### I11 — two larger updates are waiting
 

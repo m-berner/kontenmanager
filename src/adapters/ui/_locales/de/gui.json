@@ -540,6 +540,11 @@
         "title": "Wechselkurse",
         "label": "Neues Wechselkurs-Kürzel"
       },
+      "build": {
+        "version": "Version {version}, erstellt am {time}",
+        "commit": "Commit {commit}",
+        "modified": "(mit nicht committeten Änderungen)"
+      },
       "debugLogs": {
         "label": "Debug-Protokollierung aktivieren",
         "hint": "Schreibt ausführliche Protokolle in die Browser-Konsole (Entwicklerwerkzeuge), um ein Problem zu diagnostizieren. Kann Konto- und Buchungsdaten enthalten – nach der Fehlersuche wieder deaktivieren."

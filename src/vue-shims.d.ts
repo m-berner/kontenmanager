@@ -11,6 +11,16 @@ declare module "*.vue" {
     export default component;
 }
 
+// Filled in by vite.config.js when the app is built; not defined in unit tests.
+declare const __BUILD_INFO__: {
+    /** ISO timestamp. */
+    time: string;
+    /** Short hash, or "" when built without git. */
+    commit: string;
+    /** Whether the build contains changes that are not in `commit`. */
+    modified: boolean;
+};
+
 // Vuetify's stylesheet entry ("vuetify/styles", a CSS-only export) ships no
 // type declaration. TypeScript 6 type-checks side-effect imports by default
 // (`noUncheckedSideEffectImports`), so `import "vuetify/styles"` in

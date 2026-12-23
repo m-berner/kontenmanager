@@ -24,6 +24,7 @@ const ID = "kontenmanager@gmx.de";
 const XPI = resolve(process.env.EXTENSION_XPI ?? "releases/firefox/kontenmanager@gmx.de.xpi");
 
 const APP_PAGE = "/adapters/ui/entrypoints/app.html";
+const OPTIONS_PAGE = "/adapters/ui/entrypoints/options.html";
 const WAIT = {timeout: 15_000, interval: 100};
 
 /** Lets the scripts below find the app's tabs. */
@@ -157,5 +158,16 @@ describe("installed extension", () => {
 
         await vi.waitFor(async () => expect(await isMarked()).toBe(false), WAIT);
         await expectAppStarted();
+    });
+
+    it("shows on the options page which build it is", async () => {
+        await firefox.run(`gBrowser.selectedTab = gBrowser.addTrustedTab(
+            "moz-extension://" + WebExtensionPolicy.getByID("${ID}").mozExtensionHostname + "${OPTIONS_PAGE}");`);
+        await vi.waitFor(async () => {
+            const text = await firefox.runInPage<string | undefined>(OPTIONS_PAGE,
+                "return document.getElementById('build-info')?.textContent;");
+            // The commit is missing only when built without git.
+            expect(text).toMatch(/\d{4}\.\d+.*commit [0-9a-f]{7}/is);
+        }, WAIT);
     });
 });

@@ -338,7 +338,7 @@ This uses Mozilla's `addons-linter` against `./releases/firefox/kontenmanager@gm
 ## npm Scripts
 
 - `npm run build:dev`: Build extension in development mode.
-- `npm run build:prod`: Build extension in production mode.
+- `npm run build:prod`: Build extension in production mode. The options page shows the version, build time and commit of the installed build; commit first, or it is marked as containing uncommitted changes.
 - `npm run check`: Run `lint`, `lint:i18n`, `test:typescript` and `test:unit` in sequence, stopping at the first failure (excludes E2E; CI runs the same checks, the unit tests under coverage, plus E2E as a separate job).
 - `npm run lint`: Run ESLint for `src/` and `tests/` (`.ts` and `.vue`).
 - `npm run lint:i18n`: Lint i18n dictionaries.

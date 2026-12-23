@@ -4,12 +4,36 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
+import { execFileSync } from "child_process";
 import { defineConfig, loadEnv } from "vite";
 import { fileURLToPath, URL } from "url";
 import vue from "@vitejs/plugin-vue";
 import vuetify from "vite-plugin-vuetify";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import zipPack from "vite-plugin-zip-pack";
+
+/**
+ * What the options page shows to tell two builds of one version apart.
+ * `modified`: something that goes into the build differs from the commit.
+ * Without git (a source archive), only the time is known.
+ */
+function buildInfo() {
+  const git = (...args) => execFileSync("git", args, {
+    cwd: fileURLToPath(new URL(".", import.meta.url)),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"]
+  }).trim();
+  const time = new Date().toISOString();
+  try {
+    return {
+      time,
+      commit: git("rev-parse", "--short=7", "HEAD"),
+      modified: git("status", "--porcelain", "--", "src", "manifest.json", "package.json", "package-lock.json", "vite.config.js") !== ""
+    };
+  } catch {
+    return { time, commit: "", modified: false };
+  }
+}
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -54,6 +78,7 @@ export default defineConfig(({ mode }) => {
   // .xpi (see prodConfig below) — everything else about the build is identical, so keep it in
   // one place rather than two configs that have to be edited in lockstep.
   const appConfig = {
+    define: { ...baseConfig.define, __BUILD_INFO__: JSON.stringify(buildInfo()) },
     plugins: [
       vue(),
       vuetify({ autoImport: true }),

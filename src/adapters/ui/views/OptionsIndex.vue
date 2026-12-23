@@ -9,7 +9,8 @@
  * @fileoverview OptionsIndex renders the extension options page. It provides
  * tabs for theme selection, quote/market-data service selection, the default
  * currency, configuration of markets, indexes, materials, and exchanges, and
- * a diagnostics tab for the debug-logging toggle. All content is rendered
+ * a diagnostics tab for the debug-logging toggle. Below the tabs it shows which
+ * build is installed. All content is rendered
  * using dedicated components and localized via Vue I18n.
  */
 import {computed, ref} from "vue";
@@ -19,6 +20,7 @@ import {COMPONENTS, createTabs} from "@/domain/constants";
 import {log} from "@/domain/utils/utils";
 
 import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
+import BuildInfo from "@/adapters/ui/components/BuildInfo.vue";
 import CheckboxGrid from "@/adapters/ui/components/CheckboxGrid.vue";
 import CurrencySelector from "@/adapters/ui/components/CurrencySelector.vue";
 import DebugLogsToggle from "@/adapters/ui/components/DebugLogsToggle.vue";
@@ -100,6 +102,7 @@ log("VIEWS OptionsIndex: setup", window.location.href, "info");
             </v-row>
           </v-tabs-window-item>
         </v-tabs-window>
+        <BuildInfo/>
       </v-container>
     </v-main>
     <AlertOverlay/>

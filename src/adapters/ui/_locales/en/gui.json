@@ -488,6 +488,11 @@
         "title": "Exchange rates",
         "label": "New exchange rate symbol"
       },
+      "build": {
+        "version": "Version {version}, built {time}",
+        "commit": "commit {commit}",
+        "modified": "(with uncommitted changes)"
+      },
       "debugLogs": {
         "label": "Enable debug logging",
         "hint": "Writes verbose logs to the browser console (developer tools) to help diagnose an issue. May include account and booking data — turn it back off once you're done."
