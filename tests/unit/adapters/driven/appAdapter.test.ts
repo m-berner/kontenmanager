@@ -123,6 +123,52 @@ describe("appAdapter", () => {
         expect(stores.runtime.infoMaterials.get("au")).toBe(2000);
     });
 
+    describe("when the stored active account does not exist", () => {
+        const withAccounts = (...ids: number[]) => ({
+            accountsDB: ids.map((cID) => ({cID})), bookingsDB: [], bookingTypesDB: [], stocksDB: []
+        });
+
+        it("switches to the first account, saves that and loads its records", async () => {
+            const stores = createStores({settings: {activeAccountId: 9}});
+            const own = {...withAccounts(3, 4), bookingsDB: [{cID: 1}]};
+            databaseAdapterDep.getAccountRecords.mockImplementation(
+                async (id: number) => id === 3 ? own : withAccounts(3, 4)
+            );
+
+            await adapter.initializeApp(stores, {});
+
+            expect(stores.settings.activeAccountId).toBe(3);
+            expect(mockSetStorage).toHaveBeenCalledWith(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 3);
+            expect(stores.records.init).toHaveBeenCalledTimes(1);
+            expect(stores.records.init).toHaveBeenCalledWith(own, {});
+        });
+
+        it("still starts when saving the new id fails", async () => {
+            const stores = createStores({settings: {activeAccountId: 9}});
+            databaseAdapterDep.getAccountRecords.mockResolvedValue(withAccounts(3));
+            mockSetStorage.mockRejectedValue(new Error("quota"));
+
+            const status = await adapter.initializeApp(stores, {});
+
+            expect(status.db).toBe("ok");
+            expect(stores.settings.activeAccountId).toBe(3);
+        });
+
+        it("leaves an existing account and an empty database alone", async () => {
+            for (const accounts of [withAccounts(3, 9), withAccounts()]) {
+                const stores = createStores({settings: {activeAccountId: 9}});
+                databaseAdapterDep.getAccountRecords.mockResolvedValue(accounts);
+
+                await adapter.initializeApp(stores, {});
+
+                expect(stores.settings.activeAccountId).toBe(9);
+            }
+            expect(mockSetStorage).not.toHaveBeenCalledWith(
+                BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, expect.anything()
+            );
+        });
+    });
+
     it("does not request the self-pair or re-request a configured base pair", async () => {
         // settings.exchanges defaults to ["EURUSD"], which for a de-DE install
         // IS the base USD pair — so the base and info calls used to request the

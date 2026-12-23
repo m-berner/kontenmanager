@@ -51,6 +51,9 @@ export type AppStores = {
         service?: string;
         /** App-level default currency; the fallback when no account is active. */
         currency: string;
+        /** See `SettingsPort.expectStorageEcho`; used by {@link selectExistingAccount}. */
+        expectStorageEcho?: (_key: string, _value: number) => void;
+        cancelStorageEcho?: (_key: string, _value: number) => void;
     };
     runtime: {
         curUsd: number;
@@ -280,6 +283,45 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     }
 
     /**
+     * Makes the first account active when the stored active id names none.
+     *
+     * The id lives in `browser.storage.local`, the accounts in IndexedDB, so a
+     * crash between the two writes of an import or an account deletion leaves
+     * an id without an account. The app then showed no bookings at all until
+     * the user picked an account.
+     *
+     * A failed write is only logged: the session is right either way, and the
+     * next start repairs it again.
+     *
+     * @returns Whether the active account was changed.
+     */
+    async function selectExistingAccount(
+        settings: AppStores["settings"],
+        accounts: AccountDb[]
+    ): Promise<boolean> {
+        if (accounts.length === 0 || accounts.some((a) => a.cID === settings.activeAccountId)) return false;
+
+        const {key} = BROWSER_STORAGE.ACTIVE_ACCOUNT_ID;
+        const id = accounts[0].cID;
+        log("SERVICES app", {
+            phase: "initializeDatabase",
+            warning: "active account does not exist",
+            activeAccountId: settings.activeAccountId,
+            fallback: id
+        }, "warn");
+
+        settings.activeAccountId = id;
+        settings.expectStorageEcho?.(key, id);
+        try {
+            await storage.setStorage(key, id);
+        } catch (err) {
+            settings.cancelStorageEcho?.(key, id);
+            log("SERVICES app: saving the fallback account failed", serializeError(err), "warn");
+        }
+        return true;
+    }
+
+    /**
      * Step 2: Initialize the database.
      * Connects to IndexedDB and initializes record stores.
      *
@@ -303,9 +345,15 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             await databaseAdapter.connect();
             if (signal?.aborted) return;
 
-            const databaseStores = await databaseAdapter.getAccountRecords(
+            let databaseStores = await databaseAdapter.getAccountRecords(
                 stores.settings.activeAccountId
             );
+            if (signal?.aborted) return;
+
+            // The read returns every account, but only the active one's records.
+            if (await selectExistingAccount(stores.settings, databaseStores.accountsDB)) {
+                databaseStores = await databaseAdapter.getAccountRecords(stores.settings.activeAccountId);
+            }
 
             if (signal?.aborted) return;
             await stores.records.init(databaseStores, translations);
