@@ -61,5 +61,11 @@
   },
   "xx_startup_failed_retry": {
     "message": "Try again"
+  },
+  "xx_already_open_title": {
+    "message": "KontenManager is already open"
+  },
+  "xx_already_open_message": {
+    "message": "KontenManager is already running in another tab. Please continue there, or close the other tab and try again."
   }
 }

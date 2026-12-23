@@ -30,5 +30,5 @@ The mission of the entrypoints layer is to:
 - `errorHandling.ts`: installUnhandledRejectionLogger, installVueGlobalHandlers
 - `options.html`
 - `options.ts`
-- `singleTabGuard.ts`: ensureSingleAppTab, pickSurvivor, reloadWhenRestoredFromCache
+- `singleTabGuard.ts`: acquireAppLock, ensureSingleAppTab, pickSurvivor, reloadWhenRestoredFromCache
 

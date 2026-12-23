@@ -11,7 +11,7 @@ import {log} from "@/domain/utils/utils";
 import {createAdapters} from "@/adapters/container";
 import {provideAdapters} from "@/adapters/context";
 import {installUnhandledRejectionLogger, installVueGlobalHandlers} from "@/adapters/ui/entrypoints/errorHandling";
-import {ensureSingleAppTab, reloadWhenRestoredFromCache} from "@/adapters/ui/entrypoints/singleTabGuard";
+import {acquireAppLock, ensureSingleAppTab, reloadWhenRestoredFromCache} from "@/adapters/ui/entrypoints/singleTabGuard";
 import componentsPlugin from "@/adapters/ui/plugins/components";
 import {startCurrencySync} from "@/adapters/ui/plugins/currencySync";
 import {createI18nPlugin} from "@/adapters/ui/plugins/i18n";
@@ -29,13 +29,26 @@ reloadWhenRestoredFromCache();
 
 /**
  * Initializes and mounts the main application instance for the app view,
- * unless another app tab is already open — see `ensureSingleAppTab()`.
+ * unless another app tab is already open — see `ensureSingleAppTab()` and
+ * `acquireAppLock()`.
  */
 async function bootstrap(): Promise<void> {
     const adapters = createAdapters();
 
     if (!(await ensureSingleAppTab(adapters.browserAdapter))) {
         log("ENTRYPOINTS app: another app tab is already open, not mounting");
+        return;
+    }
+    if (!(await acquireAppLock())) {
+        // The other tab is unknown here, so the user has to find it. Retrying is
+        // safe: the reload runs both checks again.
+        renderStartupNotice(
+            ["xx_already_open_title", "KontenManager is already open"],
+            [
+                "xx_already_open_message",
+                "KontenManager is already running in another tab. Please continue there, or close the other tab and try again."
+            ]
+        );
         return;
     }
 
@@ -106,8 +119,15 @@ async function bootstrap(): Promise<void> {
     );
 }
 
+/** A `_locales` message name and the text used if it cannot be read. */
+type NoticeText = [
+    key: "xx_already_open_title" | "xx_already_open_message" | "xx_startup_failed_title" | "xx_startup_failed_message",
+    fallback: string
+];
+
 /**
- * Renders a minimal, dependency-free failure notice with a retry.
+ * Renders a minimal, dependency-free notice with a retry button, for a page
+ * on which the app is not mounted.
  *
  * `AppIndex`'s error card only covers failures **after** `app.mount()`.
  * Anything throwing between `createAdapters()` and `mount` would otherwise
@@ -125,9 +145,9 @@ async function bootstrap(): Promise<void> {
  * accepts "stuck open and unmounted (blank page)" as the price of never
  * mounting twice. Showing a "startup failed, retry" button there would invite
  * the user to defeat single-tab enforcement. The distinction is structural
- * rather than a flag: that path returns. This handler only sees a throw.
+ * rather than a flag: that path returns without calling this.
  */
-function renderBootstrapFailure(err: unknown): void {
+function renderStartupNotice(title: NoticeText, message: NoticeText): void {
     const root = document.querySelector("#app");
     if (!root) return;
 
@@ -151,14 +171,11 @@ function renderBootstrapFailure(err: unknown): void {
 
     const heading = document.createElement("h1");
     heading.style.cssText = "font-size:1.25rem;margin:0 0 .5rem";
-    heading.textContent = translate("xx_startup_failed_title", "KontenManager could not start");
+    heading.textContent = translate(title[0], title[1]);
 
     const detail = document.createElement("p");
     detail.style.cssText = "margin:0 0 1.5rem";
-    detail.textContent = translate(
-        "xx_startup_failed_message",
-        "Something went wrong while starting up. Please try again."
-    );
+    detail.textContent = translate(message[0], message[1]);
 
     const retry = document.createElement("button");
     retry.type = "button";
@@ -170,7 +187,14 @@ function renderBootstrapFailure(err: unknown): void {
 
     container.append(heading, detail, retry);
     root.append(container);
+}
 
+/** Shows that the app failed before it was mounted. */
+function renderBootstrapFailure(err: unknown): void {
+    renderStartupNotice(
+        ["xx_startup_failed_title", "KontenManager could not start"],
+        ["xx_startup_failed_message", "Something went wrong while starting up. Please try again."]
+    );
     log("ENTRYPOINTS app: bootstrap failed before mount", err, "error");
 }
 

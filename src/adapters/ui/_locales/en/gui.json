@@ -100,8 +100,11 @@
         "largeFileTitle": "Data export",
         "continue": "Export data",
         "cancel": "Cancel",
+        "saved": "Yes, saved",
+        "notSaved": "No",
         "text": "A backup file with the name {filename} will be created in the browser's download folder.",
         "messages": {
+          "confirmSaved": "Was the backup file {filename} saved? The browser does not report this on this device.",
           "estimatedSize": "Backup file ({size} KB) created",
           "toBig": "The backup file is very large ({size} KB). Export anyway?"
         }

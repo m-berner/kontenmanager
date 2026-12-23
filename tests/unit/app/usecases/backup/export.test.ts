@@ -65,6 +65,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile,
+            confirmWritten: vi.fn(),
             notifyEstimatedSize
         });
 
@@ -90,6 +91,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile: vi.fn(),
+            confirmWritten: vi.fn(),
             notifyEstimatedSize: vi.fn().mockResolvedValue(undefined)
         });
 
@@ -112,6 +114,7 @@ describe("usecases/backup/export", () => {
                 filename: "backup.json",
                 settings: {},
                 confirmLargeFile: vi.fn(),
+                confirmWritten: vi.fn(),
                 notifyEstimatedSize: vi.fn()
             })
         ).rejects.toMatchObject({code: ERROR_DEFINITIONS.EXPORT_DATABASE.A.CODE});
@@ -127,6 +130,7 @@ describe("usecases/backup/export", () => {
                 filename: "backup.json",
                 settings: {},
                 confirmLargeFile: vi.fn(),
+                confirmWritten: vi.fn(),
                 notifyEstimatedSize: vi.fn()
             })
         ).rejects.toMatchObject({
@@ -145,6 +149,7 @@ describe("usecases/backup/export", () => {
                 filename: "backup.json",
                 settings: {},
                 confirmLargeFile: vi.fn(),
+                confirmWritten: vi.fn(),
                 notifyEstimatedSize: vi.fn()
             })
         ).rejects.toThrow();
@@ -165,6 +170,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile: vi.fn(),
+            confirmWritten: vi.fn(),
             notifyEstimatedSize: vi.fn()
         }).catch((e: unknown) => e);
 
@@ -181,6 +187,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile: vi.fn(),
+            confirmWritten: vi.fn(),
             notifyEstimatedSize: vi.fn()
         }).catch((e: unknown) => e);
 
@@ -190,6 +197,26 @@ describe("usecases/backup/export", () => {
         expect(lines).not.toContain("Booking 110 has a negative count");
         expect(lines.at(-1)).toBe("… (+2)");
     });
+
+    it.each([[true, false], [false, true]])(
+        "asks the user when the browser cannot confirm the file (saved: %s)",
+        async (saved, cancelled) => {
+            const {deps, writeBufferToFile} = makeDeps();
+            writeBufferToFile.mockResolvedValueOnce("unconfirmed");
+            const confirmSaved = vi.fn().mockResolvedValue(saved);
+
+            const res = await exportDatabaseUsecase(deps, {
+                filename: "backup.json",
+                settings: {},
+                confirmLargeFile: vi.fn(),
+                notifyEstimatedSize: vi.fn(),
+                confirmWritten: confirmSaved
+            });
+
+            expect(confirmSaved).toHaveBeenCalledWith("backup.json");
+            expect(res.cancelled).toBe(cancelled);
+        }
+    );
 
     it("asks for large-file confirmation instead of notifying when over the size threshold, and skips the write if declined", async () => {
         const {deps, writeBufferToFile} = makeDeps();
@@ -204,6 +231,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile,
+            confirmWritten: vi.fn(),
             notifyEstimatedSize
         });
 
@@ -223,6 +251,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile: vi.fn(),
+            confirmWritten: vi.fn(),
             notifyEstimatedSize: vi.fn()
         });
 
@@ -240,6 +269,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile,
+            confirmWritten: vi.fn(),
             notifyEstimatedSize: vi.fn()
         });
 
@@ -266,6 +296,7 @@ describe("usecases/backup/export", () => {
             filename: "backup.json",
             settings: {},
             confirmLargeFile: vi.fn(),
+            confirmWritten: vi.fn(),
             notifyEstimatedSize: vi.fn()
         }).catch((e: unknown) => e);
 

@@ -245,7 +245,7 @@ Contexts cannot share JavaScript objects; they communicate via
 adapters/ui/entrypoints/app.ts
 │
 ├─ createAdapters()          ← build the full adapter container
-├─ ensureSingleAppTab(browserAdapter)
+├─ ensureSingleAppTab(browserAdapter), then acquireAppLock()
 │       ├─ another app tab already open → focus it, close this tab, STOP (no mount)
 │       └─ this tab is the sole/surviving one → continue
 ├─ createAppPinia(adapters)  ← create Pinia, wire store deps, configure alert sink
@@ -298,6 +298,8 @@ adapters/ui/entrypoints/app.ts
   this check also catches a tab opened any other way (duplicated tab, manual navigation to the app URL, a browser
   session restore reopening more than one saved app tab). A page the browser restores from its back/forward cache does
   not start again, so `reloadWhenRestoredFromCache()` (same module) reloads it, which runs the check.
+  Firefox for Android may leave open tabs out of `tabs.query`, so `acquireAppLock()` (same module) then takes a Web
+  Lock that only one running app tab can hold. If another tab keeps it, this one shows "already open" and does not mount.
 
 ---
 

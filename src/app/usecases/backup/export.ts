@@ -73,6 +73,8 @@ export async function exportDatabaseUsecase(
         settings: StorageDataType;
         confirmLargeFile: (_estimatedSizeKb: number) => Promise<boolean>;
         notifyEstimatedSize: (_estimatedSizeKb: number) => Promise<void>;
+        /** Asks the user whether the file was saved, if the browser cannot tell. */
+        confirmWritten: (_filename: string) => Promise<boolean>;
     }
 ): Promise<{ estimatedSizeKb: number; cancelled: boolean }> {
     // One transaction, via `getAllRecords`, NOT four independent `repository.findAll()` calls: those
@@ -162,7 +164,8 @@ export async function exportDatabaseUsecase(
         await input.notifyEstimatedSize(estimatedSize);
     }
 
-    const written = await deps.browserAdapter.writeBufferToFile(exportData, input.filename);
+    const result = await deps.browserAdapter.writeBufferToFile(exportData, input.filename);
+    const written = result === "unconfirmed" ? await input.confirmWritten(input.filename) : result;
     deps.runtime.resetTeleport();
     // A canceled "Save as" dialog is the same outcome as declining the large-
     // file confirmation above: nothing written, nothing to report.

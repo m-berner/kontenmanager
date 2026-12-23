@@ -15,9 +15,17 @@ export type SingleTabGuardAdapter = {
     tabsGetCurrent: () => Promise<browser.tabs.Tab | undefined>;
     tabsQuery: () => Promise<browser.tabs.Tab[]>;
     tabsUpdate: (_tabId: number) => Promise<browser.tabs.Tab>;
-    windowsUpdate: (_windowId: number) => Promise<browser.windows.Window>;
+    windowsUpdate: (_windowId: number) => Promise<void>;
     removeTab: (_tabId: number) => Promise<void>;
 };
+
+/** Name of the Web Lock that the running app tab holds. */
+const APP_LOCK = "kontenmanager-app";
+/**
+ * How long a starting tab waits for the lock. A reloaded page or a duplicate
+ * that was just closed needs a moment to release it.
+ */
+const APP_LOCK_WAIT_MS = 3000;
 
 /**
  * Picks which of several app tabs survives: the lowest tab id, always.
@@ -133,6 +141,51 @@ export async function ensureSingleAppTab(adapter: SingleTabGuardAdapter): Promis
         log("ENTRYPOINTS singleTabGuard: check failed, proceeding to mount", err, "warn");
         return true;
     }
+}
+
+/**
+ * Takes the lock that only one running app tab can hold, and keeps it until
+ * the page goes away.
+ *
+ * Runs after {@link ensureSingleAppTab} and catches what that check cannot
+ * see: Firefox for Android may leave open tabs out of `tabs.query`. The lock
+ * does not tell which tab holds it, so this tab can neither focus nor close it.
+ *
+ * @param locks - Replaceable for tests.
+ * @param waitMs - Replaceable for tests.
+ * @returns `false` if another app tab is running and this one must not mount;
+ *   `true` otherwise, also when the lock check itself fails.
+ */
+export function acquireAppLock(
+    locks: Pick<LockManager, "request"> | undefined = globalThis.navigator?.locks,
+    waitMs: number = APP_LOCK_WAIT_MS
+): Promise<boolean> {
+    if (!locks) return Promise.resolve(true);
+
+    return new Promise((resolve) => {
+        const timeout = new AbortController();
+        const timer = setTimeout(() => timeout.abort(), waitMs);
+
+        const holdUntilPageEnds = (): Promise<never> => {
+            clearTimeout(timer);
+            resolve(true);
+            return new Promise<never>(() => undefined);
+        };
+
+        Promise.resolve()
+            .then(() => locks.request(APP_LOCK, {signal: timeout.signal}, holdUntilPageEnds))
+            .catch((err: unknown) => {
+                clearTimeout(timer);
+                if (timeout.signal.aborted) {
+                    log("ENTRYPOINTS singleTabGuard: another app tab holds the lock", null, "warn");
+                    resolve(false);
+                    return;
+                }
+                // Never block the app from starting over a failed check.
+                log("ENTRYPOINTS singleTabGuard: lock check failed, proceeding to mount", err, "warn");
+                resolve(true);
+            });
+    });
 }
 
 /**

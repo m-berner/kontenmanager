@@ -6,6 +6,7 @@
 
 import {describe, expect, it, vi} from "vitest";
 import {
+    acquireAppLock,
     ensureSingleAppTab,
     reloadWhenRestoredFromCache,
     type SingleTabGuardAdapter
@@ -171,6 +172,38 @@ describe("ensureSingleAppTab", () => {
         const result = await ensureSingleAppTab(adapter);
 
         expect(result).toBe(false);
+    });
+});
+
+describe("acquireAppLock", () => {
+    /** Grants one request at a time, like the browser's exclusive locks. */
+    const makeLocks = () => {
+        let held = false;
+        const request = (_name: string, options: LockOptions, callback: () => Promise<unknown>) => {
+            if (!held) {
+                held = true;
+                return callback();
+            }
+            return new Promise((_resolve, reject) => {
+                options.signal?.addEventListener("abort", () => reject(options.signal?.reason));
+            });
+        };
+        return {request} as unknown as Pick<LockManager, "request">;
+    };
+
+    it("lets the first tab start and refuses a second one while the first runs", async () => {
+        const locks = makeLocks();
+
+        await expect(acquireAppLock(locks, 10)).resolves.toBe(true);
+        await expect(acquireAppLock(locks, 10)).resolves.toBe(false);
+    });
+
+    it("lets the app start when the lock check itself fails", async () => {
+        const locks = {
+            request: vi.fn().mockRejectedValue(new Error("not allowed"))
+        } as unknown as Pick<LockManager, "request">;
+
+        await expect(acquireAppLock(locks, 10)).resolves.toBe(true);
     });
 });
 

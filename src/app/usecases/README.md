@@ -159,6 +159,10 @@ App Context Bootstrap (app.ts → AppIndex.vue)
     │   ├─ another app tab already open → focus it, close this tab, STOP (nothing below runs)
     │   └─ this tab is the sole/surviving one → continue
     │
+    ├─ acquireAppLock()
+    │   ├─ another app tab holds the lock → show "already open", STOP
+    │   └─ lock taken → continue
+    │
     ├─ PHASE 1 — Storage
     │   ├─ storageAdapter.getStorage()  [reads browser.storage.local]
     │   └─ settingsStore.init(data)

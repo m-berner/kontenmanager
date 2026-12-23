@@ -125,6 +125,21 @@ describe("useExportDatabaseDialogController", () => {
         expect(declined.recordExport).not.toHaveBeenCalled();
     });
 
+    // Firefox for Android: only the user knows whether the file was saved.
+    it.each([[true, 1], [false, 0]])(
+        "run() records an unconfirmed export only if the user says it was saved (%s)",
+        async (saved, times) => {
+            const {controller, services, writeBufferToFile, recordExport} = makeController();
+            writeBufferToFile.mockResolvedValueOnce("unconfirmed");
+            services.alertAdapter.feedbackConfirm.mockResolvedValueOnce(saved);
+
+            await controller.run();
+
+            expect(services.alertAdapter.feedbackConfirm).toHaveBeenCalledTimes(1);
+            expect(recordExport).toHaveBeenCalledTimes(times);
+        }
+    );
+
     it("run() still succeeds when recording the export time fails", async () => {
         const {controller, recordExport, writeBufferToFile} = makeController();
         recordExport.mockRejectedValueOnce(new Error("quota"));

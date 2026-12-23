@@ -134,6 +134,9 @@ right now.
    writable) throws `USE_BROWSER.J`, so a file that was never written is not recorded as a
    backup (§6). A cancel from the downloads panel (`USER_CANCELED`), and a download still
    unfinished after 10 minutes, give `false` like a canceled "Save as" dialog.
+   Firefox for Android does not support the downloads API. There a link starts the download
+   and the result is `"unconfirmed"`; `input.confirmWritten` then asks the user whether the
+   file was saved, and "No" counts as canceled.
 
 The `settings` part of the file holds the theme, the default currency, the quote service, the page
 sizes and the lists of exchange rates, indexes, materials and stock exchanges, under their storage

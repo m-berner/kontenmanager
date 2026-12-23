@@ -26,6 +26,8 @@ const INTERRUPTED: EventTypes = "interrupted";
  * terminal download state. See `writeBufferToFile`.
  */
 const MAX_DOWNLOAD_LIFETIME_MS = 10 * 60 * 1000;
+/** How long the blob URL of a link download stays alive. See `downloadViaLink`. */
+const LINK_DOWNLOAD_LIFETIME_MS = 60 * 1000;
 
 /** How an export download ended, as `downloads.onChanged` reports it. */
 type DownloadEnd =
@@ -370,16 +372,19 @@ async function tabsUpdate(tabId: number): Promise<browser.tabs.Tab> {
 }
 
 /**
- * Brings a specific window into focus.
+ * Brings a specific window into focus. Does nothing on Firefox for Android,
+ * which has no `windows` API and only one window.
  *
  * @param windowId - ID of the window to focus.
  * @throws {AppError} If the browser API call fails.
  */
 async function windowsUpdate(
     windowId: number
-): Promise<browser.windows.Window> {
+): Promise<void> {
+    if ((browser as { windows?: unknown }).windows === undefined) return;
+
     try {
-        return await browser.windows.update(windowId, {
+        await browser.windows.update(windowId, {
             focused: true
         });
     } catch (err) {
@@ -393,8 +398,38 @@ async function windowsUpdate(
 }
 
 /**
+ * Whether this is Firefox for Android. A failed check counts as desktop.
+ */
+async function isAndroid(): Promise<boolean> {
+    try {
+        return (await browser.runtime.getPlatformInfo()).os === "android";
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Starts a download by clicking a temporary link. The page is not told how
+ * the download ends, so the blob URL is released after a fixed time.
+ */
+function downloadViaLink(blobUrl: string, filename: string): void {
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = filename;
+    link.style.display = "none";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), LINK_DOWNLOAD_LIFETIME_MS);
+}
+
+/**
  * Downloads a string buffer as a JSON file via the browser downloads API,
  * and revokes the object URL once the download ends.
+ *
+ * Firefox for Android does not support that API, although `browser.downloads`
+ * can exist there. So the platform decides, not the presence of the API: on
+ * Android a link starts the download, and the result is `"unconfirmed"`.
  *
  * Resolves only when the download has finished, not when it starts, so a
  * download that fails (disk full, folder not writable) is never recorded as
@@ -404,14 +439,15 @@ async function windowsUpdate(
  * @param filename - The target filename.
  * @returns `true` once the file has been written; `false` if the user canceled
  *   the "Save as" dialog or the download, or if the download never finished
- *   within {@link MAX_DOWNLOAD_LIFETIME_MS} (not known to be written).
+ *   within {@link MAX_DOWNLOAD_LIFETIME_MS} (not known to be written);
+ *   `"unconfirmed"` if the download was started but its end cannot be seen.
  * @throws {AppError} If the filename is empty, the browser API call fails, or
  *   the download is interrupted for any reason other than a user cancel.
  */
 async function writeBufferToFile(
     buffer: string,
     filename: string
-): Promise<boolean> {
+): Promise<boolean | "unconfirmed"> {
     if (!filename || filename.trim() === "") {
         throw appError(
             ERROR_DEFINITIONS.USE_BROWSER.I.CODE,
@@ -421,7 +457,13 @@ async function writeBufferToFile(
     }
 
     const blob = new Blob([buffer], {type: "application/json"});
+    const android = await isAndroid();
     const blobUrl = URL.createObjectURL(blob);
+
+    if (android) {
+        downloadViaLink(blobUrl, filename);
+        return "unconfirmed";
+    }
 
     // The listener is registered BEFORE starting the download: a small backup on a fast disk can
     // finish before `downloads.download()` resolves. Missing that would leak the blob URL, which holds

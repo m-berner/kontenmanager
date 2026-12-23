@@ -100,8 +100,11 @@
         "largeFileTitle": "Daten Export",
         "continue": "Daten exportieren",
         "cancel": "Abbrechen",
+        "saved": "Ja, gespeichert",
+        "notSaved": "Nein",
         "text": "Eine Sicherungsdatei mit Namen {filename} wird im Herunterladen Verzeichnis des Browsers erstellt.",
         "messages": {
+          "confirmSaved": "Wurde die Sicherungsdatei {filename} gespeichert? Der Browser meldet das auf diesem Gerät nicht.",
           "estimatedSize": "Sicherungsdatei ({size} KB) wurde erstellt",
           "toBig": "Die Sicherungsdatei ist sehr groß ({size} KB). Trotzdem exportieren?"
         }

@@ -59,6 +59,26 @@ export function useExportDatabaseDialogController(input: {
     }, 60_000);
     onUnmounted(() => clearInterval(filenameRefreshTimer));
 
+    // `alerts.confirm()` REJECTS rather than resolving false when a confirmation is
+    // already open, and that rejection means "not confirmed", as in
+    // `useMenu.confirmDestructive`. Only that rejection is absorbed; a sink that could
+    // not present the confirmation at all still propagates.
+    async function askUser(
+        title: string,
+        message: string,
+        confirm: {confirmText: string; cancelText: string; type: "warning" | "info"}
+    ): Promise<boolean> {
+        try {
+            return !!(await input.services.alertAdapter.feedbackConfirm?.(title, [message], {confirm}));
+        } catch (err) {
+            if (isConfirmDialogBusyError(err)) {
+                log("COMPOSABLES useExportDialog: a confirmation is already open", err, "warn");
+                return false;
+            }
+            throw err;
+        }
+    }
+
     async function run(): Promise<void> {
         const exportFilename = buildFilename();
 
@@ -80,35 +100,28 @@ export function useExportDatabaseDialogController(input: {
                         })
                     );
                 },
-                confirmLargeFile: async (estimatedSizeKb) => {
-                    // `alerts.confirm()` REJECTS rather than resolving false when a confirmation is
-                    // already open, and that rejection means "not confirmed", as in
-                    // `useMenu.confirmDestructive`. Only that rejection is absorbed; a sink that could
-                    // not present the confirmation at all still propagates.
-                    try {
-                        return !!(await input.services.alertAdapter.feedbackConfirm?.(
-                            input.t("components.dialogs.exportDatabase.largeFileTitle"),
-                            [
-                                input.t("components.dialogs.exportDatabase.messages.toBig", {
-                                    size: estimatedSizeKb.toFixed(2)
-                                })
-                            ],
-                            {
-                                confirm: {
-                                    confirmText: input.t("components.dialogs.exportDatabase.continue"),
-                                    cancelText: input.t("components.dialogs.exportDatabase.cancel"),
-                                    type: "warning"
-                                }
-                            }
-                        ));
-                    } catch (err) {
-                        if (isConfirmDialogBusyError(err)) {
-                            log("COMPOSABLES useExportDialog: a confirmation is already open", err, "warn");
-                            return false;
-                        }
-                        throw err;
+                confirmLargeFile: (estimatedSizeKb) => askUser(
+                    input.t("components.dialogs.exportDatabase.largeFileTitle"),
+                    input.t("components.dialogs.exportDatabase.messages.toBig", {
+                        size: estimatedSizeKb.toFixed(2)
+                    }),
+                    {
+                        confirmText: input.t("components.dialogs.exportDatabase.continue"),
+                        cancelText: input.t("components.dialogs.exportDatabase.cancel"),
+                        type: "warning"
                     }
-                }
+                ),
+                confirmWritten: (writtenFilename) => askUser(
+                    input.t("components.dialogs.exportDatabase.title"),
+                    input.t("components.dialogs.exportDatabase.messages.confirmSaved", {
+                        filename: writtenFilename
+                    }),
+                    {
+                        confirmText: input.t("components.dialogs.exportDatabase.saved"),
+                        cancelText: input.t("components.dialogs.exportDatabase.notSaved"),
+                        type: "info"
+                    }
+                )
             }
         );
 

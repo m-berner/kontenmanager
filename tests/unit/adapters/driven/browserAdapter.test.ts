@@ -158,6 +158,44 @@ describe("browserAdapter.writeBufferToFile", () => {
     });
 });
 
+describe("browserAdapter on Firefox for Android", () => {
+    afterEach(() => {
+        delete (globalThis as unknown as { browser?: unknown }).browser;
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    it("downloads through a link, even though browser.downloads exists", async () => {
+        vi.useFakeTimers();
+        const download = vi.fn();
+        (globalThis as unknown as { browser: unknown }).browser = {
+            runtime: {getPlatformInfo: vi.fn().mockResolvedValue({os: "android"})},
+            downloads: {download}
+        };
+        vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock-url");
+        const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+        const clicked: Array<[string, string]> = [];
+        vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+            clicked.push([this.href, this.download]);
+        });
+
+        await expect(createBrowserAdapter().writeBufferToFile("{}", "backup.json")).resolves.toBe("unconfirmed");
+
+        expect(clicked).toEqual([["blob:mock-url", "backup.json"]]);
+        expect(download).not.toHaveBeenCalled();
+        expect(document.querySelector("a[download]")).toBeNull();
+        expect(revoke).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(60 * 1000);
+        expect(revoke).toHaveBeenCalledWith("blob:mock-url");
+    });
+
+    it("skips focusing a window when there is no windows API", async () => {
+        (globalThis as unknown as { browser: unknown }).browser = {};
+
+        await expect(createBrowserAdapter().windowsUpdate(1)).resolves.toBeUndefined();
+    });
+});
+
 describe("browserAdapter host permissions", () => {
     const ECB = "https://www.ecb.europa.eu/*";
     const FX = "https://fx-rate.net/*";

@@ -30,7 +30,7 @@ async function exportFile(settings: StorageDataType): Promise<string> {
             importExportAdapter,
             runtime: {resetTeleport: vi.fn(), clearStocksPages: vi.fn()}
         },
-        {filename: "b.json", settings, confirmLargeFile: vi.fn(), notifyEstimatedSize: vi.fn()}
+        {filename: "b.json", settings, confirmLargeFile: vi.fn(), notifyEstimatedSize: vi.fn(), confirmWritten: vi.fn()}
     );
     return writeBufferToFile.mock.calls[0][0] as string;
 }

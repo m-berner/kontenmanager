@@ -61,5 +61,11 @@
   },
   "xx_startup_failed_retry": {
     "message": "Erneut versuchen"
+  },
+  "xx_already_open_title": {
+    "message": "KontenManager ist bereits geöffnet"
+  },
+  "xx_already_open_message": {
+    "message": "KontenManager läuft schon in einem anderen Tab. Bitte dort weiterarbeiten oder den anderen Tab schließen und es erneut versuchen."
   }
 }

@@ -92,8 +92,10 @@ export interface BrowserPort {
     /**
      * Resolves `true` once the download has completed, `false` when the user
      * canceled it (or it never finished); throws when it was interrupted.
+     * Resolves `"unconfirmed"` when the browser cannot tell how the download
+     * ended (Firefox for Android): then only the user knows.
      */
-    writeBufferToFile: (_buffer: string, _filename: string) => Promise<boolean>;
+    writeBufferToFile: (_buffer: string, _filename: string) => Promise<boolean | "unconfirmed">;
 }
 
 export interface DatabaseAccountsPort {
