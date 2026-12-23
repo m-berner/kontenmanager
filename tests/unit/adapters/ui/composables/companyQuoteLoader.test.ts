@@ -54,6 +54,8 @@ function createHarness(
         );
     const runtime = {
         stocksPage: 1,
+        isExternalDataPending: false,
+        isStockClaimed: vi.fn((_stockId: number) => true),
         isStockFresh: vi.fn((_stockId: number, _maxAgeMs: number) => false),
         beginDownload: vi.fn(),
         endDownload: vi.fn(),
@@ -249,7 +251,6 @@ describe("createCompanyQuoteLoader", () => {
         }
 
         it("does nothing before the view has rendered anything", async () => {
-            // Boot's Phase 3 writes the divisors before the view mounts.
             const h = createHarness();
 
             await h.loader.onDivisorsChanged();
@@ -299,6 +300,27 @@ describe("createCompanyQuoteLoader", () => {
 
             expect(h.loadOnlineData).not.toHaveBeenCalled();
             expect(h.reportError).not.toHaveBeenCalled();
+        });
+
+        // The quotes are still waiting for the rates and are converted with the new ones.
+        it("does not fetch again after the first load of the rates", async () => {
+            const h = await withRenderedRows();
+            h.runtime.isExternalDataPending = true;
+
+            await h.loader.onDivisorsChanged();
+
+            expect(h.events).toEqual([]);
+        });
+
+        it("does fetch again after it when the waiting quotes were discarded", async () => {
+            const h = await withRenderedRows();
+            h.runtime.isExternalDataPending = true;
+            h.runtime.isStockClaimed.mockReturnValue(false);
+
+            void h.loader.onDivisorsChanged();
+            await flush();
+
+            expect(h.events).toEqual(["refresh:3,4"]);
         });
 
         it("reports a failed refresh under its own context and still sweeps", async () => {

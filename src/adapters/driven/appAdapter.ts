@@ -22,6 +22,9 @@ import type {Service as DatabaseAdapter} from "@/adapters/driven/database/databa
 import type {FetchAdapter} from "@/adapters/driven/fetchAdapter";
 import type {storageAdapter} from "@/adapters/driven/storageAdapter";
 
+/** What `initializeApp` reports; the fetches follow later, see `getStatus`. */
+type StartupStatus = Pick<AppStatus, "storage" | "db">;
+
 export type AppAdapter = ReturnType<typeof createAppAdapter>;
 
 export type AppAdapterDeps = {
@@ -34,7 +37,7 @@ export type AppStores = {
     records: {
         init: (_storesDB: RecordsDbData, _messages: Record<string, string>, _removeAccounts?: boolean) => Promise<void>;
         /**
-         * Read by Phase 3 to resolve the display currency, which decides which
+         * Read by `fetchExternalData` to resolve the display currency, which decides which
          * FX pairs are worth fetching. Safe to read there: Phase 2 has already
          * run `records.init`, so the accounts are loaded.
          */
@@ -85,7 +88,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     const fetch = fetchAdapter;
 
     // Cached result of the last initializeApp call, used by getStatus.
-    let lastStatusSnapshot: AppStatus | undefined;
+    let lastStatusSnapshot: StartupStatus | undefined;
     /**
      * Whether `browser.storage.local` has been read successfully at least once:
      * what `getStatus` reports as `storage: "ok"`. Not inferred from
@@ -109,18 +112,17 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     /**
      * Creates a default status object with error states
      */
-    function createDefaultStatus(): AppStatus {
+    function createDefaultStatus(): StartupStatus {
         return {
             storage: "error",
-            db: "error",
-            fetch: noFetch()
+            db: "error"
         };
     }
 
     /**
      * Handles the abort scenario by marking remaining steps as aborted
      */
-    function handleAbort(status: AppStatus): AppStatus {
+    function handleAbort(status: StartupStatus): StartupStatus {
         status.storage = status.storage === "error" ? "aborted" : status.storage;
         status.db = "aborted";
         return status;
@@ -151,8 +153,8 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     async function executePhase(
         phaseName: string,
         phaseFunction: () => Promise<void>,
-        status: AppStatus,
-        statusKey: keyof Pick<AppStatus, "storage" | "db">,
+        status: StartupStatus,
+        statusKey: keyof StartupStatus,
         signal?: AbortSignal
     ): Promise<void> {
         const tStart = performance.now();
@@ -624,8 +626,10 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     }
 
     /**
-     * Step 3: Fetch external data (non-critical, fails gracefully).
-     * Fetches exchange rates, stock indexes, and material prices in parallel.
+     * Fetches exchange rates, stock indexes, and material prices in parallel
+     * (non-critical, fails gracefully). Runs after `initializeApp`, while the
+     * app is already in use: on a network that does not answer, this takes
+     * until the requests time out. `externalDataLoader.ts` owns the call.
      *
      * @param stores - App store instances whose runtime state is updated.
      * @param signal - An optional abort signal.
@@ -728,9 +732,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     }
 
     /**
-     * Initialize the application by loading data from storage, database, and external APIs.
-     * Critical operations (storage, database) will throw on failure unless aborted.
-     * Non-critical operations (exchange rates, indexes, materials) fail gracefully.
+     * Initialize the application by loading data from storage and database, both
+     * critical: a failure throws unless aborted. Does not touch the network, so
+     * the app starts with its local data whatever the network does.
      *
      * @param stores - App store instances used throughout initialization.
      * @param translations - Translation object for initializing records.
@@ -742,7 +746,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         stores: AppStores,
         translations: Record<string, string>,
         signal?: AbortSignal
-    ): Promise<AppStatus> {
+    ): Promise<StartupStatus> {
         const tAppStart = performance.now();
         log("SERVICES app", {phase: "initializeApp", event: "start"});
 
@@ -779,16 +783,6 @@ export function createAppAdapter(deps: AppAdapterDeps) {
                 "db",
                 signal
             );
-
-            if (signal?.aborted) {
-                lastStatusSnapshot = status;
-                return status;
-            }
-
-            // Step 3: Fetch external data (non-critical - fails gracefully)
-            const tFetchStart = performance.now();
-            status.fetch = await fetchExternalData(stores, signal);
-            logPhaseDuration("fetchExternalData", tFetchStart);
 
             logPhaseDuration("initializeApp", tAppStart);
             lastStatusSnapshot = status;
@@ -863,6 +857,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     return {
         getStatus,
         initializeApp,
+        fetchExternalData,
         refreshExchangeRates
     };
 }

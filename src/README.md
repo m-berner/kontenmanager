@@ -257,18 +257,21 @@ adapters/ui/entrypoints/app.ts
         │
         └─ AppIndex.vue  onBeforeMount
                │
-               └─ appAdapter.initializeApp(stores, translations, signal)
-                      │
-                      ├─ Phase 1 — Storage
-                      │     storageAdapter.getStorage()
-                      │     settingsStore.init(storageData)
-                      │
-                      ├─ Phase 2 — Database
-                      │     databaseAdapter.connect()
-                      │     databaseAdapter.getAccountRecords(activeAccountId)
-                      │     recordsStore.init(dbData, translations)
-                      │
-                      └─ Phase 3 — External data (non-critical, allSettled)
+               ├─ appAdapter.initializeApp(stores, translations, signal)
+               │      │
+               │      ├─ Phase 1 — Storage
+               │      │     storageAdapter.getStorage()
+               │      │     settingsStore.init(storageData)
+               │      │
+               │      └─ Phase 2 — Database
+               │            databaseAdapter.connect()
+               │            databaseAdapter.getAccountRecords(activeAccountId)
+               │            recordsStore.init(dbData, translations)
+               │
+               ├─ isInitialized = true   ← the app is shown
+               │
+               └─ externalDataLoader.loadAll() → appAdapter.fetchExternalData()
+                      (in the background, non-critical, allSettled)
                             fetchAdapter.fetchExchangesData()
                             fetchAdapter.fetchIndexData()
                             fetchAdapter.fetchMaterialData()
@@ -278,7 +281,10 @@ adapters/ui/entrypoints/app.ts
 
 - Phases run sequentially. Storage must succeed before the database is opened; the database must be ready before records
   are loaded.
-- Phase 3 uses `Promise.allSettled`, so a failed network request does not prevent the app from rendering.
+- The app does not wait for the network. Exchange rates and market data load after it is shown
+  (`composables/externalDataLoader.ts`), because on a network that never answers they take until the requests time
+  out. Meanwhile `runtime.isExternalDataPending` is true: quotes wait for the rates before they are converted, and
+  the degraded-fetch banner stays hidden. A changed currency, provider or selection starts a running load over.
 - An `AbortController` is created in `AppIndex` and canceled in `onUnmounted`, so in-flight requests are aborted on
   navigation.
 - A spinner is shown until `isInitialized` becomes `true`.
@@ -545,7 +551,7 @@ went offline, and Finanzen.Net (`fnet`), whose Akamai bot protection answered th
 
 `none` is a first-class, user-selectable option (it appears in `ServiceSelector` like any other), which is also
 what the E2E suite selects so tests never hit the real network for quotes. It suppresses the per-stock
-requests (quotes and dates) only — startup Phase 3 (exchanges / indexes / commodities) does not consult `settings.service`, which is why
+requests (quotes and dates) only — a page starts with the default provider, so the first load of exchanges / indexes / commodities runs before a test can select `none`, which is why
 E2E tests additionally block external requests at the network layer (see `tests/README.md`).
 
 The active provider is stored in `settings.service`. The fetch service routes requests to the correct provider and falls
@@ -626,18 +632,18 @@ watch(() => settings.activeAccountId, () => runtime.clearStocksPages())
 watch(() => settings.stocksPerPage,   () => runtime.clearStocksPages())
 
 // Both of these need more than invalidation — see §12.1. They share one
-// refreshRates() (and its abort controller): whichever fires last wins.
+// onRatesOutdated() (and its abort controller): whichever fires last wins.
 watch(displayCurrency, async () => {
-    if (!isInitialized.value) return          // boot's Phase 3 owns the first fetch
-    await refreshRates()
+    if (!isInitialized.value) return          // the first load follows
+    await externalData.onRatesOutdated()
 })
 watch(() => settings.service, async () => {
     fetchAdapter.clearCache?.()
-    if (isInitialized.value) await refreshRates()
-    else runtime.clearStocksPages()
+    runtime.clearStocksPages()
+    if (isInitialized.value) await externalData.onRatesOutdated()
 })
 
-// refreshRates(): await appAdapter.refreshExchangeRates(...), which clears
+// onRatesOutdated(): await appAdapter.refreshExchangeRates(...), which clears
 // the stocks pages itself, in the same synchronous step as each divisor write.
 ```
 
@@ -694,7 +700,7 @@ All three consumers read that one function, so the conversion target and the pri
   ~13 `n(value, "currency")` call sites stay correct without knowing about any of this.
 
 **The divisors must be re-fetched when the display currency changes, not only at boot.** `runtime.curUsd`/`curEur` are
-written by `fetchExternalData`, which is Phase 3 of `initializeApp` and runs once at mount — so the pairs it fetches
+written by `fetchExternalData`, which runs once after the app is shown — so the pairs it fetches
 come from whichever currency was active *then*, and the self-pair is seeded to `1`. Switching to an account with the
 other `cCurrency` therefore left one divisor a stale rate and the other a `1` that no longer applied, and a EUR-quoted
 stock displayed its EUR price verbatim as USD (or the mirror image). Silently: the only guard downstream is
@@ -729,9 +735,9 @@ the conversion target and the printed symbol cannot drift apart. Three details a
   store-wide counter that is never reset, so an in-flight load's number can match neither the missing entry nor any
   later re-claim, and its write-back is discarded). It only **invalidates freshness markers**, though — see the
   correction below for what actually repaints an already-mounted `CompanyContent`.
-- The watcher is gated on `isInitialized`, because Phase 2 loading the accounts is itself a currency change and Phase 3
-  already reads the post-Phase-2 value.
-- The `settings.service` watcher shares this same `refreshRates()` (and its abort controller) rather than only
+- The watcher is gated on `isInitialized`, because Phase 2 loading the accounts is itself a currency change and the first
+  load already reads the value after it. While that load is running, a change starts it over.
+- The `settings.service` watcher shares this same `onRatesOutdated()` (and its abort controller) rather than only
   invalidating caches: `"none"` is a selectable provider, and both FX writers skip entirely while it's active, so
   switching to a real provider needs the same re-fetch the currency watcher gets, not just a cache bust.
 

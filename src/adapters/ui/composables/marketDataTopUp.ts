@@ -8,7 +8,7 @@
  * Fetches the info-bar values (exchange rates, indexes, materials) that are
  * selected in the settings but have no value in the runtime store yet.
  *
- * The app tab fills these maps once, at boot (`appAdapter.fetchExternalData`).
+ * The app tab fills these maps once, after the start (`appAdapter.fetchExternalData`).
  * The selection, though, is edited on the options page, which is a separate
  * extension context with its own Pinia: the app tab receives the new
  * `settings.*` arrays through `storage.onChanged`, but nothing fetched their

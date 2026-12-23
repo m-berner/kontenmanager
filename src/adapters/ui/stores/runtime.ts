@@ -76,6 +76,13 @@ export const useRuntimeStore = defineStore("runtime", function () {
      */
     const baseRatesFallback = ref<BaseRatesFallback | null>(null);
 
+    /**
+     * True during the first load of exchange rates and market data, which runs
+     * while the app is already in use (`externalDataLoader.ts`). Quotes wait for
+     * it before they are converted, and the degraded-fetch banner stays hidden.
+     */
+    const isExternalDataPending = ref<boolean>(false);
+
     /** Current page index for stocks pagination. */
     const stocksPage = ref<number>(1);
 
@@ -173,6 +180,11 @@ export const useRuntimeStore = defineStore("runtime", function () {
         return stockClaims.value.get(stockId) === generation;
     }
 
+    /** Returns whether some fetch has claimed `stockId` since the last `clearStocksPages`. */
+    function isStockClaimed(stockId: number): boolean {
+        return stockClaims.value.has(stockId);
+    }
+
     /**
      * Forgets every quote's freshness and every claim. Clearing the claims
      * rather than bumping them in place still discards each in-flight fetch's
@@ -237,6 +249,7 @@ export const useRuntimeStore = defineStore("runtime", function () {
         curEur,
         baseRatesOk,
         baseRatesFallback,
+        isExternalDataPending,
         dialogName,
         dialogOk,
         dialogVisibility,
@@ -259,6 +272,7 @@ export const useRuntimeStore = defineStore("runtime", function () {
         isStockFresh,
         claimStocks,
         isStockClaimCurrent,
+        isStockClaimed,
         setCurrentView
     };
 });

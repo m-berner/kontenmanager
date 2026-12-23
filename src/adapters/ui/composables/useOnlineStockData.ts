@@ -4,6 +4,8 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
+import {watch} from "vue";
+
 import {CURRENCIES, DATE} from "@/domain/constants";
 import {resolveDisplayCurrency} from "@/domain/logic";
 import type {NumberStringPair, OnlineStorageData, StockItem} from "@/domain/types";
@@ -138,6 +140,22 @@ export function useOnlineStockData(t: TFunction) {
         return divisors;
     }
 
+    /** Resolves once the first load of the exchange rates has ended, or `signal` aborts. */
+    function exchangeRatesSettled(signal?: AbortSignal): Promise<void> {
+        return new Promise((resolve) => {
+            if (!runtime.isExternalDataPending || signal?.aborted) return resolve();
+            const done = (): void => {
+                stop();
+                signal?.removeEventListener("abort", done);
+                resolve();
+            };
+            const stop = watch(() => runtime.isExternalDataPending, (pending) => {
+                if (!pending) done();
+            }, {flush: "sync"});
+            signal?.addEventListener("abort", done);
+        });
+    }
+
     async function loadOnlineData(
         page: number,
         options?: { signal?: AbortSignal; stockIds?: number[] }
@@ -266,6 +284,10 @@ export function useOnlineStockData(t: TFunction) {
             // one was showing the alert; the write-back below re-checks each
             // stock, so it cannot clobber that newer call's fresher data.
         }
+
+        // The quotes are here, but right after the start the rates to convert
+        // them with may not be: a USD price would be shown as if it were EUR.
+        await exchangeRatesSettled(options?.signal);
 
         const datesToPersist: StockItem[] = [];
 

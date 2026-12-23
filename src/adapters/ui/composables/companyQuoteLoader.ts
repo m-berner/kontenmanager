@@ -32,7 +32,9 @@ type OnlineLoad = (
 export interface CompanyQuoteLoaderDeps {
     runtime: QuoteRefreshRuntime & {
         readonly stocksPage: number;
+        readonly isExternalDataPending: boolean;
         isStockFresh: (_stockId: number, _maxAgeMs: number) => boolean;
+        isStockClaimed: (_stockId: number) => boolean;
     };
     /** `portfolio.active`, the table's rows in default order. */
     getActiveItems: () => StockItem[];
@@ -241,12 +243,17 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
      * why that trigger is needed at all.
      *
      * Gated the same way `onCurrentItems` gates its own re-fetch: only once the
-     * view has already loaded something. Boot's Phase 3 (and any FX refresh
-     * before the component ever mounted) writes these divisors too, and must
-     * not trigger a fetch before there is anything rendered to refresh.
+     * view has already loaded something: there must be something rendered to
+     * refresh.
+     *
+     * The first load of the rates needs no re-fetch either. The quotes fetched
+     * meanwhile are still waiting for it and are converted with the new
+     * divisors, unless a clear (an edited account currency, a new provider)
+     * took their claims, in which case they will be discarded.
      */
     const onDivisorsChanged = async (): Promise<void> => {
         if (!hasLoadedOnce || renderedStockIds.length === 0) return;
+        if (runtime.isExternalDataPending && renderedStockIds.every(runtime.isStockClaimed)) return;
 
         const signal = await refreshVisible(renderedStockIds, "curUsdCurEurWatcher");
         // Every other holding page still carries quotes converted with the old

@@ -118,6 +118,7 @@ convention the code did not follow.
 - `companyQuoteLoader.ts`: createCompanyQuoteLoader, toStockIds, CompanyQuoteLoaderDeps
 - `companyViewGuard.ts`: watchCompanyViewGuard
 - `currencyParsing.ts`: getSeparators, parseCurrency
+- `externalDataLoader.ts`: createExternalDataLoader, ExternalDataLoaderDeps
 - `holdingSweep.ts`: planHoldingSweep, HoldingSweepRequest
 - `marketDataTopUp.ts`: fetchMissingMarketData, MarketDataTopUpDeps
 - `stockQuoteRefresh.ts`: refreshStockQuote, refreshQuoteIfIsinChanged, QuoteRefreshDeps, QuoteRefreshRuntime

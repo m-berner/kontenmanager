@@ -7,7 +7,7 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-  - **Status:** I1 to I5 and I7 to I9 are fixed, one commit each. I10 to I13 are open.
+  - **Status:** I1 to I5, I7 to I9 and I13 are fixed, one commit each. I10 to I12 are open.
     I13 was found while fixing I8.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
@@ -36,7 +36,7 @@ are fixed.
 | I10 | Medium | Small  | Releases      | A new version number per build, and a git tag per release          |
 | I11 | Low    | Large  | Dependencies  | Plan the move to Vuetify 4 and TypeScript 7                        |
 | I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code                 |
-| I13 | Medium | Small  | Startup       | Show the data before the exchange rates have loaded                |
+| I13 | Medium | Small  | Startup       | Show the data before the exchange rates have loaded (**fixed**)    |
 
 ## Details
 
@@ -175,8 +175,14 @@ the loading circle for 60 seconds, although all accounts and bookings are stored
 **Where:** `fetchExternalData` in `appAdapter.ts`, awaited by `initializeApp`; the 30 seconds are
 `TIMEOUT_MS` in `httpClient.ts`.
 
-**Suggestion:** show the app once the database has been read and load the rest in the background, or
-at least use a shorter timeout during the start.
+**Fixed:** the app appears as soon as the database has been read. Exchange rates, indexes and materials
+follow in the background.
+
+- Stock quotes wait for the exchange rates, so that no US dollar price is shown as if it were in euros.
+- The message about missing market data appears only after the background load has ended.
+- If the currency, the quote service or the selection changes meanwhile, the load starts over.
+- `npm run test:extension` now uses a network that never answers. The app starts in under 3 seconds
+  there; the previous build fails this test.
 
 ## Ideas for new features
 

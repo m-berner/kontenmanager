@@ -9,9 +9,9 @@ Everything below lives in the single file [`harness.ts`](harness.ts).
   `build:dev`'s `EXTENSIONS_DIR` override lands it — see the function's own doc comment for why it's not directly
   at the repo root.
 - `blockExternalRequests(page, baseUrl)`: aborts every request not served by the local static server. **Must be
-  called before `page.goto`** in any test that boots the app — app boot's Phase 3 external-data fetches ignore
-  `sService` entirely and hit the real network unconditionally, so without this every `header.v-app-bar` wait is
-  effectively an internet-connectivity test (see the function's doc comment, and `tests/README.md`'s "App boot
+  called before `page.goto`** in any test that boots the app — right after the start the app
+  loads rates and market data from real external sites, before a test can set `sService` to `"none"`
+  (see the function's doc comment, and `tests/README.md`'s "App boot
   must never touch the real network" section, for the full story).
 - `startStaticServer(rootDir)`: serves a built extension folder over plain HTTP so a normal Playwright page can
   load `app.html` like any other static site. Returns `{baseUrl, close}`.

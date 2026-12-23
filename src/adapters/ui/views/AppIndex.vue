@@ -24,6 +24,7 @@ import {useAdapters} from "@/adapters/context";
 import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
 import UndoSnackbar from "@/adapters/ui/components/UndoSnackbar.vue";
 import {watchCompanyViewGuard} from "@/adapters/ui/composables/companyViewGuard";
+import {createExternalDataLoader} from "@/adapters/ui/composables/externalDataLoader";
 import {fetchMissingMarketData} from "@/adapters/ui/composables/marketDataTopUp";
 import {useHostPermissions} from "@/adapters/ui/composables/useHostPermissions";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
@@ -57,33 +58,30 @@ const hostPermissions = useHostPermissions({
 // fires because the rendered row set changed and knows exactly which rows those
 // are. See the note at that end for the race that made this the rule.
 //
-// `service`'s own FX-refresh half is registered further down, alongside
-// `refreshRates` and the `displayCurrency` watcher it shares an abort
-// controller with — see the comment there for why a provider change needs
+// `service`'s own FX-refresh half is registered further down, alongside the
+// `displayCurrency` watcher it shares an abort controller with — see the comment there for why a provider change needs
 // more than cache invalidation.
 watch(() => settings.activeAccountId, () => runtime.clearStocksPages());
 watch(() => settings.stocksPerPage, () => runtime.clearStocksPages());
 
 const isInitialized = ref(false);
 
+// Exchange rates and market data, loaded after the app is shown.
+const stores = {records, settings, runtime};
+const externalData = createExternalDataLoader({
+  runtime,
+  fetchAll: (signal) => appAdapter.fetchExternalData(stores, signal),
+  refreshRates: (signal) => appAdapter.refreshExchangeRates(stores, signal),
+  fetchMissing: (signal) => fetchMissingMarketData({settings, runtime, fetchAdapter}, signal)
+});
+
 // The info-bar selection is edited on the options page (a separate context).
-// The boot fetch covers only what was selected at boot, so fetch whatever is
+// The first load covers only what was selected then, so fetch whatever is
 // selected now but has no value — see marketDataTopUp.ts.
-let marketDataController: AbortController | null = null;
 watch(
     () => [settings.exchanges.join(","), settings.indexes.join(","), settings.materials.join(",")].join("|"),
     async () => {
-      if (!isInitialized.value) return;
-      marketDataController?.abort();
-      const controller = new AbortController();
-      marketDataController = controller;
-      try {
-        await fetchMissingMarketData({settings, runtime, fetchAdapter}, controller.signal);
-      } catch (err) {
-        log("VIEWS AppIndex: fetching newly selected market data failed", err, "warn");
-      } finally {
-        if (marketDataController === controller) marketDataController = null;
-      }
+      if (isInitialized.value) await externalData.onSelectionChanged();
     }
 );
 
@@ -111,8 +109,8 @@ const isRetrying = ref(false);
 // `databaseAdapter.isConnected()` is not reactive, so a later disconnect shows
 // only when another dependency re-triggers this computed.
 const degradedFetch = computed((): string[] => {
-  if (!isInitialized.value) return [];
-  const status = appAdapter.getStatus({records, settings, runtime});
+  if (!isInitialized.value || runtime.isExternalDataPending) return [];
+  const status = appAdapter.getStatus(stores);
   return Object.entries(status.fetch)
       .filter(([, ok]) => !ok)
       .map(([name]) => name);
@@ -148,43 +146,6 @@ const displayCurrency = computed(() => resolveDisplayCurrency(
     settings.currency
 ));
 
-let ratesController: AbortController | null = null;
-
-/**
- * Re-fetches the FX rates; `refreshExchangeRates` invalidates the quote cache
- * itself, so the next render (and `CompanyContent`'s divisor watcher) picks
- * them up.
- *
- * Shared by the `displayCurrency` and `settings.service` watchers below, one
- * abort controller for both: whichever of the two fires most recently wins,
- * and an in-flight fetch a newer trigger supersedes is simply discarded
- * rather than racing its write-back against the newer one's.
- *
- * Does not call `clearStocksPages()` after the await: by then
- * `CompanyContent`'s divisor watcher has started its re-fetch, and a clear
- * would discard it. `refreshExchangeRates` clears in the same step as each
- * divisor write instead.
- */
-async function refreshRates(): Promise<void> {
-  ratesController?.abort();
-  const rates = new AbortController();
-  ratesController = rates;
-
-  try {
-    await appAdapter.refreshExchangeRates(
-        {records, settings, runtime},
-        rates.signal
-    );
-  } catch (err) {
-    // Non-critical, exactly like Phase 3 at boot: the app is fully usable with
-    // stale-or-absent rates, and `resolveBaseExchangePairs` has already reset
-    // both divisors to 1, so nothing converts with the previous currency's rate.
-    log("VIEWS AppIndex: refreshing exchange rates failed", err, "warn");
-  } finally {
-    if (ratesController === rates) ratesController = null;
-  }
-}
-
 /**
  * Re-fetches the FX rates whenever the display currency changes, so the
  * divisors every quote is converted by belong to the currency on screen.
@@ -195,10 +156,10 @@ async function refreshRates(): Promise<void> {
  * active.
  */
 watch(displayCurrency, async () => {
-  // Boot owns the first fetch: loading the accounts in Phase 2 already changes
-  // `displayCurrency`, and Phase 3 fetches for the resolved currency.
+  // Loading the accounts at startup already changes `displayCurrency`; the
+  // first load follows and fetches for the resolved currency.
   if (!isInitialized.value) return;
-  await refreshRates();
+  await externalData.onRatesOutdated();
 });
 
 /**
@@ -210,18 +171,15 @@ watch(displayCurrency, async () => {
  * provider. Switching from it to a real provider must therefore fetch the
  * divisors, or quotes would show unconverted.
  *
- * Only calls `refreshRates` once initialized, matching the `displayCurrency`
- * watcher's own guard: `settings.service` is assigned during boot's
- * `settings.load()`, which fires this watcher before Phase 3 has run, and
- * `refreshRates` would otherwise race Phase 3's own fetch.
+ * Only fetches once initialized, like the `displayCurrency` watcher:
+ * `settings.service` is assigned during startup, before the first load.
  */
 watch(() => settings.service, async () => {
   fetchAdapter.clearCache?.();
-  if (isInitialized.value) {
-    await refreshRates();
-  } else {
-    runtime.clearStocksPages();
-  }
+  // At once: a quote still loading comes from the previous provider.
+  // `refreshExchangeRates` clears again with each divisor write.
+  runtime.clearStocksPages();
+  if (isInitialized.value) await externalData.onRatesOutdated();
 });
 
 function versionMismatchOf(err: unknown): "newer" | "older" | null {
@@ -239,7 +197,7 @@ const runInitialization = async (): Promise<void> => {
   try {
     controller = new AbortController();
     const status = await appAdapter.initializeApp(
-        {records, settings, runtime},
+        stores,
         {
           title: t("mixed.smImportOnly.title"),
           message: t("mixed.smImportOnly.message")
@@ -267,6 +225,7 @@ const runInitialization = async (): Promise<void> => {
     );
 
     isInitialized.value = true;
+    void externalData.loadAll();
     void hostPermissions.check();
     void remindToBackUp();
   } catch (err) {
@@ -324,8 +283,7 @@ onUnmounted(() => {
   if (controller) {
     controller.abort();
   }
-  ratesController?.abort();
-  marketDataController?.abort();
+  externalData.dispose();
 });
 
 log("VIEWS AppIndex: setup", window.location.href, "info");

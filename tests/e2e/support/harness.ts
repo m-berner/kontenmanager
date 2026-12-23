@@ -25,19 +25,11 @@ export function getBuildDir(): string {
 /**
  * Fails every request that isn't served by the local static server.
  *
- * App boot's Phase 3 (`fetchExchangesData`/`fetchIndexData`/`fetchMaterialData`)
- * always hits real external sites — unlike the per-stock quote fetches, none of
- * the three consults `sService`, so setting it to `"none"` does not suppress
- * them, and tests only set it *after* boot anyway. `AppIndex.vue` renders the
- * header bars under `v-if="isInitialized"`, and `isInitialized` flips only once
- * `initializeApp` has awaited that phase, so without this the time-to-header is
- * real network latency and every test that waits for `header.v-app-bar` is
- * effectively an internet-connectivity test.
- *
- * Aborting instead lets Phase 3's `Promise.allSettled` reject immediately and
- * boot finish in milliseconds. Nothing in the e2e suite asserts on exchange/
- * index/material values, and company-lookup-by-ISIN tests type the company and
- * symbol in by hand rather than relying on the fetch.
+ * Right after the start the app loads exchange rates, indexes and commodities
+ * from real external sites, and tests can set `sService` to `"none"` only
+ * afterward. Aborting makes these requests fail at once, so no test depends on
+ * the internet. Nothing in the e2e suite asserts on their values, and
+ * company-lookup-by-ISIN tests type the company and symbol in by hand.
  *
  * Must be called before `page.goto`.
  */

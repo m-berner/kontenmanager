@@ -17,7 +17,7 @@ function createStores(overrides: {
     return {
         records: {
             init: vi.fn().mockResolvedValue(undefined),
-            // Phase 3 reads this to resolve the display currency, which decides
+            // fetchExternalData reads this to resolve the display currency, which decides
             // which FX pairs it asks for. Defaults to a EUR account so the
             // existing expectations (base pair "EURUSD") still describe the
             // same scenario they did when the currency came from the locale.
@@ -100,10 +100,25 @@ describe("appAdapter", () => {
         });
     });
 
+    /** The whole start as AppIndex runs it: the local data, then the external data. */
+    async function start(stores: ReturnType<typeof createStores>, translations: Record<string, string>, signal?: AbortSignal) {
+        const status = await adapter.initializeApp(stores as any, translations, signal);
+        return {...status, fetch: await adapter.fetchExternalData(stores as any, signal)};
+    }
+
+    it("reads the local data without waiting for the network", async () => {
+        const never = () => new Promise<never>(() => undefined);
+        fetchAdapterDep.fetchExchangesData.mockImplementation(never);
+        fetchAdapterDep.fetchIndexData.mockImplementation(never);
+
+        expect(await adapter.initializeApp(createStores() as any, {})).toEqual({storage: "ok", db: "ok"});
+        expect(fetchAdapterDep.fetchExchangesData).not.toHaveBeenCalled();
+    });
+
     it("runs all three phases successfully and populates runtime market data", async () => {
         const stores = createStores();
 
-        const status = await adapter.initializeApp(stores, {});
+        const status = await start(stores, {});
 
         expect(status).toEqual({
             storage: "ok",
@@ -135,7 +150,7 @@ describe("appAdapter", () => {
                 async (id: number) => id === 3 ? own : withAccounts(3, 4)
             );
 
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
 
             expect(stores.settings.activeAccountId).toBe(3);
             expect(mockSetStorage).toHaveBeenCalledWith(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 3);
@@ -148,7 +163,7 @@ describe("appAdapter", () => {
             databaseAdapterDep.getAccountRecords.mockResolvedValue(withAccounts(3));
             mockSetStorage.mockRejectedValue(new Error("quota"));
 
-            const status = await adapter.initializeApp(stores, {});
+            const status = await start(stores, {});
 
             expect(status.db).toBe("ok");
             expect(stores.settings.activeAccountId).toBe(3);
@@ -159,7 +174,7 @@ describe("appAdapter", () => {
                 const stores = createStores({settings: {activeAccountId: 9}});
                 databaseAdapterDep.getAccountRecords.mockResolvedValue(accounts);
 
-                await adapter.initializeApp(stores, {});
+                await start(stores, {});
 
                 expect(stores.settings.activeAccountId).toBe(9);
             }
@@ -173,7 +188,7 @@ describe("appAdapter", () => {
         // settings.exchanges defaults to ["EURUSD"], which for a de-DE install
         // IS the base USD pair — so the base and info calls used to request the
         // same URL, concurrently and without any in-flight cache sharing.
-        return adapter.initializeApp(createStores(), {}).then(() => {
+        return start(createStores(), {}).then(() => {
             const calls = fetchAdapterDep.fetchExchangesData.mock.calls;
             expect(calls).toHaveLength(2);
 
@@ -187,7 +202,7 @@ describe("appAdapter", () => {
     it("still fetches configured exchanges that the base pair does not cover", async () => {
         const stores = createStores({settings: {exchanges: ["EURUSD", "EURGBP"]}});
 
-        await adapter.initializeApp(stores, {});
+        await start(stores, {});
 
         const calls = fetchAdapterDep.fetchExchangesData.mock.calls;
         expect(calls[0][0]).toEqual(["EURUSD"]);
@@ -208,7 +223,7 @@ describe("appAdapter", () => {
             codes.filter((key) => key !== "EURUSD").map((key) => ({key, value: 0.95})));
         const stores = createStores({settings: {exchanges: ["EURUSD", "EURCHF"]}});
 
-        await adapter.initializeApp(stores, {});
+        await start(stores, {});
 
         expect(stores.runtime.curUsd).toBe(1);
         expect(stores.runtime.infoExchanges.size).toBe(1);
@@ -227,7 +242,7 @@ describe("appAdapter", () => {
     it("getStatus() treats an info list configured empty as ok, not degraded", async () => {
         const stores = createStores({settings: {exchanges: [], indexes: [], materials: []}});
 
-        await adapter.initializeApp(stores, {});
+        await start(stores, {});
 
         expect(stores.runtime.infoExchanges.size).toBe(0);
         expect(stores.runtime.baseRatesOk).toBe(true);
@@ -245,7 +260,7 @@ describe("appAdapter", () => {
         mockGetStorage.mockRejectedValueOnce(new Error("storage unavailable"));
         const stores = createStores();
 
-        await expect(adapter.initializeApp(stores, {})).rejects.toThrow();
+        await expect(start(stores, {})).rejects.toThrow();
         expect(databaseAdapterDep.connect).not.toHaveBeenCalled();
     });
 
@@ -253,7 +268,7 @@ describe("appAdapter", () => {
         databaseAdapterDep.connect.mockRejectedValueOnce(new Error("db down"));
         const stores = createStores();
 
-        await expect(adapter.initializeApp(stores, {})).rejects.toThrow();
+        await expect(start(stores, {})).rejects.toThrow();
         expect(fetchAdapterDep.fetchExchangesData).not.toHaveBeenCalled();
     });
 
@@ -265,7 +280,7 @@ describe("appAdapter", () => {
     ])("passes a %s-database error through unwrapped", async (_kind, code) => {
         databaseAdapterDep.connect.mockRejectedValueOnce(appError(code, ERROR_CATEGORY.DATABASE, false));
 
-        await expect(adapter.initializeApp(createStores(), {})).rejects.toMatchObject({code});
+        await expect(start(createStores(), {})).rejects.toMatchObject({code});
     });
 
     // The "no currency could be derived" case is gone along with the derivation.
@@ -283,7 +298,7 @@ describe("appAdapter", () => {
             settings: {currency: "EUR"}
         });
 
-        await adapter.initializeApp(stores, {});
+        await start(stores, {});
 
         const calls = fetchAdapterDep.fetchExchangesData.mock.calls;
         // Base list is USD-relative: USDUSD is the self-pair and dropped, so only
@@ -298,13 +313,13 @@ describe("appAdapter", () => {
             settings: {activeAccountId: -1, currency: "USD"}
         });
 
-        await adapter.initializeApp(stores, {});
+        await start(stores, {});
 
         expect(fetchAdapterDep.fetchExchangesData.mock.calls[0][0]).toEqual(["USDEUR"]);
     });
 
     // `curUsd`/`curEur` are the divisors every quote is converted by, and they
-    // used to have exactly one writer: Phase 3, reachable only from
+    // used to have exactly one writer: fetchExternalData, then part of
     // initializeApp, which runs once at mount. The pairs it fetches come from
     // the currency active AT BOOT and the self-pair is seeded to 1 — so
     // switching to an account with the other cCurrency left one divisor a stale
@@ -319,7 +334,7 @@ describe("appAdapter", () => {
 
         it("saves each successfully fetched base rate with its fetch time", async () => {
             const before = Date.now();
-            await adapter.initializeApp(createStores(), {});
+            await start(createStores(), {});
 
             expect(mockSetStorage).toHaveBeenCalledTimes(1);
             const [key, saved] = mockSetStorage.mock.calls[0];
@@ -334,7 +349,7 @@ describe("appAdapter", () => {
             failEurUsd();
             const stores = createStores();
 
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
 
             expect(stores.runtime.curUsd).toBe(1.08);
             // Shown in the InfoBar too, as the ECB fallback is.
@@ -351,7 +366,7 @@ describe("appAdapter", () => {
             failEurUsd();
             const stores = createStores();
 
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
 
             expect(stores.runtime.curUsd).toBe(1);
             expect(stores.runtime.baseRatesFallback).toBeNull();
@@ -362,14 +377,14 @@ describe("appAdapter", () => {
             failEurUsd();
             const stores = createStores();
 
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
 
             expect(stores.runtime.curUsd).toBe(1);
         });
 
         it("falls back to a rate fetched earlier in the same session, and clears the date once a fetch succeeds", async () => {
             const stores = createStores();
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
             expect(stores.runtime.curUsd).toBe(1.1);
 
             fetchAdapterDep.fetchExchangesData.mockRejectedValueOnce(new Error("offline"));
@@ -386,7 +401,7 @@ describe("appAdapter", () => {
             const ECB_DATE = Date.UTC(2026, 11, 18);
 
             it("are not requested when fx-rate.net delivered every base pair", async () => {
-                await adapter.initializeApp(createStores(), {});
+                await start(createStores(), {});
 
                 expect(fetchAdapterDep.fetchEcbExchangeRates).not.toHaveBeenCalled();
             });
@@ -402,7 +417,7 @@ describe("appAdapter", () => {
                 });
                 const stores = createStores();
 
-                await adapter.initializeApp(stores, {});
+                await start(stores, {});
 
                 expect(fetchAdapterDep.fetchEcbExchangeRates).toHaveBeenCalledWith(["EURUSD"], expect.anything());
                 expect(stores.runtime.curUsd).toBe(1.0704);
@@ -419,7 +434,7 @@ describe("appAdapter", () => {
                 failEurUsd();
                 const stores = createStores();
 
-                await adapter.initializeApp(stores, {});
+                await start(stores, {});
 
                 expect(fetchAdapterDep.fetchEcbExchangeRates).toHaveBeenCalledTimes(1);
                 expect(stores.runtime.curUsd).toBe(1.08);
@@ -428,7 +443,7 @@ describe("appAdapter", () => {
 
             it("are used on a refresh, with the divisors written before the quote cache is cleared", async () => {
                 const stores = createStores();
-                await adapter.initializeApp(stores, {});
+                await start(stores, {});
                 stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
                 stores.settings.activeAccountId = 2;
                 fetchAdapterDep.fetchExchangesData.mockRejectedValueOnce(new Error("offline"));
@@ -453,7 +468,7 @@ describe("appAdapter", () => {
             mockSetStorage.mockRejectedValue(new Error("quota exceeded"));
             const stores = createStores();
 
-            const status = await adapter.initializeApp(stores, {});
+            const status = await start(stores, {});
 
             expect(status.fetch.exchanges).toBe(true);
             expect(stores.runtime.curUsd).toBe(1.1);
@@ -464,7 +479,7 @@ describe("appAdapter", () => {
         it("re-fetches the pairs for the CURRENT display currency, not the boot one", async () => {
             const stores = createStores();
 
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
             expect(fetchAdapterDep.fetchExchangesData.mock.calls[0][0]).toEqual(["EURUSD"]);
             expect(stores.runtime.curUsd).toBe(1.1);
             expect(stores.runtime.curEur).toBe(1);
@@ -487,7 +502,7 @@ describe("appAdapter", () => {
 
         it("resets both divisors to 1 when the fetch fails, rather than keeping the previous currency's rate", async () => {
             const stores = createStores();
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
             expect(stores.runtime.curUsd).toBe(1.1);
 
             stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
@@ -512,7 +527,7 @@ describe("appAdapter", () => {
         // clear wiped that fetch's stock claims, discarding its write-back.
         it("clears the quote cache right after writing the new divisors, inside the call", async () => {
             const stores = createStores();
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
             stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
             stores.settings.activeAccountId = 2;
             const divisorsAtClear: number[] = [];
@@ -533,7 +548,7 @@ describe("appAdapter", () => {
         // visible rows would keep the old quotes with nothing re-triggering.
         it("does not clear the quote cache a second time when the fetch leaves the divisors unchanged", async () => {
             const stores = createStores();
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
             stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
             stores.settings.activeAccountId = 2;
             stores.runtime.clearStocksPages = vi.fn();
@@ -555,7 +570,7 @@ describe("appAdapter", () => {
 
         it("does not re-fetch indexes or materials, which are currency-independent", async () => {
             const stores = createStores();
-            await adapter.initializeApp(stores, {});
+            await start(stores, {});
             fetchAdapterDep.fetchIndexData.mockClear();
             fetchAdapterDep.fetchMaterialData.mockClear();
 
@@ -597,7 +612,7 @@ describe("appAdapter", () => {
         controller.abort();
         const stores = createStores();
 
-        const status = await adapter.initializeApp(stores, {}, controller.signal);
+        const status = await start(stores, {}, controller.signal);
 
         expect(status).toEqual({
             storage: "aborted",
@@ -611,7 +626,7 @@ describe("appAdapter", () => {
     it("skips all external fetch calls when the selected provider is 'none', while storage/db still succeed", async () => {
         const stores = createStores({settings: {service: "none"}});
 
-        const status = await adapter.initializeApp(stores, {});
+        const status = await start(stores, {});
 
         expect(status.storage).toBe("ok");
         expect(status.db).toBe("ok");
@@ -623,7 +638,7 @@ describe("appAdapter", () => {
         fetchAdapterDep.fetchMaterialData.mockRejectedValueOnce(new Error("materials down"));
         const stores = createStores();
 
-        const status = await adapter.initializeApp(stores, {});
+        const status = await start(stores, {});
 
         expect(status.fetch.materials).toBe(false);
         expect(status.fetch.indexes).toBe(true);
@@ -640,7 +655,7 @@ describe("appAdapter", () => {
     it("getStatus() reflects a disconnect that happened after a successful boot", async () => {
         const stores = createStores();
         databaseAdapterDep.isConnected.mockReturnValue(true);
-        const bootStatus = await adapter.initializeApp(stores, {});
+        const bootStatus = await start(stores, {});
         expect(bootStatus.db).toBe("ok");
 
         databaseAdapterDep.isConnected.mockReturnValue(false);
@@ -657,7 +672,7 @@ describe("appAdapter", () => {
         const controller = new AbortController();
         controller.abort();
 
-        const bootStatus = await adapter.initializeApp(stores, {}, controller.signal);
+        const bootStatus = await start(stores, {}, controller.signal);
         expect(bootStatus.db).toBe("aborted");
 
         databaseAdapterDep.isConnected.mockReturnValue(false);
@@ -687,7 +702,7 @@ describe("appAdapter", () => {
     // flag, so a disconnected DB claimed storage was broken too.
     it("getStatus() reports a db error without claiming storage also failed", async () => {
         const stores = createStores();
-        await adapter.initializeApp(stores, {title: "t", message: "m"});
+        await start(stores, {title: "t", message: "m"});
         databaseAdapterDep.isConnected.mockReturnValue(false);
 
         const status = adapter.getStatus(stores);
@@ -706,7 +721,7 @@ describe("appAdapter", () => {
         // extension — or had just deleted their last account — had storage
         // working perfectly and was told `storage: "error"`.
         const stores = createStores({settings: {activeAccountId: -1}});
-        await adapter.initializeApp(stores, {title: "t", message: "m"});
+        await start(stores, {title: "t", message: "m"});
 
         expect(adapter.getStatus(stores).storage).toBe("ok");
     });
@@ -718,7 +733,7 @@ describe("appAdapter", () => {
         const stores = createStores();
 
         await expect(
-            adapter.initializeApp(stores, {title: "t", message: "m"})
+            start(stores, {title: "t", message: "m"})
         ).rejects.toThrow();
 
         expect(adapter.getStatus(stores).storage).toBe("error");

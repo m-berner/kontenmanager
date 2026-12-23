@@ -136,17 +136,13 @@ Shared setup used by every spec file, imported via relative path (`./support/har
 `blockExternalRequests(page, baseUrl)` (`support/harness.ts`) aborts every request not served by the local
 static server, and **must be called before `page.goto`** in any test that boots the app.
 
-This is not just about speed. App boot's Phase 3 (`fetchExchangesData` / `fetchIndexData` /
-`fetchMaterialData`) hits real external sites unconditionally — none of the three consults `sService` (the
-stock-quote provider setting), and none has a `"none"` option of its own, so setting `sService` to `"none"` does not
-suppress them, and tests only set it *after* boot anyway. `AppIndex.vue`
-renders the header bars behind `v-if="isInitialized"`, which flips only once `initializeApp` has awaited that
-phase. Without the block, time-to-header is real network latency and every `header.v-app-bar` wait is
-effectively an internet-connectivity test.
+Right after the start, the app loads exchange rates, indexes and commodities (`fetchExternalData`) from real
+external sites; tests can set `sService` to `"none"` only afterward. The header no longer waits for them, but the
+"market data unavailable" banner appears when they have ended, and must not depend on real sites.
 
 `happy-path.spec.ts` used to live in its own `playwright.happy-path.config.js` with `workers: 1` because of
-this: it failed only when run after the main suite, which was misattributed to browser-launch contention. It
-was the network dependency. With the block in place the separate config was unnecessary and has been removed —
+this: the header still waited for these sites then, so it failed at times, which was misattributed to
+browser-launch contention. With the block in place the separate config was unnecessary and has been removed —
 all specs now run under `playwright.config.js`.
 
 ## Extension Test (`tests/extension`)
@@ -158,8 +154,9 @@ and starts afresh when it comes back from the back/forward cache.
 
 - Run `npm run build:prod` first. `EXTENSION_XPI` selects another `.xpi`, `FIREFOX_BIN` another Firefox.
 - `firefox.ts` starts Firefox headless with a temporary profile, which it deletes afterward, and controls it over
-  Marionette, the remote protocol built into Firefox. Your own Firefox and profiles are not touched, and no website
-  is contacted.
+  Marionette, the remote protocol built into Firefox. Your own Firefox and profiles are not touched.
+- No website is contacted: every request goes to a proxy that never answers. So the test also fails if the start
+  waits for the network.
 
 ## Live Tests (`tests/live`)
 

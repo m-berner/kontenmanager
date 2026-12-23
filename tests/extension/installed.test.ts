@@ -24,7 +24,7 @@ const ID = "kontenmanager@gmx.de";
 const XPI = resolve(process.env.EXTENSION_XPI ?? "releases/firefox/kontenmanager@gmx.de.xpi");
 
 const APP_PAGE = "/adapters/ui/entrypoints/app.html";
-const WAIT = {timeout: 30_000, interval: 100};
+const WAIT = {timeout: 15_000, interval: 100};
 
 /** Lets the scripts below find the app's tabs. */
 const APP_TABS = `
@@ -46,7 +46,11 @@ const tabs = () => firefox.run<{ all: number; app: number; appShown: boolean }>(
     return {all: gBrowser.tabs.length, app: appTabs().length, appShown: gBrowser.selectedTab === appTabs()[0]};
 `);
 
-/** Fails until the app has started: the header appears only after the database has been read. */
+/**
+ * Fails until the app has started: the header appears once the database has been
+ * read. The network never answers (see firefox.ts), and the app's requests time
+ * out after 30 seconds, so this also fails if the start waits for them.
+ */
 const expectAppStarted = () => vi.waitFor(async () => {
     const started = await firefox.runInPage<boolean>(APP_PAGE, `
         return document.readyState === "complete" && document.querySelector("header.v-app-bar") !== null;
@@ -66,7 +70,7 @@ describe("installed extension", () => {
 
     afterAll(() => firefox?.quit());
 
-    it("opens and starts the app with the toolbar button", async () => {
+    it("opens and starts the app with the toolbar button, without waiting for the network", async () => {
         await clickToolbarButton();
         await vi.waitFor(async () => expect(await tabs()).toMatchObject({app: 1, appShown: true}), WAIT);
         await expectAppStarted();

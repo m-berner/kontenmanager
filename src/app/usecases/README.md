@@ -176,7 +176,9 @@ App Context Bootstrap (app.ts → AppIndex.vue)
     │       ├─ populates accountsStore, bookingsStore, stocksStore, bookingTypesStore
     │       └─ merges INDEXED_DB.STORE.STOCK_MEMORY defaults (online-only fields)
     │
-    └─ PHASE 3 — External Data  [Promise.allSettled — non-blocking]
+    ├─ isInitialized = true          [the app is shown]
+    │
+    └─ External data, in the background  [externalDataLoader.loadAll, Promise.allSettled]
         ├─ fetchAdapter.fetchExchangesData()   → forex rates → runtimeStore
         │   └─ failed base pair → ECB reference rate, then the last fetched rate
         │      (see /src/README.md §12.1)
@@ -188,7 +190,8 @@ App Context Bootstrap (app.ts → AppIndex.vue)
 
 - Loading spinner while phases 1 & 2 run
 - App renders with home view once `isInitialized = true`
-- InfoBar shows forex / index data once phase 3 resolves (gracefully absent on failure)
+- InfoBar shows forex / index data once the background load ends (gracefully absent on failure); quotes appear
+  after it too, since they are converted with its rates
 
 ---
 
@@ -822,7 +825,7 @@ cache is also invalidated so stale data from the old provider is discarded.
 
 If the change is away from `"none"` — a first-class, user-selectable "service disabled" option —
 `AppIndex.vue`'s `settings.service` watcher also re-fetches the FX exchange rates, sharing one
-`refreshRates()` (and its abort controller) with the `displayCurrency` watcher that re-fetches
+`onRatesOutdated()` (and its abort controller) with the `displayCurrency` watcher that re-fetches
 them on an account switch or currency edit (`src/README.md` §12.1). Both FX writers (boot's
 `fetchExternalData`, and `refreshExchangeRates` here) skip entirely while `"none"` is selected, so
 without this the divisors a non-EUR/target-currency quote is converted by would still be whatever
@@ -1138,7 +1141,7 @@ settingsStore.setService(newProvider)
     └─ storageAdapter.setStorage(SERVICE, newProvider)
         └─ AppIndex.vue's watcher on settings.service fires
             ├─ fetchAdapter.clearCache?.()
-            └─ once initialized: refreshRates()
+            └─ once initialized: onRatesOutdated()
                 └─ appAdapter.refreshExchangeRates(...)   [see below — "none" skipped this before;
                                                            clears the stocks pages with each divisor
                                                            write, and on the "none" return]
@@ -1149,7 +1152,7 @@ site — the same applies to `settings.activeAccountId` and `settings.stocksPerP
 those watchers live for the whole session; a route component's would exist only while that route is mounted, which is
 why `CompanyContent`'s duplicate `stocksPerPage` watcher was removed rather than `AppIndex`'s.
 
-Two cases need more than invalidation, and share one `refreshRates()` (one abort controller, so whichever fires most
+Two cases need more than invalidation, and share one `onRatesOutdated()` (one abort controller, so whichever fires most
 recently wins):
 
 - The **display currency** changes — switching accounts, editing the active account's `cCurrency`, or changing

@@ -13,7 +13,7 @@
 import {type ChildProcess, spawn} from "node:child_process";
 import {existsSync} from "node:fs";
 import {mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
-import {createConnection, type Socket} from "node:net";
+import {type AddressInfo, createConnection, createServer, type Socket} from "node:net";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
@@ -22,12 +22,39 @@ const START_TIMEOUT_MS = 60_000;
 
 const PREFS: Record<string, string | number | boolean> = {
     "marionette.port": 0, // any free one; Firefox writes it into the profile
-    // No website is contacted, and none can fail the test. Not a proxy on a
-    // closed port: requests hang there, and the app waits for them to time out.
-    "network.dns.disabled": true,
     "datareporting.policy.dataSubmissionEnabled": false,
     "app.update.enabled": false
 };
+
+/**
+ * A proxy that accepts every connection and never answers. So no website is
+ * contacted, and the app must cope with the worst kind of network: requests
+ * that neither succeed nor fail until they time out. Pages on this computer
+ * bypass a proxy.
+ */
+async function startSilentNetwork(): Promise<{ prefs: Record<string, string | number>; close: () => void }> {
+    const sockets = new Set<Socket>();
+    const server = createServer((socket) => {
+        sockets.add(socket);
+        socket.on("error", () => undefined);
+        socket.on("close", () => sockets.delete(socket));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const {port} = server.address() as AddressInfo;
+    return {
+        prefs: {
+            "network.proxy.type": 1,
+            "network.proxy.http": "127.0.0.1",
+            "network.proxy.http_port": port,
+            "network.proxy.ssl": "127.0.0.1",
+            "network.proxy.ssl_port": port
+        },
+        close: () => {
+            server.close();
+            for (const socket of sockets) socket.destroy();
+        }
+    };
+}
 
 /** The Firefox to use: `FIREFOX_BIN`, or the usual place on this system. */
 function findFirefox(): string {
@@ -118,11 +145,12 @@ async function connect(profile: string, process: ChildProcess): Promise<Socket> 
 
 /** Starts Firefox and installs the .xpi temporarily, as "Load Temporary Add-on" does (it is unsigned). */
 export async function startFirefoxWith(xpi: string): Promise<Firefox> {
+    const network = await startSilentNetwork();
     const binary = findFirefox();
     const profile = await mkdtemp(join(tmpdir(), "kontenmanager-test-"));
     await writeFile(
         join(profile, "user.js"),
-        Object.entries(PREFS).map(([key, value]) => `user_pref("${key}", ${JSON.stringify(value)});\n`).join("")
+        Object.entries({...PREFS, ...network.prefs}).map(([key, value]) => `user_pref("${key}", ${JSON.stringify(value)});\n`).join("")
     );
 
     const child = spawn(
@@ -143,6 +171,7 @@ export async function startFirefoxWith(xpi: string): Promise<Firefox> {
         await client?.send("Marionette:Quit", {flags: ["eForceQuit"]}).catch(() => undefined);
         await Promise.race([exited, sleep(client ? 10_000 : 0)]);
         if (child.exitCode === null) child.kill();
+        network.close();
         await rm(profile, {recursive: true, force: true, maxRetries: 20, retryDelay: 250});
     };
 

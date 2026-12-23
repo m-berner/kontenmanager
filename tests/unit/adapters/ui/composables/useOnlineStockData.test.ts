@@ -250,6 +250,48 @@ describe("useOnlineStockData", () => {
         expect(stocks.items[0].mValue).toBeCloseTo(100, 5);
     });
 
+    describe("while the exchange rates are still loading", () => {
+        const loadUsdQuote = (signal?: AbortSignal) => {
+            const settings = useSettingsStore();
+            settings.activeAccountId = 1;
+            settings.stocksPerPage = 10;
+            useRuntimeStore().isExternalDataPending = true;
+            useStocksStore().items = [createSampleStock({cID: 1, cISIN: "US123", mValue: 0})];
+            fetchMinRateMaxData.mockResolvedValue({
+                data: [{id: 1, isin: "US123", min: "110", rate: "110", max: "110", cur: "USD"}],
+                failedIsins: []
+            });
+            fetchDateData.mockResolvedValue([]);
+            return useOnlineStockData(t).loadOnlineData(1, {signal});
+        };
+        const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+        it("shows no unconverted price, and converts once they are there", async () => {
+            const load = loadUsdQuote();
+            await settle();
+            expect(fetchMinRateMaxData).toHaveBeenCalledTimes(1);
+            expect(useStocksStore().items[0].mValue).toBe(0);
+
+            const runtime = useRuntimeStore();
+            runtime.curUsd = 1.1;
+            runtime.isExternalDataPending = false;
+            await load;
+
+            expect(useStocksStore().items[0].mValue).toBeCloseTo(100, 5);
+        });
+
+        it("stops waiting when it is aborted, and writes nothing", async () => {
+            const controller = new AbortController();
+            const load = loadUsdQuote(controller.signal);
+            await settle();
+
+            controller.abort();
+
+            await expect(load).rejects.toMatchObject({name: "AbortError"});
+            expect(useStocksStore().items[0].mValue).toBe(0);
+        });
+    });
+
     // Only USD and EUR had a divisor: a CAD or GBP quote was shown as if it
     // were already in the account's currency.
     it("loadOnlineData converts other quote currencies with a fetched account-currency rate", async () => {
