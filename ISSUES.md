@@ -159,11 +159,11 @@ The release is tagged `v2026.810`. Every further release gets a tag of its own.
 are available: Vuetify 4 (installed: 3.13) and TypeScript 7 (installed: 6.0). Neither is urgent.
 Vuetify affects every screen, so it should get its own branch and a full e2e run.
 
-**Fixed (Vuetify 4):** the app uses Vuetify 4.4.2, on the branch `vuetify-4`. The screens were compared
+**Fixed (Vuetify 4):** the app uses Vuetify 4.4.2. The screens were compared
 with pictures taken before and after. Three of Vuetify's new defaults were kept: the settings tabs are
 no longer in capital letters, the settings, help and privacy pages are narrower, and lists are
 indented. With a dialog or message open, the browser's Back button now stays on the page. The e2e
-tests still have to be run before the branch is merged.
+tests are green.
 
 **Waiting (TypeScript 7):** tried with 7.1.2. The two tools that check the code cannot use it yet:
 `vue-tsc` 3.4.4 and `typescript-eslint` 8.77.0, both the newest versions, stop with an error. TypeScript
