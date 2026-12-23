@@ -69,7 +69,7 @@ transaction:
 
 ```typescript
 import {useAdapters} from "@/adapters/context";
-import {INDEXED_DB} from "@/constants";
+import {INDEXED_DB} from "@/domain/constants";
 
 const {databaseAdapter, repositories} = useAdapters();
 const accountsRepo = repositories.accounts;
@@ -87,17 +87,21 @@ await databaseAdapter.transactionManager.execute(
 
 ### 3. Health and Maintenance
 
-The system can detect and repair common database issues:
+The health check finds records whose account, stock or booking type is missing:
 
 ```typescript
+import {log} from "@/domain/utils/utils";
 import {useAdapters} from "@/adapters/context";
 
 const {databaseAdapter} = useAdapters();
 const report = await databaseAdapter.healthCheck();
-if (report.issues.length > 0) {
-  await databaseAdapter.repairDatabase();
+for (const issue of report.issues) {
+    log(issue.details, {store: issue.store, count: issue.count}, "warn");
 }
 ```
+
+`databaseAdapter.repairDatabase()` **deletes** the records without an account, and does not ask. Call it only after the
+user has confirmed that, and has a backup.
 
 ## Directory Structure
 
