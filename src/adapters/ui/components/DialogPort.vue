@@ -61,6 +61,7 @@ log("COMPONENTS DialogPort: setup");
             <template v-slot:activator="{ props }">
               <v-btn
                   v-if="runtime.dialogOk"
+                  :aria-label="t('components.dialogs.ok')"
                   :disabled="isLoading"
                   :loading="isLoading"
                   class="ml-auto"
@@ -75,6 +76,7 @@ log("COMPONENTS DialogPort: setup");
           <v-tooltip :text="t('components.dialogs.cancel')" location="bottom">
             <template v-slot:activator="{ props }">
               <v-btn
+                  :aria-label="t('components.dialogs.cancel')"
                   :disabled="isLoading"
                   class="ml-auto"
                   icon="$close"

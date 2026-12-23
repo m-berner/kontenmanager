@@ -65,6 +65,11 @@ describe("plugins/i18n number formats", () => {
         expect(makeI18n("de-DE").global.locale.value).toBe("de-DE");
     });
 
+    it.each(LOCALES)("states %s as the language of the page", (locale) => {
+        makeI18n(locale);
+        expect(document.documentElement.lang).toBe(locale);
+    });
+
     it("defines the same number-format key set for every locale", () => {
         // Regression test: `currencyUSD` used to exist only under de-DE while
         // InfoBar.vue uses it unconditionally, and `fallbackLocale` is "en-US"

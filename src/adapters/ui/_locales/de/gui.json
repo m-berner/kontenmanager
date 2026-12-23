@@ -208,6 +208,8 @@
       "actionFailedTitle": "Aktion fehlgeschlagen"
     },
     "dynamicList": {
+      "add": "Hinzufügen",
+      "remove": "{item} entfernen",
       "errorTitle": "Fehler in der Liste",
       "emptyState": "Noch keine Einträge. Fügen Sie unten einen hinzu.",
       "fallbackLabel": "Fehler",
@@ -216,6 +218,7 @@
       "noRate": "Für dieses Währungspaar wurde kein Kurs gefunden."
     },
     "alertOverlay": {
+      "close": "Schließen",
       "pendingAlerts": "Weitere ausstehende Meldungen: {count}"
     },
     "undoSnackbar": {

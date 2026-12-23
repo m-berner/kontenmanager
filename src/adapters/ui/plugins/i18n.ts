@@ -146,14 +146,19 @@ const i18nConfig = {
 
 /**
  * Creates the global Vue I18n instance configured with supported locales,
- * number/date formats, and a missing-key logger.
+ * number/date formats, and a missing-key logger. Also sets the language of the
+ * page itself.
  */
 export function createI18nPlugin(
     browserAdapter: Pick<BrowserAdapter, "getUserLocale">
 ) {
     const i18nInstance = createI18n(i18nConfig);
     // `.value`, not a bare assignment — see the `legacy` note on `i18nConfig`.
-    i18nInstance.global.locale.value = browserAdapter.getUserLocale();
+    const locale = browserAdapter.getUserLocale();
+    i18nInstance.global.locale.value = locale;
+    // Tells screen readers which language to read the page in; the HTML files
+    // cannot state it, because it follows the browser.
+    document.documentElement.lang = locale;
     log("PLUGINS i18n");
     return i18nInstance;
 }

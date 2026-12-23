@@ -115,6 +115,7 @@ log("COMPONENTS DynamicList: setup");
           hide-details>
         <template v-slot:prepend>
           <v-btn
+              :aria-label="t('components.dynamicList.remove', {item})"
               :disabled="isAdding"
               class="mr-3"
               icon="$close"
@@ -141,6 +142,7 @@ log("COMPONENTS DynamicList: setup");
           type="text">
         <template v-slot:append>
           <v-btn
+              :aria-label="t('components.dynamicList.add')"
               :disabled="!newItem?.trim() || isAdding"
               :loading="isAdding"
               class="ml-3"

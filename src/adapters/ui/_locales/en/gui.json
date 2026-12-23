@@ -208,6 +208,8 @@
       "actionFailedTitle": "Action failed"
     },
     "dynamicList": {
+      "add": "Add",
+      "remove": "Remove {item}",
       "errorTitle": "List error",
       "emptyState": "No items yet. Add one below.",
       "fallbackLabel": "Error",
@@ -216,6 +218,7 @@
       "noRate": "No exchange rate was found for this currency pair."
     },
     "alertOverlay": {
+      "close": "Close",
       "pendingAlerts": "More pending alerts: {count}"
     },
     "undoSnackbar": {

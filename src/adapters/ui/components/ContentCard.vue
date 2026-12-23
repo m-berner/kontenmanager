@@ -113,6 +113,7 @@ log("COMPONENTS ContentCard: setup");
                 v-else
                 :inline="true"
                 :src="section.icon"
+                alt=""
                 height="32"
                 width="32"
             /><span>&nbsp;</span>

@@ -23,7 +23,7 @@
  */
 
 import {type DOMWrapper, flushPromises, mount, type VueWrapper} from "@vue/test-utils";
-import {type Component, defineComponent, h} from "vue";
+import {type Component, defineComponent, h, type Plugin} from "vue";
 import {vi} from "vitest";
 import {createVuetify} from "vuetify";
 import {VLayout, VSelect, VTextField} from "vuetify/components";
@@ -120,6 +120,8 @@ export async function mountWithApp<C extends Component>(
          * component in it with `findComponent` if its `vm` is needed.
          */
         inLayout?: boolean;
+        /** Further plugins, e.g. a router for a component with a `RouterLink`. */
+        plugins?: Plugin[];
     } = {}
 ): Promise<VueWrapper> {
     stubMissingBrowserApis();
@@ -142,7 +144,8 @@ export async function mountWithApp<C extends Component>(
                 pinia,
                 i18n,
                 vuetify,
-                {install: (app) => provideAdapters(app, adapters)}
+                {install: (app) => provideAdapters(app, adapters)},
+                ...(options.plugins ?? [])
             ]
         }
     });

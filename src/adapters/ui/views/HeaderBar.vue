@@ -44,6 +44,7 @@ log("VIEWS HeaderBar: setup");
       <v-tooltip :text="t('views.headerBar.home')" location="top">
         <template v-slot:activator="{ props }">
           <v-app-bar-nav-icon
+              :aria-label="t('views.headerBar.home')"
               color="grey"
               icon="$home"
               size="large"
@@ -61,6 +62,7 @@ log("VIEWS HeaderBar: setup");
       <v-tooltip :text="t('views.headerBar.company')" location="top">
         <template v-slot:activator="{ props }">
           <v-app-bar-nav-icon
+              :aria-label="t('views.headerBar.company')"
               color="grey"
               icon="$showCompany"
               size="large"
@@ -76,6 +78,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.updateQuote')"
             id="updateQuote"
             icon="$reload"
             size="large"
@@ -91,6 +94,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.addStock')"
             id="addStock"
             icon="$addCompany"
             size="large"
@@ -105,6 +109,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.fadeInStock')"
             id="fadeInStock"
             icon="$fadeInCompany"
             size="large"
@@ -120,6 +125,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.addAccount')"
             id="addAccount"
             icon="$addAccount"
             size="large"
@@ -134,6 +140,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.updateAccount')"
             id="updateAccount"
             icon="$updateAccount"
             size="large"
@@ -148,6 +155,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.deleteAccount')"
             id="deleteAccountConfirmation"
             icon="$deleteAccount"
             size="large"
@@ -163,6 +171,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.addBooking')"
             id="addBooking"
             icon="$addBooking"
             size="large"
@@ -178,6 +187,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.addBookingType')"
             id="addBookingType"
             icon="$addBookingType"
             size="large"
@@ -192,6 +202,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.updateBookingType')"
             id="updateBookingType"
             icon="$updateBookingType"
             size="large"
@@ -206,6 +217,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.deleteBookingType')"
             id="deleteBookingType"
             icon="$deleteBookingType"
             size="large"
@@ -221,6 +233,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.exportToFile')"
             id="exportDatabase"
             icon="$exportToFile"
             size="large"
@@ -235,6 +248,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.importDatabase')"
             id="importDatabase"
             icon="$importDatabase"
             size="large"
@@ -250,6 +264,7 @@ log("VIEWS HeaderBar: setup");
         location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.showAccounting')"
             id="showAccounting"
             icon="$showAccounting"
             size="large"
@@ -262,6 +277,7 @@ log("VIEWS HeaderBar: setup");
     <v-tooltip :text="t('views.headerBar.settings')" location="top">
       <template v-slot:activator="{ props }">
         <v-app-bar-nav-icon
+            :aria-label="t('views.headerBar.settings')"
             id="setting"
             color="grey"
             icon="$settings"

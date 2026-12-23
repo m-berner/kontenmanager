@@ -109,6 +109,7 @@ log("COMPONENTS AlertOverlay: setup");
           {{ renderedAlert.message }}
           <template #append>
             <v-btn
+                :aria-label="t('components.alertOverlay.close')"
                 density="compact"
                 icon="$close"
                 variant="text"
