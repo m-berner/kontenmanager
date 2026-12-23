@@ -501,14 +501,10 @@ export const INDEXED_DB = {
                 ID: "cID",
                 ISIN: "cISIN",
                 SYMBOL: "cSymbol",
-                NAME: "cName",
-                COUNT: "cCount",
-                BUY_VALUE: "cBuyValue",
-                BUY_DATE: "cBuyDate",
-                RATE: "cRate",
                 URL: "cURL",
                 MEETING_DAY: "cMeetingDay",
                 QUARTER_DAY: "cQuarterDay",
+                ASK_DATES: "cAskDates",
                 COMPANY: "cCompany",
                 FADE_OUT: "cFadeOut",
                 FIRST_PAGE: "cFirstPage",
@@ -531,13 +527,15 @@ export const INDEXED_DB = {
         }
     },
     // Older data is refused, both a backup on import and a local IndexedDB on
-    // open (2026-12-20): the app has two users, both on 30, so neither the
+    // open (2026-12-20): the app has two users, both on 30 or later, so neither the
     // import nor `migrator.ts` converts older formats any more. A future
     // schema change needs its migration written anew.
     MIN_SUPPORTED_VERSION: 30,
     // 29 added `cCurrency` to accounts; 30 replaced each of the 5 tax/fee
-    // Credit/Debit pairs on a booking with a single signed field.
-    CURRENT_VERSION: 30,
+    // Credit/Debit pairs on a booking with a single signed field; 31
+    // removed six indexes no query used. Records are the same in 30 and 31, so
+    // a schema-30 backup or database needs no conversion.
+    CURRENT_VERSION: 31,
     MAX_FILE_SIZE: 64 * 1024 * 1024
 } as const;
 

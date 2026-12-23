@@ -53,8 +53,6 @@ export interface AccountRepository extends BaseRepository<AccountDb> {
 
 export interface BookingRepository extends BaseRepository<BookingDb> {
     findByAccount: (_accountId: number, _options?: QueryOptions) => Promise<BookingDb[]>;
-    findByDate: (_date: string, _options?: QueryOptions) => Promise<BookingDb[]>;
-    findByBookingType: (_bookingTypeId: number, _options?: QueryOptions) => Promise<BookingDb[]>;
     findByStock: (_stockId: number, _options?: QueryOptions) => Promise<BookingDb[]>;
     deleteByAccount: (_accountId: number, _options?: QueryOptions) => Promise<void>;
     countByAccount: (_accountId: number) => Promise<number>;

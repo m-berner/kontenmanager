@@ -987,7 +987,7 @@ ExportDatabase dialog
     └─ useExportDialog.run()   [returns {filename, dialogText, run}]
         └─ exportDatabaseUsecase(deps)
             ├─ Serialize all stores to JSON:
-            │   { sm: { cVersion, cDBVersion: 30, cEngine: "indexeddb" },
+            │   { sm: { cVersion, cDBVersion: 31, cEngine: "indexeddb" },
             │     accounts: [...], stocks: [...], bookings: [...], bookingTypes: [...] }
             ├─ estimateSizeKb(data); if > 10,000 KB, ask user to confirm
             │   (confirmLargeFile) before proceeding, else just notify the size

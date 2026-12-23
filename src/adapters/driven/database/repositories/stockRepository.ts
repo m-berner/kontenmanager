@@ -16,26 +16,15 @@ import {createBaseRepository} from "./baseRepository";
  * Creates a stock repository instance.
  */
 export function createStockRepository(transactionManager: TransactionManagerContract) {
-    // Deliberately does NOT map `cISIN`/`cSymbol`.
-    //
-    // The `stocks_uk1`/`stocks_uk2` indexes those fields live on are, despite
-    // the `uk` prefix, `{unique: false}` and NOT account-scoped (migrator.ts
-    // `createStores`; real uniqueness lives on the composite `uk3`/`uk4`,
-    // `[cAccountNumberID, cISIN]` / `[cAccountNumberID, cSymbol]`). Mapping
-    // them here advertised a `findBy("cISIN", …)` / `deleteBy("cISIN", …)` that
-    // would silently match — or delete — stocks belonging to EVERY account.
-    //
-    // Nothing called either (only findByAccount/deleteByAccount below are used),
-    // so this removes a latent cross-account leak rather than changing behavior.
-    // `findBy`/`deleteBy` now throw NO_INDEX for these fields, which is the
-    // honest answer: there is no account-scoped single-field index to serve them.
-    // A composite lookup would need the `uk3`/`uk4` key range, not this map.
+    // Deliberately does NOT map `cISIN`/`cSymbol`: they are indexed only
+    // together with the account (`stocks_uk3`/`stocks_uk4`). A lookup by ISIN
+    // alone would match, or delete, stocks of EVERY account. `findBy` and
+    // `deleteBy` throw NO_INDEX for these fields; a composite lookup would need
+    // the `uk3`/`uk4` key range, not this map.
     const base = createBaseRepository<StockDb>(
         INDEXED_DB.STORE.STOCKS.NAME,
         transactionManager,
         new Map([
-            ["cFadeOut", `${INDEXED_DB.STORE.STOCKS.NAME}_k1`],
-            ["cFirstPage", `${INDEXED_DB.STORE.STOCKS.NAME}_k2`],
             ["cAccountNumberID", `${INDEXED_DB.STORE.STOCKS.NAME}_k3`]
         ])
     );

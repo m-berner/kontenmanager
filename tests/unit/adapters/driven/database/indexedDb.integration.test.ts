@@ -9,6 +9,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {createDatabaseAdapter} from "@/adapters/driven/database/databaseAdapter";
 import {INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS} from "@/domain/errors";
+import {validateBackup} from "@/domain/importExport/validator";
 import type {BatchOperationDescriptor} from "@/domain/types";
 import {makeAccountDb, makeBookingDb, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 
@@ -135,6 +136,52 @@ describe("database on a real IndexedDB implementation", () => {
         await expect(db.connect()).rejects.toMatchObject({
             code: ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE
         });
+    });
+
+    it("accepts a schema-30 backup, whose records are the same", () => {
+        const backup = {sm: {cDBVersion: 30}, accounts: [], bookings: [], bookingTypes: [], stocks: []};
+
+        expect(validateBackup(backup)).toMatchObject({isValid: true, version: 30});
+    });
+
+    // Exactly the indexes schema 30 had, as existing users have them.
+    it("upgrades a schema-30 database, dropping only its unused indexes", async () => {
+        const account = makeAccountDb({cID: 1});
+        const stock = makeStockDb({cID: 5, cAccountNumberID: 1});
+        const booking = makeBookingDb({cID: 9, cAccountNumberID: 1, cStockID: 5});
+        const bookingType = makeBookingTypeDb({cID: 1, cAccountNumberID: 1});
+        (await openRaw(30, (raw) => {
+            const create = (name: string, row: unknown, indexes: [string, string | string[], boolean][]) => {
+                const store = raw.createObjectStore(name, {keyPath: "cID", autoIncrement: true});
+                for (const [suffix, keyPath, unique] of indexes) {
+                    store.createIndex(`${name}_${suffix}`, keyPath, {unique});
+                }
+                store.add(row);
+            };
+            create("accounts", account, [["uk1", "cIban", true]]);
+            create("bookings", booking, [
+                ["k1", "cBookDate", false], ["k2", "cBookingTypeID", false],
+                ["k3", "cAccountNumberID", false], ["k4", "cStockID", false]
+            ]);
+            create("bookingTypes", bookingType, [["k1", "cAccountNumberID", false]]);
+            create("stocks", stock, [
+                ["uk1", "cISIN", false], ["uk2", "cSymbol", false],
+                ["uk3", ["cAccountNumberID", "cISIN"], true], ["uk4", ["cAccountNumberID", "cSymbol"], true],
+                ["k1", "cFadeOut", false], ["k2", "cFirstPage", false], ["k3", "cAccountNumberID", false]
+            ]);
+        })).close();
+
+        await db.connect();
+
+        expect(await db.getAccountRecords(1)).toEqual({
+            accountsDB: [account], bookingsDB: [booking], bookingTypesDB: [bookingType], stocksDB: [stock]
+        });
+        expect(await db.getAllRepositories().bookings.findByStock(5)).toEqual([booking]);
+        const raw = await openRaw();
+        const tx = raw.transaction(["bookings", "stocks"]);
+        expect([...tx.objectStore("bookings").indexNames]).toEqual(["bookings_k3", "bookings_k4"]);
+        expect([...tx.objectStore("stocks").indexNames]).toEqual(["stocks_k3", "stocks_uk3", "stocks_uk4"]);
+        raw.close();
     });
 
     it("keeps every record across a version upgrade", async () => {

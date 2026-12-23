@@ -64,19 +64,6 @@ describe("BookingRepository", () => {
         expect(indexMock.getAll).toHaveBeenCalledWith(123);
     });
 
-    it("should find bookings by date", async () => {
-        const bookings = [{cID: 1, cBookDate: "2026-02-01"}];
-        requestMock.result = bookings;
-
-        const promise = repository.findByDate("2026-02-01");
-        requestMock.onsuccess();
-        const result = await promise;
-
-        expect(result).toEqual(bookings);
-        expect(storeMock.index).toHaveBeenCalledWith(`${INDEXED_DB.STORE.BOOKINGS.NAME}_k1`);
-        expect(indexMock.getAll).toHaveBeenCalledWith("2026-02-01");
-    });
-
     it("should delete bookings by account", async () => {
         // Mock IDBKeyRange
         vi.stubGlobal("IDBKeyRange", {

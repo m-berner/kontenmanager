@@ -20,8 +20,6 @@ export function createBookingRepository(transactionManager: TransactionManagerCo
         INDEXED_DB.STORE.BOOKINGS.NAME,
         transactionManager,
         new Map([
-            ["cBookDate", `${INDEXED_DB.STORE.BOOKINGS.NAME}_k1`],
-            ["cBookingTypeID", `${INDEXED_DB.STORE.BOOKINGS.NAME}_k2`],
             ["cAccountNumberID", `${INDEXED_DB.STORE.BOOKINGS.NAME}_k3`],
             ["cStockID", `${INDEXED_DB.STORE.BOOKINGS.NAME}_k4`]
         ])
@@ -39,26 +37,6 @@ export function createBookingRepository(transactionManager: TransactionManagerCo
         options: QueryOptions = {}
     ): Promise<BookingDb[]> {
         return base.findBy("cAccountNumberID", accountId, options);
-    }
-
-    /**
-     * Finds bookings by date
-     */
-    async function findByDate(
-        date: string,
-        options: QueryOptions = {}
-    ): Promise<BookingDb[]> {
-        return base.findBy("cBookDate", date, options);
-    }
-
-    /**
-     * Finds bookings by booking type
-     */
-    async function findByBookingType(
-        bookingTypeId: number,
-        options: QueryOptions = {}
-    ): Promise<BookingDb[]> {
-        return base.findBy("cBookingTypeID", bookingTypeId, options);
     }
 
     /**
@@ -96,8 +74,6 @@ export function createBookingRepository(transactionManager: TransactionManagerCo
         ...base,
         save,
         findByAccount,
-        findByDate,
-        findByBookingType,
         findByStock,
         deleteByAccount,
         countByAccount

@@ -14,6 +14,8 @@ type IndexDefinition = { name: string; keyPath: string | string[]; unique: boole
 
 /**
  * Every store with its indexes: the one definition of the current schema.
+ * `uk` marks a unique index, `k` a plain one. The numbers have gaps because
+ * schema 31 removed the indexes no query used.
  *
  * Changing an entry takes effect for existing databases only together with a
  * higher `INDEXED_DB.CURRENT_VERSION`. Making an index unique aborts the
@@ -31,8 +33,6 @@ const SCHEMA: ReadonlyArray<{ store: string; keyPath: string; indexes: IndexDefi
         store: BOOKINGS.NAME,
         keyPath: BOOKINGS.FIELDS.ID,
         indexes: [
-            {name: `${BOOKINGS.NAME}_k1`, keyPath: BOOKINGS.FIELDS.BOOK_DATE, unique: false},
-            {name: `${BOOKINGS.NAME}_k2`, keyPath: BOOKINGS.FIELDS.BOOKING_TYPE_ID, unique: false},
             {name: `${BOOKINGS.NAME}_k3`, keyPath: BOOKINGS.FIELDS.ACCOUNT_NUMBER_ID, unique: false},
             {name: `${BOOKINGS.NAME}_k4`, keyPath: BOOKINGS.FIELDS.STOCK_ID, unique: false}
         ]
@@ -48,8 +48,6 @@ const SCHEMA: ReadonlyArray<{ store: string; keyPath: string; indexes: IndexDefi
         store: STOCKS.NAME,
         keyPath: STOCKS.FIELDS.ID,
         indexes: [
-            {name: `${STOCKS.NAME}_uk1`, keyPath: STOCKS.FIELDS.ISIN, unique: false},
-            {name: `${STOCKS.NAME}_uk2`, keyPath: STOCKS.FIELDS.SYMBOL, unique: false},
             {
                 name: `${STOCKS.NAME}_uk3`,
                 keyPath: [STOCKS.FIELDS.ACCOUNT_NUMBER_ID, STOCKS.FIELDS.ISIN],
@@ -60,8 +58,6 @@ const SCHEMA: ReadonlyArray<{ store: string; keyPath: string; indexes: IndexDefi
                 keyPath: [STOCKS.FIELDS.ACCOUNT_NUMBER_ID, STOCKS.FIELDS.SYMBOL],
                 unique: true
             },
-            {name: `${STOCKS.NAME}_k1`, keyPath: STOCKS.FIELDS.FADE_OUT, unique: false},
-            {name: `${STOCKS.NAME}_k2`, keyPath: STOCKS.FIELDS.FIRST_PAGE, unique: false},
             {name: `${STOCKS.NAME}_k3`, keyPath: STOCKS.FIELDS.ACCOUNT_NUMBER_ID, unique: false}
         ]
     }
@@ -105,7 +101,7 @@ function applySchema(db: IDBDatabase, tx: IDBTransaction): void {
  *
  * Only the structure changes. There are no data migrations any more (removed 2026-12-20, with the import
  * of older backups): the app has two users, both on schema
- * `INDEXED_DB.CURRENT_VERSION`. A database at an older version is refused
+ * `INDEXED_DB.MIN_SUPPORTED_VERSION` or later. A database at an older version is refused
  * rather than opened with rows in an old shape — throwing here aborts the
  * version-change transaction, so the open fails and the database is left
  * exactly as it was. A brand-new database has `oldVersion` 0.

@@ -62,14 +62,12 @@ describe("migrator: setupDatabase", () => {
         );
         expect(schema[ACCOUNTS.NAME]).toEqual(["accounts_uk1: cIban unique"]);
         expect(schema[BOOKING_TYPES.NAME]).toEqual(["bookingTypes_k1: cAccountNumberID"]);
-        expect(schema[BOOKINGS.NAME]).toEqual(expect.arrayContaining([
-            "bookings_k3: cAccountNumberID", "bookings_k4: cStockID"
-        ]));
-        expect(schema[STOCKS.NAME]).toEqual(expect.arrayContaining([
+        expect(schema[BOOKINGS.NAME]).toEqual(["bookings_k3: cAccountNumberID", "bookings_k4: cStockID"]);
+        expect(schema[STOCKS.NAME]).toEqual([
             "stocks_k3: cAccountNumberID",
             "stocks_uk3: cAccountNumberID,cISIN unique",
             "stocks_uk4: cAccountNumberID,cSymbol unique"
-        ]));
+        ]);
     });
 
     it("changes nothing in a database that already matches", async () => {

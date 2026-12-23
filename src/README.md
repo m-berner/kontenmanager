@@ -470,8 +470,8 @@ account switch the store calls
 ### 10. Database
 
 The extension stores all user data in **IndexedDB** (database name
-`kontenmanager.db`, current schema version 30 — `INDEXED_DB.CURRENT_VERSION`).
-`INDEXED_DB.MIN_SUPPORTED_VERSION` is 30, the current version: backups written by older schema versions are rejected
+`kontenmanager.db`, current schema version 31 — `INDEXED_DB.CURRENT_VERSION`).
+`INDEXED_DB.MIN_SUPPORTED_VERSION` is 30 (31 only removed unused indexes, so the records are the same): backups written by older schema versions are rejected
 on import (since 2026-12-20; the import no longer converts older formats), and so are backups from a newer version than
 `CURRENT_VERSION` (this build's field whitelist would silently drop what it added). A local IndexedDB at an older
 version is refused on open as well: `migrator.ts` has no data migrations any more, only brings the stores and indexes to its `SCHEMA` table,
