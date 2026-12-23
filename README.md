@@ -328,15 +328,9 @@ This uses Mozilla's `addons-linter` against `./releases/firefox/kontenmanager@gm
 
 ### Firefox for Android
 
-The app has the code and the layout for Firefox for Android, but has not been tried on a phone yet. The manifest
-therefore has no `gecko_android` entry: with it, addons.mozilla.org offers the add-on to phone users too. Once export,
-import and the single-tab check have worked on a phone, add it to `browser_specific_settings`:
-
-```json
-"gecko_android": {
-  "strict_min_version": "150.0"
-}
-```
+The `gecko_android` entry in the manifest makes addons.mozilla.org offer the add-on to phone users too. The app has the
+code and the layout for it, but has **not been tried on a phone yet**. To check there first: export, import, and the
+notice when a second app tab is opened. To release for desktop only, remove the entry before building.
 
 ### Known Addons-Linter Warnings
 
