@@ -69,7 +69,7 @@ export async function importDatabaseUsecase(
      * Whether the import got as far as writing to IndexedDB.
      *
      * Set immediately *before* `atomicImport` rather than after, deliberately:
-     * `transactionManager.execute` logs "abort failed — writes may have been
+     * `transactionManager.execute` logs "failed after its writes were
      * committed" for the case where the transaction auto-committed before the
      * error was thrown, so a throw out of `atomicImport` is not proof that
      * nothing landed. Erring toward "we wrote" costs a redundant restore; the

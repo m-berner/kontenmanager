@@ -166,13 +166,18 @@ export function createTransactionManager(connection: DatabaseConnection) {
             try {
                 tx.abort();
             } catch (abortErr) {
-                // Transaction may have already auto-committed before the error was thrown,
-                // meaning partial writes could be persisted despite the error path.
-                log(
-                    "DATABASE transaction: abort failed — writes may have been committed",
-                    {stores, mode, abortErr},
-                    "error"
-                );
+                // The transaction had already ended (or was committing). Only
+                // a commit is worth an error: partial writes are then stored
+                // despite the error path. One that aborted by itself (full
+                // disk, timeout) wrote nothing.
+                const committed = await completion.then(() => true, () => false);
+                if (committed) {
+                    log(
+                        "DATABASE transaction: failed after its writes were committed",
+                        {stores, mode, abortErr},
+                        "error"
+                    );
+                }
             }
 
             throw wrapTransactionError(err, stores, mode);

@@ -10,6 +10,12 @@ import {appError, ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
 import {ERROR_CATEGORY} from "@/domain/constants";
 import type {DatabaseConnection} from "@/domain/types";
 
+const {logMock} = vi.hoisted(() => ({logMock: vi.fn()}));
+vi.mock("@/domain/utils/utils", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/domain/utils/utils")>(),
+    log: logMock
+}));
+
 type FakeTx = {
     oncomplete: (() => void) | null;
     onerror: ((_event?: unknown) => void) | null;
@@ -168,6 +174,39 @@ describe("TransactionManager", () => {
 
         const caught = await promise.catch((e) => e);
         expect(isAppError(caught)).toBe(true);
+    });
+
+    describe("when the transaction had already ended", () => {
+        const COMMITTED = "DATABASE transaction: failed after its writes were committed";
+
+        beforeEach(() => {
+            logMock.mockClear();
+            tx.abort.mockImplementation(() => {
+                throw new DOMException("finished", "InvalidStateError");
+            });
+        });
+
+        it("does not claim anything was written after an abort", async () => {
+            const manager = createTransactionManager(connection);
+
+            const promise = manager.execute("accounts", "readwrite", vi.fn().mockResolvedValue(1));
+            await flushMicrotasks();
+            tx.onabort?.();
+
+            await expect(promise).rejects.toThrow();
+            expect(logMock).not.toHaveBeenCalledWith(COMMITTED, expect.anything(), expect.anything());
+        });
+
+        it("logs an error when the writes were committed", async () => {
+            const manager = createTransactionManager(connection);
+            const operation = vi.fn(async () => {
+                tx.oncomplete?.();
+                throw new Error("too late");
+            });
+
+            await expect(manager.execute("accounts", "readwrite", operation)).rejects.toThrow();
+            expect(logMock).toHaveBeenCalledWith(COMMITTED, expect.anything(), "error");
+        });
     });
 
     it("wraps a synchronous transaction() failure in a TRANSACTION_FAILED AppError", async () => {

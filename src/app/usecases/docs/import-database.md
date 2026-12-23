@@ -178,7 +178,7 @@ twice.
     lack an ISIN would collide on the per-account unique composite index and abort the *entire* atomic transaction for
     otherwise valid data. `didAttemptWrite = true` is set **immediately before** `atomicImport` runs, not after —
     `transactionManager.execute`
-    can log "abort failed, writes may have been committed" for a transaction that
+    can log "failed after its writes were committed" for a transaction that
     auto-committed before an error was thrown, so a throw out of `atomicImport` is not
     proof nothing landed; erring toward "we wrote" costs a redundant restore, the other
     direction loses data.
