@@ -3,6 +3,8 @@
 Automated tests live under `tests/`:
 
 - `tests/unit`: unit tests executed by Vitest (runs in `happy-dom`).
+  Database guarantees that IndexedDB itself provides run against `fake-indexeddb`
+  (`adapters/driven/database/indexedDb.integration.test.ts`).
 - `tests/e2e`: Playwright E2E tests executed in Firefox.
 - `tests/live`: opt-in checks of every scraper against the real websites (not part of `check` or CI).
 
