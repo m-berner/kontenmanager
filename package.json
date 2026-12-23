@@ -34,7 +34,7 @@
     "vue-i18n": "11.5.2",
     "vue-router": "5.7.5",
     "vue-tsc": "3.4.3",
-    "vuetify": "3.13.8"
+    "vuetify": "4.4.2"
   },
   "overrides": {
     "minimatch": "^11.0.18",

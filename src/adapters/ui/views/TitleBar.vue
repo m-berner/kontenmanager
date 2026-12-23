@@ -151,14 +151,14 @@ log("VIEWS TitleBar: setup");
     <v-spacer/>
     <v-chip
         v-if="!(runtime.getCurrentView === COMPANY)"
-        class="text-h6"
+        class="text-title-large"
         color="secondary"
         variant="flat"
     >{{ t("views.titleBar.bookingsSumLabel") }} : {{ balance }}
     </v-chip>
     <v-chip
         v-if="showDepotChip"
-        class="text-h6"
+        class="text-title-large"
         color="secondary"
         variant="flat"
     >{{ t("views.titleBar.depotSumLabel") }} : {{ depot }}

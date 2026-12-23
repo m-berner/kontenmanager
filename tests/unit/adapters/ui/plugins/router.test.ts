@@ -32,6 +32,21 @@ describe("router", () => {
         }
     });
 
+    // Vuetify refuses the browser's Back while a dialog is open. The bars must
+    // then keep matching the page that is still shown.
+    it("keeps the current view when a navigation is refused", async () => {
+        setActiveTestPinia();
+        const {default: router} = await import("@/adapters/ui/plugins/router");
+        await router.push("/company");
+        const allowAgain = router.beforeEach(() => false);
+
+        await router.push("/help");
+        allowAgain();
+
+        expect(router.currentRoute.value.name).toBe("company");
+        expect(useRuntimeStore().getCurrentView).toBe("company");
+    });
+
     it("defines the four views and nothing else", async () => {
         const {default: router} = await import("@/adapters/ui/plugins/router");
         expect(router.getRoutes().map((r) => r.name).sort()).toEqual(["company", "help", "home", "privacy"]);

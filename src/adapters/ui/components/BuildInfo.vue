@@ -34,7 +34,7 @@ const text = computed(() => [
 </script>
 
 <template>
-  <div id="build-info" class="text-caption text-center pa-2">
+  <div id="build-info" class="text-body-small text-center pa-2">
     {{ text }}
   </div>
 </template>

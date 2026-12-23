@@ -75,9 +75,13 @@ const routerInstance = createRouter({
  * with the active route. This also covers hard reloads so layout components can
  * render the correct state.
  *
+ * A refused navigation is skipped: the page shown stays the same. Vuetify
+ * refuses the browser's Back while a dialog or an alert is open.
+ *
  * @param to - The target route.
  */
-routerInstance.afterEach((to) => {
+routerInstance.afterEach((to, _from, failure) => {
+    if (failure) return;
     try {
         const runtime = useRuntimeStore();
         const routeName = to.name as ViewTypeSelectionType;

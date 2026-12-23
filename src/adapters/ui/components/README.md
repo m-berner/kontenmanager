@@ -1,6 +1,6 @@
 # Components Layer
 
-This directory contains the user interface components of the application, built with **Vue 3** and **Vuetify 3**. The
+This directory contains the user interface components of the application, built with **Vue 3** and **Vuetify 4**. The
 components are organized to separate reusable UI elements from complex, stateful dialogs and forms.
 
 ## Role and Responsibilities

@@ -116,7 +116,7 @@ keep in sync with it.
 |-------------------|-------------------------------------------|
 | Extension format  | Firefox Manifest V3                       |
 | UI framework      | Vue 3 (Composition API, `<script setup>`) |
-| Component library | Vuetify 3                                 |
+| Component library | Vuetify 4                                 |
 | State management  | Pinia                                     |
 | Routing           | Vue Router 5 (hash history)               |
 | Localization      | Vue I18n                                  |

@@ -7,7 +7,8 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-  - **Status:** I1 to I5, I7 to I10, I12 and I13 are fixed, one commit each. I11 is open.
+  - **Status:** I1 to I5, I7 to I10, I12 and I13 are fixed, one commit each. Of I11, Vuetify 4 is
+    done; TypeScript 7 has to wait for other tools.
     I13 was found while fixing I8.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
@@ -34,7 +35,7 @@ are fixed.
 | I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox (**fixed**)        |
 | I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms (**fixed**)             |
 | I10 | Medium | Small  | Releases      | Show the build in the app, and a git tag per release (**fixed**)   |
-| I11 | Low    | Large  | Dependencies  | Plan the move to Vuetify 4 and TypeScript 7                        |
+| I11 | Low    | Large  | Dependencies  | Move to Vuetify 4 (**fixed**) and TypeScript 7 (waiting)           |
 | I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code (**fixed**)     |
 | I13 | Medium | Small  | Startup       | Show the data before the exchange rates have loaded (**fixed**)    |
 
@@ -157,6 +158,16 @@ The release is tagged `v2026.810`. Every further release gets a tag of its own.
 `npm audit` reports no known vulnerabilities, and the other updates are small. Two major versions
 are available: Vuetify 4 (installed: 3.13) and TypeScript 7 (installed: 6.0). Neither is urgent.
 Vuetify affects every screen, so it should get its own branch and a full e2e run.
+
+**Fixed (Vuetify 4):** the app uses Vuetify 4.4.2, on the branch `vuetify-4`. The screens were compared
+with pictures taken before and after. Three of Vuetify's new defaults were kept: the settings tabs are
+no longer in capital letters, the settings, help and privacy pages are narrower, and lists are
+indented. With a dialog or message open, the browser's Back button now stays on the page. The e2e
+tests still have to be run before the branch is merged.
+
+**Waiting (TypeScript 7):** tried with 7.1.2. The two tools that check the code cannot use it yet:
+`vue-tsc` 3.4.4 and `typescript-eslint` 8.77.0, both the newest versions, stop with an error. TypeScript
+stays at 6.0.3 until they support version 7.
 
 ### I12 — many comments tell the history of the code
 

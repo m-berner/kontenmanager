@@ -43,7 +43,7 @@ log("COMPONENTS DebugLogsToggle: setup");
       color="red"
       variant="outlined">
     <template #details>
-      <div class="text-caption">{{ t("views.optionsIndex.debugLogs.hint") }}</div>
+      <div class="text-body-small">{{ t("views.optionsIndex.debugLogs.hint") }}</div>
     </template>
   </v-switch>
 </template>

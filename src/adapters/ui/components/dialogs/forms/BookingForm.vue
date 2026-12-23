@@ -70,7 +70,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
 
 <template>
   <v-container class="booking-form">
-    <v-row dense>
+    <v-row density="compact">
       <v-col cols="6">
         <v-text-field
             v-model="bookingFormData.bookDate"
@@ -106,7 +106,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
         </v-select>
       </v-col>
     </v-row>
-    <v-row dense justify="center">
+    <v-row class="justify-center" density="compact">
       <v-col cols="6">
         <v-select
             v-model="bookingFormData.selected"
@@ -142,7 +142,7 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
         </v-text-field>
       </v-col>
     </v-row>
-    <v-row dense justify="center">
+    <v-row class="justify-center" density="compact">
       <v-col cols="6">
         <v-text-field
             v-if="fields.exDate"
@@ -171,37 +171,37 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
             variant="outlined"/>
       </v-col>
     </v-row>
-    <v-row dense justify="center">
+    <v-row class="justify-center mt-0" density="compact">
       <CreditDebitFieldset
           v-model="creditDebitModel"
           :legend="t('components.dialogs.forms.bookingForm.bookingLabel')"/>
     </v-row>
-    <v-row v-if="fields.tax" dense justify="center">
+    <v-row v-if="fields.tax" class="justify-center mt-0" density="compact">
       <CreditDebitFieldset
           v-model="taxModel"
           :legend="t('components.dialogs.forms.bookingForm.taxLabel')"/>
     </v-row>
-    <v-row v-if="fields.soli" dense justify="center">
+    <v-row v-if="fields.soli" class="justify-center mt-0" density="compact">
       <CreditDebitFieldset
           v-model="soliModel"
           :legend="t('components.dialogs.forms.bookingForm.soliLabel')"/>
     </v-row>
-    <v-row v-if="fields.sourceTax" dense justify="center">
+    <v-row v-if="fields.sourceTax" class="justify-center mt-0" density="compact">
       <CreditDebitFieldset
           v-model="sourceTaxModel"
           :legend="t('components.dialogs.forms.bookingForm.sourceTaxLabel')"/>
     </v-row>
-    <v-row v-if="fields.fee" dense justify="center">
+    <v-row v-if="fields.fee" class="justify-center mt-0" density="compact">
       <CreditDebitFieldset
           v-model="feeModel"
           :legend="t('components.dialogs.forms.bookingForm.feeLabel')"/>
     </v-row>
-    <v-row v-if="fields.transactionTax" dense justify="center">
+    <v-row v-if="fields.transactionTax" class="justify-center mt-0" density="compact">
       <CreditDebitFieldset
           v-model="transactionTaxModel"
           :legend="t('components.dialogs.forms.bookingForm.transactionTaxLabel')"/>
     </v-row>
-    <v-row dense justify="center">
+    <v-row class="justify-center" density="compact">
       <v-col cols="12">
         <v-text-field
             v-model="bookingFormData.description"

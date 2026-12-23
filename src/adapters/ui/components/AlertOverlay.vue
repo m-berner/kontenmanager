@@ -121,7 +121,7 @@ log("COMPONENTS AlertOverlay: setup");
            value. -->
       <v-card-text
           v-if="pendingCount > 0"
-          class="text-center text-caption pb-4">
+          class="text-center text-body-small pb-4">
         {{ t("components.alertOverlay.pendingAlerts", {count: pendingCount}) }}
       </v-card-text>
     </v-card>

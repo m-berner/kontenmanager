@@ -68,7 +68,7 @@ const sameIds = (a: number[], b: number[]): boolean =>
  *
  * Unwraps with `.raw ?? row`, so either shape works; the handler is typed
  * `unknown[]` because the emitted shape is a Vuetify version detail. The table
- * also sets `item-value="cID"` (Vuetify 3; `item-key` is Vuetify 2 and
+ * also sets `item-value="cID"` (`item-key` is Vuetify 2 and
  * ignored). Non-numeric ids are dropped, so a future shape change fetches
  * fewer rows instead of silently fetching none.
  */

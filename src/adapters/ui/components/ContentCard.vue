@@ -78,7 +78,7 @@ log("COMPONENTS ContentCard: setup");
 </script>
 
 <template>
-  <v-row justify="center">
+  <v-row class="justify-center">
     <v-col cols="12">
       <v-card color="secondary">
         <v-card-title>

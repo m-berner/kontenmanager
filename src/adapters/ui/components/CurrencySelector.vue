@@ -51,7 +51,7 @@ log("COMPONENTS CurrencySelector: setup");
         :label="item"
         :value="item"/>
     <template #details>
-      <div class="text-caption">{{ t("views.optionsIndex.currency.hint") }}</div>
+      <div class="text-body-small">{{ t("views.optionsIndex.currency.hint") }}</div>
     </template>
   </v-radio-group>
 </template>

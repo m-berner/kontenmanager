@@ -113,7 +113,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
 
 <template>
   <v-container>
-    <v-row>
+    <v-row density="compact">
       <v-text-field
           v-model="stockFormData.isin"
           :counter="12"
@@ -123,14 +123,14 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
           variant="outlined"
           @update:model-value="onUpdateIsin"/>
     </v-row>
-    <v-row>
+    <v-row density="compact">
       <v-text-field
           v-model="stockFormData.company"
           :label="t('components.dialogs.forms.stockForm.companyLabel')"
           :rules="[required(t('validators.nameRules.required'))]"
           variant="outlined"/>
     </v-row>
-    <v-row cols="2" sm="2">
+    <v-row density="compact">
       <v-col/>
       <v-col>
         <v-text-field
@@ -143,7 +143,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
     </v-row>
   </v-container>
   <v-container v-if="props.isUpdate">
-    <v-row cols="2" sm="2">
+    <v-row density="compact">
       <v-col>
         <v-text-field
             v-model="stockFormData.meetingDay"
@@ -159,7 +159,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
             variant="outlined"/>
       </v-col>
     </v-row>
-    <v-row cols="2" sm="2">
+    <v-row density="compact">
       <v-col>
         <v-checkbox
             v-model="stockFormData.fadeOut"
@@ -173,7 +173,7 @@ log("COMPONENTS DIALOGS FORMS StockForm: setup");
             variant="outlined"/>
       </v-col>
     </v-row>
-    <v-row>
+    <v-row density="compact">
       <!-- `urlRules` allows blank, since the link is optional, and otherwise requires a credential-free
            http(s) URL, matching what `sanitizeExternalUrl` enforces before `useMenu.openLink` hands it
            to `window.open`. -->

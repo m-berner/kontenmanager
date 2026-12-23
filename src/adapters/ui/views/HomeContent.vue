@@ -121,7 +121,7 @@ log("VIEWS HomeContent: setup");
       prepend-inner-icon="$magnify"
       single-line
       variant="outlined"/>
-  <v-row class="my-1" dense>
+  <v-row class="mt-2 mb-1" density="compact">
     <v-col cols="6" md="3">
       <v-text-field
           v-model="from"

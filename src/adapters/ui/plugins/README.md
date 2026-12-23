@@ -17,7 +17,7 @@ The mission of the plugins layer is to:
 
 ### 🎨 Vuetify (`vuetify.ts`)
 
-Configures the [Vuetify 3](https://vuetifyjs.com/) UI framework.
+Configures the [Vuetify 4](https://vuetifyjs.com/) UI framework.
 
 - **Themes**: Defines multiple custom color themes (Ocean, Sky, Earth, Meadow, Light, Dark).
 - **Icons**: Sets up the Material Design Icons (MDI) SVG icon set and defines custom aliases for semantic icon usage

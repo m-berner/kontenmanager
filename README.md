@@ -17,7 +17,7 @@ Key features include:
 
 - **Language:** [TypeScript](https://www.typescriptlang.org/) (Strictly typed)
 - **Framework:** [Vue 3](https://vuejs.org/) (Composition API)
-- **UI Component Framework:** [Vuetify 3](https://vuetifyjs.com/) (Material Design)
+- **UI Component Framework:** [Vuetify 4](https://vuetifyjs.com/) (Material Design)
 - **State Management:** [Pinia](https://pinia.vuejs.org/)
 - **Build Tool:** [Vite](https://vitejs.dev/)
 - **Database:** [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API) (via DI-provided `databaseAdapter`)
@@ -355,7 +355,7 @@ This uses Mozilla's `addons-linter` against `./releases/firefox/kontenmanager@gm
 
 - [MDN WebExtensions Documentation](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions)
 - [Vue 3 Documentation](https://vuejs.org/guide/introduction.html)
-- [Vuetify 3 Documentation](https://vuetifyjs.com/en/introduction/why-vuetify/)
+- [Vuetify 4 Documentation](https://vuetifyjs.com/en/introduction/why-vuetify/)
 
 ## License
 
