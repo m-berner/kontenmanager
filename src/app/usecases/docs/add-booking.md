@@ -183,7 +183,10 @@ await addBookingUsecase(
    blank date itself — that leniency exists for imports, where inventing a date would be
    worse than leaving it blank — but on the add path there is a user who can supply the
    real date, so the usecase enforces it here instead.
-3. **Guard: no new oversell.** Rejects (`xx_oversold_sale`) if the new booking would
+3. **Guard: references exist.** Rejects (`xx_missing_record`) unless the booking type and,
+   if one is set, the stock are in the database. The form offers only existing records, so
+   this guards against other callers: one such booking blocks every export, as in step 1.
+4. **Guard: no new oversell.** Rejects (`xx_oversold_sale`) if the new booking would
    make a SELL of the stock sell more shares than are held at its date. It reads the
    stock's bookings (`repositories.bookings.findByStock`) and the account's booking types
    (`repositories.bookingTypes.findByAccount`) from the DB and replays them with
@@ -191,13 +194,13 @@ await addBookingUsecase(
    uses. A sale that was already oversold before this write does not block it, so legacy
    data stays editable. Without this guard, the win/loss dialog would show the sale as
    "cost unknown" and disagree with the invested amount about which shares are held.
-4. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
-5. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
+5. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
+6. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
    (prepend, so the newest booking is first).
-6. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
+7. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
    stock's holdings (FIFO portfolio math), which is the secondary sort key behind stock
    table paging.
-7. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
+8. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
    add/update usecase. `AddBooking.vue` keeps the dialog open and just clears the form (step 8), because bookings are
    typically entered several at a time.
 

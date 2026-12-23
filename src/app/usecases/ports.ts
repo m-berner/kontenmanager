@@ -81,6 +81,7 @@ export interface BookingTypeRepositoryPort {
      * rather than `records.bookingTypes.items` for the same reason
      * `findByAccount` is: the store holds only the **active** account's types,
      * so a guard built on it would silently fail *open* for any other account.
+     * Also read by the booking usecases, to check that a booking's type exists.
      */
     findById: (_id: number, _options?: TxOptions) => Promise<BookingTypeDb | null>;
 }

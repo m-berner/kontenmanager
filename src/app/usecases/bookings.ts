@@ -80,6 +80,43 @@ async function assertNoNewOversell(
     }
 }
 
+/**
+ * Which record a booking refers to does not exist, or `null` when both do.
+ * `cStockID` 0 means "no stock" and is not looked up.
+ */
+async function findMissingReference(
+    deps: PersistDeps,
+    booking: Pick<BookingDb, "cBookingTypeID" | "cStockID">
+): Promise<"booking type" | "stock" | null> {
+    if (!(await deps.repositories.bookingTypes.findById(booking.cBookingTypeID))) {
+        return "booking type";
+    }
+    if (booking.cStockID !== 0 && !(await deps.repositories.stocks.findById(booking.cStockID))) {
+        return "stock";
+    }
+    return null;
+}
+
+/**
+ * Refuses to save a booking whose booking type or stock does not exist. One
+ * such booking makes the export refuse the whole database. The forms offer only
+ * existing records, so this guards against other callers.
+ */
+async function assertReferencesExist(
+    deps: PersistDeps,
+    booking: Pick<BookingDb, "cBookingTypeID" | "cStockID">
+): Promise<void> {
+    const missing = await findMissingReference(deps, booking);
+    if (missing) {
+        throw appError(
+            "xx_missing_record",
+            ERROR_CATEGORY.VALIDATION,
+            true,
+            {entity: "booking", missing}
+        );
+    }
+}
+
 export async function addBookingUsecase(
     deps: AddBookingUsecaseDeps,
     input: {
@@ -124,6 +161,7 @@ export async function addBookingUsecase(
         );
     }
 
+    await assertReferencesExist(deps, input.bookingData);
     await assertNoNewOversell(
         deps,
         {next: {...input.bookingData, cID: UNSAVED_BOOKING_ID}, previous: null},
@@ -194,11 +232,9 @@ export async function restoreBookingUsecase(
     if (await deps.repositories.bookings.findById(booking.cID)) {
         throw undoConflict({entity: "booking", reason: "id taken"});
     }
-    if (!(await deps.repositories.bookingTypes.findById(booking.cBookingTypeID))) {
-        throw undoConflict({entity: "booking", reason: "booking type gone"});
-    }
-    if (booking.cStockID > 0 && !(await deps.repositories.stocks.findById(booking.cStockID))) {
-        throw undoConflict({entity: "booking", reason: "stock gone"});
+    const missing = await findMissingReference(deps, booking);
+    if (missing) {
+        throw undoConflict({entity: "booking", reason: `${missing} gone`});
     }
     await assertNoNewOversell(deps, {next: booking, previous: null}, "xx_oversold_sale");
 
@@ -226,6 +262,7 @@ export async function updateBookingUsecase(
         );
     }
 
+    await assertReferencesExist(deps, input.booking);
     await assertNoNewOversell(
         deps,
         {next: input.booking, previous: await deps.repositories.bookings.findById(input.booking.cID)},

@@ -403,6 +403,8 @@ AddBooking dialog submit
         └─ addBookingUsecase(deps, payload)
             ├─ no active account → throw xx_no_active_account
             ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
+            ├─ assertReferencesExist()                 [booking type or stock not in the
+            │   database → throw xx_missing_record]
             ├─ assertNoNewOversell()                   [repositories.bookings.findByStock;
             │   a sale that oversells its stock → throw xx_oversold_sale]
             ├─ repositories.bookings.save(newBooking)  [IndexedDB write; runs
@@ -435,6 +437,8 @@ AddBooking dialog submit
 ```
 updateBookingUsecase(deps, payload)
     ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
+    ├─ assertReferencesExist()                     [booking type or stock not in the
+    │   database → throw xx_missing_record]
     ├─ assertNoNewOversell()                       [findById + findByStock; checks the
     │   stock the booking moves to and the one it leaves → throw xx_oversold_sale]
     ├─ repositories.bookings.save(booking)         [IndexedDB update]

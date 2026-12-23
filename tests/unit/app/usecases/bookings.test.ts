@@ -21,6 +21,12 @@ import {
     makeStockDb
 } from "@test/usecases";
 
+/** Repository overrides under which every booking type and stock exists. */
+const existing = () => ({
+    bookingTypes: {findById: vi.fn().mockResolvedValue(makeBookingTypeDb())},
+    stocks: {findById: vi.fn().mockResolvedValue(makeStockDb())}
+});
+
 describe("usecases/bookings", () => {
     it("addBookingUsecase saves booking and adds it to records", async () => {
         const save = vi.fn().mockResolvedValue(7);
@@ -30,7 +36,7 @@ describe("usecases/bookings", () => {
 
         const res = await addBookingUsecase(
             {
-                repositories: createRepositoriesPortMock({bookings: {save}}),
+                repositories: createRepositoriesPortMock({...existing(), bookings: {save}}),
                 records,
                 runtime
             },
@@ -50,7 +56,7 @@ describe("usecases/bookings", () => {
 
         await addBookingUsecase(
             {
-                repositories: createRepositoriesPortMock({bookings: {save: vi.fn().mockResolvedValue(7)}}),
+                repositories: createRepositoriesPortMock({...existing(), bookings: {save: vi.fn().mockResolvedValue(7)}}),
                 records: createRecordsPortMock(),
                 runtime
             },
@@ -69,7 +75,7 @@ describe("usecases/bookings", () => {
         await expect(
             addBookingUsecase(
                 {
-                    repositories: createRepositoriesPortMock({bookings: {save}}),
+                    repositories: createRepositoriesPortMock({...existing(), bookings: {save}}),
                     records: createRecordsPortMock(),
                     runtime: createRuntimePortMock()
                 },
@@ -87,7 +93,7 @@ describe("usecases/bookings", () => {
 
         await updateBookingUsecase(
             {
-                repositories: createRepositoriesPortMock({bookings: {save}}),
+                repositories: createRepositoriesPortMock({...existing(), bookings: {save}}),
                 records,
                 runtime
             },
@@ -137,7 +143,7 @@ describe("usecases/bookings", () => {
         await expect(
             addBookingUsecase(
                 {
-                    repositories: createRepositoriesPortMock({bookings: {save}}),
+                    repositories: createRepositoriesPortMock({...existing(), bookings: {save}}),
                     records,
                     runtime: createRuntimePortMock()
                 },
@@ -166,7 +172,7 @@ describe("usecases/bookings", () => {
         await expect(
             addBookingUsecase(
                 {
-                    repositories: createRepositoriesPortMock({bookings: {save}}),
+                    repositories: createRepositoriesPortMock({...existing(), bookings: {save}}),
                     records,
                     runtime: createRuntimePortMock()
                 },
@@ -188,7 +194,7 @@ describe("usecases/bookings", () => {
         await expect(
             updateBookingUsecase(
                 {
-                    repositories: createRepositoriesPortMock({bookings: {save}}),
+                    repositories: createRepositoriesPortMock({...existing(), bookings: {save}}),
                     records,
                     runtime: createRuntimePortMock()
                 },
@@ -198,6 +204,53 @@ describe("usecases/bookings", () => {
 
         expect(save).not.toHaveBeenCalled();
         expect(records.bookings.update).not.toHaveBeenCalled();
+    });
+
+    // One such booking makes the export refuse the whole database.
+    describe.each([
+        ["booking type", {bookingTypes: {findById: vi.fn().mockResolvedValue(null)}}],
+        ["stock", {stocks: {findById: vi.fn().mockResolvedValue(null)}}]
+    ])("when the %s does not exist", (missing, gone) => {
+        const booking = makeBookingDb({cID: 1, cStockID: 5});
+        const setup = () => {
+            const save = vi.fn().mockResolvedValue(7);
+            const records = createRecordsPortMock();
+            const repositories = createRepositoriesPortMock({...existing(), ...gone, bookings: {save}});
+            return {save, records, deps: {repositories, records, runtime: createRuntimePortMock()}};
+        };
+
+        it("addBookingUsecase refuses, and writes nothing", async () => {
+            const {save, records, deps} = setup();
+            const {cID: _cID, ...bookingData} = booking;
+
+            await expect(addBookingUsecase(deps, {bookingData}))
+                .rejects.toMatchObject({code: "xx_missing_record", context: {missing}});
+            expect(save).not.toHaveBeenCalled();
+            expect(records.bookings.add).not.toHaveBeenCalled();
+        });
+
+        it("updateBookingUsecase refuses, and writes nothing", async () => {
+            const {save, records, deps} = setup();
+
+            await expect(updateBookingUsecase(deps, {booking}))
+                .rejects.toMatchObject({code: "xx_missing_record", context: {missing}});
+            expect(save).not.toHaveBeenCalled();
+            expect(records.bookings.update).not.toHaveBeenCalled();
+        });
+    });
+
+    it("addBookingUsecase does not look up a stock for a booking without one", async () => {
+        const {bookingTypes} = existing();
+        const repositories = createRepositoriesPortMock({bookingTypes});
+        const {cID: _cID, ...bookingData} = makeBookingDb({cStockID: 0});
+
+        await addBookingUsecase(
+            {repositories, records: createRecordsPortMock(), runtime: createRuntimePortMock()},
+            {bookingData}
+        );
+
+        expect(repositories.stocks.findById).not.toHaveBeenCalled();
+        expect(repositories.bookings.save).toHaveBeenCalled();
     });
 
     describe("oversell guard", () => {
@@ -223,7 +276,11 @@ describe("usecases/bookings", () => {
                             findByStock: vi.fn(async (id: number) => byStock[id] ?? []),
                             findById: vi.fn().mockResolvedValue(stored)
                         },
-                        bookingTypes: {findByAccount: vi.fn().mockResolvedValue(bookingTypes)}
+                        bookingTypes: {
+                            findByAccount: vi.fn().mockResolvedValue(bookingTypes),
+                            findById: vi.fn(async (id: number) => bookingTypes.find((t) => t.cID === id) ?? null)
+                        },
+                        stocks: existing().stocks
                     }),
                     records,
                     runtime: createRuntimePortMock()

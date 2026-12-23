@@ -44,7 +44,11 @@ async function setup() {
     ];
     const repositories = createRepositoriesPortMock({
         bookings: {save},
-        bookingTypes: {findByAccount: vi.fn().mockResolvedValue(bookingTypes)}
+        bookingTypes: {
+            findByAccount: vi.fn().mockResolvedValue(bookingTypes),
+            findById: vi.fn(async (id: number) => bookingTypes.find((bt) => bt.cID === id) ?? null)
+        },
+        stocks: {findById: vi.fn(async (id: number) => (id === STOCK ? makeStockDb({cID: STOCK}) : null))}
     });
     const adapters = createTestAdapters({repositories});
     const wrapper = await mountWithApp(AddBooking, {

@@ -110,7 +110,7 @@ This is the simplest of the three booking usecases: one guard, no form mapping, 
 1. **Guard: no new oversell.** Rejects (`xx_oversold_delete`) if deleting the booking
    would leave a later SELL selling more shares than are held at its date, typically
    when the booking is a BUY that sale depends on. Same check as the add and edit paths
-   (see [Add Booking](add-booking.md) §6, step 3): a sale that was already oversold does
+   (see [Add Booking](add-booking.md) §6, step 4): a sale that was already oversold does
    not block the delete. A booking that no longer exists has nothing to check.
 2. **Delete from IndexedDB** — `bookings.delete` is inherited unchanged from
    `baseRepository.ts`; `bookingRepository.ts` adds no override for it (unlike `save`,
