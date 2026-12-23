@@ -2,7 +2,7 @@
 
 **Status: all three findings are fixed**, one commit each: E1 `c085f37`, E2 `cf53b75`, E3 `bdb8bed`
 (its two code comments were corrected with E1). The text below describes the state before the
-fixes. The two checks by hand at the end are still open.
+fixes. The two checks by hand at the end are done too.
 
 The first review (D1–D9) is fixed. Its text is in git: `git show ef81506:ISSUES.md`.
 
@@ -97,8 +97,12 @@ it when adding and updating as well.
 - **Forms against export rules:** amounts, share counts, dates and names that the forms accept
   also pass the export's checks.
 
-## Still to check by hand in Firefox
+## Checked by hand in Firefox
 
-- `await navigator.storage.persisted()` in the console of the app's page should return `true`
-  (D1).
-- Whether the update asks for approval of the new `unlimitedStorage` permission (D1).
+Both checks left open by D1 are done, on 2026-12-23 with version 2026.810:
+
+- `await navigator.storage.persisted()` in the console of the app's page returns `true`, so
+  Firefox does not delete the database on its own when disk space runs low.
+- Firefox does not ask for approval of `unlimitedStorage`, neither on install nor on update,
+  and does not list it under the extension's permissions. Firefox 162 itself counts it among
+  the permissions that need no prompt. It is visible in the manifest (`about:debugging`).
