@@ -292,49 +292,50 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
 <template>
   <v-app :flat="true">
     <template v-if="isInitialized">
-      <!--
-        Without a host permission every fetch to that site fails, so this asks
-        for it. The grant button must stay a direct click handler: Firefox shows
-        the permission prompt only from user input.
-      -->
-      <v-alert
-          v-if="hostPermissions.visible.value"
-          :text="t('views.appIndex.hostPermissionsMessage', {hosts: hostPermissions.hosts.value})"
-          :title="t('views.appIndex.hostPermissions')"
-          closable
-          density="compact"
-          type="warning"
-          variant="tonal"
-          @click:close="hostPermissions.dismiss()">
-        <template #append>
-          <v-btn
-              id="grant-host-permissions"
-              :loading="hostPermissions.isRequesting.value"
-              color="warning"
-              variant="elevated"
-              @click="hostPermissions.grant()">
-            {{ t("views.appIndex.hostPermissionsGrant") }}
-          </v-btn>
-        </template>
-      </v-alert>
-      <!--
-        Non-critical: the app works without market data, so this informs rather
-        than blocks. Closable, because a user who has read it once should not
-        keep being told for the rest of the session.
-      -->
-      <v-alert
-          v-if="degradedFetch.length > 0 && !degradedDismissed"
-          :text="degradedText"
-          :title="t('views.appIndex.fetchDegraded')"
-          closable
-          density="compact"
-          type="warning"
-          variant="tonal"
-          @click:close="degradedDismissed = true"/>
       <RouterView name="title"/>
       <RouterView name="header"/>
       <RouterView name="info"/>
       <v-main>
+        <!-- The banners are inside `v-main`, which begins below the bars. Outside it the bars cover them. -->
+        <!--
+          Without a host permission every fetch to that site fails, so this asks
+          for it. The grant button must stay a direct click handler: Firefox shows
+          the permission prompt only from user input.
+        -->
+        <v-alert
+            v-if="hostPermissions.visible.value"
+            :text="t('views.appIndex.hostPermissionsMessage', {hosts: hostPermissions.hosts.value})"
+            :title="t('views.appIndex.hostPermissions')"
+            closable
+            density="compact"
+            type="warning"
+            variant="tonal"
+            @click:close="hostPermissions.dismiss()">
+          <template #append>
+            <v-btn
+                id="grant-host-permissions"
+                :loading="hostPermissions.isRequesting.value"
+                color="warning"
+                variant="elevated"
+                @click="hostPermissions.grant()">
+              {{ t("views.appIndex.hostPermissionsGrant") }}
+            </v-btn>
+          </template>
+        </v-alert>
+        <!--
+          Non-critical: the app works without market data, so this informs rather
+          than blocks. Closable, because a user who has read it once should not
+          keep being told for the rest of the session.
+        -->
+        <v-alert
+            v-if="degradedFetch.length > 0 && !degradedDismissed"
+            :text="degradedText"
+            :title="t('views.appIndex.fetchDegraded')"
+            closable
+            density="compact"
+            type="warning"
+            variant="tonal"
+            @click:close="degradedDismissed = true"/>
         <RouterView/>
       </v-main>
       <RouterView name="footer"/>
