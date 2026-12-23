@@ -1,131 +1,178 @@
-# ISSUES — final review of the database, 2026-12-23
+# ISSUES — what could still be improved, 2026-12-23
 
-**Status: all three findings are fixed**, one commit each: F1 `bbaa56a`, F2 `91ef82f`, F3 `fa313e4`.
-No database finding is open. The text below describes the state before the fixes; what was
-verified afterwards is at the end.
-
-The two earlier reviews of the same day are fixed. Their texts are in git:
-`git show ef81506:ISSUES.md` (D1–D9) and `git show dec5cae:ISSUES.md` (E1–E3).
+The three database reviews of the same day are finished and fixed. The last one is in git:
+`git show af002b9:ISSUES.md`.
 
 ## Scope & method
 
-- **The question:** does the database follow best practices, and does everything work?
-- **Branch and commit:** `dev-810` at `dec5cae`. Report only; no code was changed.
-- **Read in full:** connection, transactions, schema, repositories, batch writes and health check;
-  the use cases for accounts, stocks, bookings, booking types, import and export; the import
-  rollback, the record validators, the database part of startup and the single-tab guard.
-- **Tested:**
-  - the whole life of the data with the real use cases on `fake-indexeddb` (temporary test, since
-    deleted);
-  - the Back button with a small test extension in a throwaway profile of Firefox 162.
-- **Not tested:** the app itself in Firefox, a disk that is really full, and a connection that
-  Firefox itself closes. The e2e tests were not run.
+- **The question:** the app is in good shape. What is still worth improving?
+- **Branch and commit:** `dev-810` at `af002b9`.
+- **Status:** I1, I2, I3 and I4 are fixed, one commit each. I5 to I12 are open.
+- **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
+  of use, backups, tests, dependencies and releases. This was not another full read of the code.
+- **How it was checked:**
+  - reading the screens, dialogs, texts and configuration;
+  - `npm audit`, `npm outdated` and a coverage run (1,332 unit tests, all passed);
+  - a small test extension in a throwaway profile of Firefox 162.
+- **Not done:** the e2e tests were not run, and the app was not tried with a screen reader.
 
 ## Verdict
 
-The database follows the usual best practices for IndexedDB, and no way was found to lose or
-damage data in normal use. **One real problem is left** (F1, Low): the Back button can bring back
-an outdated second app tab. F2 and F3 are small improvements. With F1 fixed, no known database
-problem remains. That is not proof that there are none.
+The app is in good shape. Nothing here is urgent, and nothing puts data at risk. Most entries are
+improvements, not bugs; only I2 was simply wrong. The four small ones worth doing first, I1 to I4,
+are fixed.
 
-| #  | Severity | Area                         | Finding                                                             |
-|----|----------|------------------------------|---------------------------------------------------------------------|
-| F1 | Low      | `entrypoints/app.ts`         | The Back button can bring back an old app tab next to the current one |
-| F2 | Info     | `database/README.md`         | Two code examples are wrong, one of them risky to copy              |
-| F3 | Info     | `transactionManager.ts`      | A full disk is reported only as "Transaction failed"                |
+| #   | Value  | Effort | Area          | Improvement                                                        |
+|-----|--------|--------|---------------|--------------------------------------------------------------------|
+| I1  | High   | Small  | Privacy       | "Deactivated" should also stop the date queries (**fixed**)        |
+| I2  | Medium | Small  | Help text     | The help describes the row menu in the wrong place (**fixed**)     |
+| I3  | High   | Small  | Ease of use   | Save a dialog with the Enter key (**fixed**)                       |
+| I4  | Medium | Small  | Accessibility | Name the icon buttons, set the page language (**fixed**)           |
+| I5  | Medium | Small  | Permissions   | Probably drop the `tabs` permission                                |
+| I6  | High   | Medium | Backup        | Offer an encrypted backup                                          |
+| I7  | Medium | Medium | Backup        | Include the settings in the backup                                 |
+| I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox                    |
+| I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms                         |
+| I10 | Medium | Small  | Releases      | A new version number per build, and a git tag per release          |
+| I11 | Low    | Large  | Dependencies  | Plan the move to Vuetify 4 and TypeScript 7                        |
+| I12 | Low    | Medium | Code          | Shorten comments that tell the history of the code                 |
 
 ## Details
 
-### F1 — the Back button can bring back an outdated app tab (Low)
+### I1 — "Deactivated" does not stop every query about your stocks
 
-Only one app tab may be open, because each tab keeps its own copy of the data.
-`ensureSingleAppTab()` checks this when the app **starts**. When the user goes back to a page,
-Firefox can show it from its back/forward cache instead: exactly as it was left, without starting
-it again. The check then does not run.
+With the quote service set to "Deactivated", the app still asks onvista for the dates of annual
+meetings and quarterly figures, and sends the ISIN. The privacy page says so openly: these queries
+cannot be turned off. Someone who deactivates the service most likely wants no site to learn which
+stocks they hold.
 
-**When it happens:**
-1. In the app's tab, the user opens another website.
-2. They open the app again from the toolbar. That creates a new tab, because the first one no
-   longer shows the app.
-3. They press Back in the first tab.
+**Where:** `useOnlineStockData.ts:236-239` calls `fetchDateData` whatever the service is.
 
-**Effect:** two app tabs are open, and the first shows the old data. Editing a stock, account or
-booking there saves the whole record and overwrites newer changes from the second tab. The check
-against selling more shares than are held is not affected; it reads the database.
+**Fixed:** with the service deactivated, no dates are asked for either. The privacy text says so. The
+lookup of logos, exchange rates, indexes and materials is unchanged; it names no stocks.
 
-**Checked:** with a test extension, the first tab came back from the cache in 6 of 6 runs, with
-its old state and an open database connection. The app itself was not tested. The removed
-`beforeunload` handler (E1) did not prevent the caching: with and without it, Firefox behaved the
-same. It did close the database, though, so saving from such a tab used to fail. Since E1 it
-succeeds, which makes this finding matter more.
+### I2 — the help describes the row menu in the wrong place
 
-**Suggestion:** reload the page when it comes from the cache. That starts the app again, with
-current data and with the check:
+The help says the three-dot menu is at the **end** of each booking row. It is in the **first**
+column. The help also leaves out that the search finds company names.
 
-```ts
-window.addEventListener("pageshow", (event) => {
-    if (event.persisted) window.location.reload();
-});
-```
+**Fixed:** both languages now say "at the start of each row" and mention the company search.
 
-### F2 — two wrong examples in the database README (Info)
+### I3 — Enter does not save
 
-- `src/adapters/driven/database/README.md:72` imports `INDEXED_DB` from `@/constants`. That folder
-  does not exist; it is `@/domain/constants`.
-- The example under "Health and Maintenance" calls `repairDatabase()` as soon as the check finds
-  something. Repairing deletes records without asking, which the same README warns about further
-  up. The example should only show the check, or ask first.
+In the dialogs, only a click on the check mark saves. Enter does nothing: the button is outside
+the form, and the form ignores the submit. The booking dialog stays open so that several bookings
+can be entered in a row, and there it costs a reach for the mouse each time.
 
-The app does not run either example.
+**Where:** `DialogPort.vue`, `BaseDialogForm.vue`.
 
-### F3 — a full disk is not named as the cause (Info)
+**Fixed:** Enter does the same as the check mark in the eight dialogs for adding and updating, never
+for deleting, importing or exporting.
 
-If a save fails because no storage space is left, the user sees only "Transaction failed", in
-English. The data stays intact, since the transaction is undone as a whole, but the user does not
-learn what to do.
+- An amount still being typed is taken over first, as with a click.
+- After saving a booking, the cursor is back in the first field. If something is missing, it returns
+  to the field it was in.
+- While a message is shown, Enter does nothing, so nothing is saved twice by accident.
+- In the bank logo search, Enter does not save, because the logo is only looked up after typing.
 
-**Checked:** with a simulated `QuotaExceededError` inside a write. The error text was
-"Transaction failed", and nothing of the write remained.
+### I4 — screen readers cannot name the icon buttons
 
-**Suggestion:** recognize `QuotaExceededError` and show a translated message, such as "Not enough
-disk space. Nothing was saved."
+- The buttons in the header, the check mark and cross in every dialog, the close button of
+  messages, and the add and remove buttons in the settings lists have only an icon. The tooltip does
+  not name them: Vuetify links it as a description. `DotMenu` and `UndoSnackbar` already do it right.
+- The pages do not state their language, so a screen reader may read German text with English
+  pronunciation. `app.html` and `options.html` have no `lang`, and nothing sets it later.
 
-## Checked and found good
+**Fixed:** all these buttons now have a name, and the remove buttons also say which entry they
+remove. The page language is set at startup. A new test fails if a button in the header, a dialog, a
+message or a settings list has no name. Not yet tried with a real screen reader.
 
-| Best practice                        | State                                                                       |
-|--------------------------------------|-----------------------------------------------------------------------------|
-| All-or-nothing writes                | Related changes share one transaction; a failed write leaves nothing behind |
-| Safely on disk                       | Writes use strict durability; only refetchable dates are relaxed            |
-| Protected from automatic deletion    | Persistent storage, confirmed in Firefox (`persisted()` is `true`)          |
-| Schema changes                       | One schema table, applied on every upgrade; too old or too new is refused   |
-| Indexes                              | Unique where needed (IBAN; ISIN and symbol per account)                     |
-| References                           | Checked on save, delete, undo and export                                    |
-| Lost connection                      | Reopened without user action, otherwise a permanent alert                   |
-| Backup                               | Verified before it is written; a reminder appears when the last one is old  |
+### I5 — the `tabs` permission is probably unnecessary
 
-**Tested with two accounts, stocks, bookings, special characters and fractional shares:**
-- Export and import into an empty database returned exactly the same content.
-- Deleting and undoing a booking, and a whole account, restored exactly the same data.
-- Deleting one account left the other one untouched.
-- After an import, new records get new IDs that are not in use.
-- The built-in health check found no problems.
+`tabs` lets an extension see the addresses of all open tabs, which is a lot for a finance app. The
+app only looks for its own tab.
 
-## Verified after the fixes
+**Checked:** in Firefox 162, finding, focusing and closing the extension's own tabs also worked
+without the permission.
 
-In Firefox 162, in a throwaway profile with a small test extension:
+**Still to check:** the quick reaction to "Duplicate Tab" in `background.ts` needs the address of a
+new tab, which was missing without the permission. The check at startup would still close the
+duplicate, perhaps after a brief flash. Try this with the real menu entry before removing it.
 
-- **F1:** with the reload in place, the old tab started again with current data in 6 of 6 runs.
-- **Lost connection:** the app's own database code ran in the test extension. Firefox closed its
-  connection three times; each time it was open again, the next save worked and no record was lost.
-  After Firefox had deleted the data, the loss was reported and no empty database was created.
-- **Storage:** `navigator.storage.persisted()` returned `true`.
+### I6 — backups are not encrypted
 
-F3 is covered by unit tests with a simulated error; a disk that is really full was not tried.
+A backup contains all accounts, IBANs, bookings and stocks as readable text. The privacy page warns
+about it, but anyone who gets the file, for example through a cloud folder, can read everything.
 
-## Deliberately left as it is
+**Suggestion:** an optional password on export, using the browser's own encryption (Web Crypto:
+AES-GCM, with a key derived by PBKDF2). Unencrypted backups must stay importable, and the dialog has
+to say clearly that a forgotten password cannot be recovered.
 
-- **Functions only tests use** (health check and repair, batch builder, counting): listed with
-  reasons in the database README.
-- **No data migrations:** decided on 2026-12-20, since both users have version 30 or later.
-- **Import does not check the data again:** decided on 2026-12-20, since backups come only from
-  this app and the export verifies them.
+### I7 — settings are missing from the backup
+
+A backup holds accounts, stocks, booking types and bookings, but not the color scheme, the quote
+service, the default currency or the lists of exchanges, indexes, materials and exchange rates.
+After a move to a new computer, these have to be set by hand.
+
+**Suggestion:** add the settings as an optional part of the file and ask on import whether to
+apply them. Older backups without that part stay valid.
+
+### I8 — no test runs the real extension
+
+The e2e tests load the app as an ordinary web page with a simulated `browser` object. They cannot
+notice problems that exist only in the installed extension: permissions, persistent storage, the
+single-tab check or the reload after going back.
+
+**Suggestion:** one short test that installs the finished `.xpi` in a throwaway Firefox profile and
+checks that the app starts, stays the only tab and has persistent storage. Today's checks showed
+that Firefox can be controlled this way without additional packages.
+
+### I9 — the account and stock forms have no unit tests
+
+Coverage is 72.7 % of all lines, but most components are at 0 %. The e2e tests do use them, though
+not every rule. The forms matter most: earlier audits found serious errors in form validation, such
+as an account that could no longer be edited.
+
+**Suggestion:** test `AccountForm` and `StockForm` with their add and update dialogs, the same way
+as `AddBooking.test.ts`. Then raise the thresholds in `vite.config.js`.
+
+### I10 — different builds share one version number
+
+Two different builds were both called 2026.810 today (10:24 and 10:44). Only the build time showed
+which one had all the fixes. The repository also has no git tags, so it is hard to tell which code a
+released version contains.
+
+**Suggestion:** show the build time or commit in the app, for example on the options page, and set
+a tag such as `v2026.810` for every release.
+
+### I11 — two larger updates are waiting
+
+`npm audit` reports no known vulnerabilities, and the other updates are small. Two major versions
+are available: Vuetify 4 (installed: 3.13) and TypeScript 7 (installed: 6.0). Neither is urgent.
+Vuetify affects every screen, so it should get its own branch and a full e2e run.
+
+### I12 — many comments tell the history of the code
+
+About a third of the lines in `src/` are comments. Many are valuable because they explain why
+something must stay as it is. Others describe what the code used to do, which git already records,
+and make the files longer to read.
+
+**Suggestion:** no big cleanup. When a file is changed anyway, shorten such comments to the rule
+that applies today, and keep the reason.
+
+## Ideas for new features
+
+Only worth doing if you would use them:
+
+- **Filter bookings** by period and booking type; today there is only the text search.
+- **CSV export** of the bookings, for a spreadsheet or the tax return.
+- **Charts** of the account balance and the depot value over time.
+
+## Looked at and fine
+
+- **Dependencies:** no known vulnerabilities.
+- **Size:** the installation file is about 0.5 MB.
+- **Automatic checks on GitHub:** linting, types, unit tests with coverage limits, the build,
+  Mozilla's add-on check, e2e tests and a security scan are all set up.
+- **Safety net for data:** undo after deleting a booking or an account, and a backup reminder after
+  30 days.
