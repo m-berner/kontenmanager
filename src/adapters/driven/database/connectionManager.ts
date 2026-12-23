@@ -5,7 +5,7 @@
  */
 
 import {ERROR_CATEGORY} from "@/domain/constants";
-import {appError, ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
+import {appError, ERROR_DEFINITIONS, isAppError, serializeError} from "@/domain/errors";
 import type {DatabaseConnection, DatabaseMigratorContract} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
@@ -20,6 +20,7 @@ export function createDatabaseConnectionManager(
     let db: IDBDatabase | undefined;
     let connectingPromise: Promise<void> | undefined;
     let versionChangeHandler: (() => void) | undefined;
+    let connectionLostHandler: (() => void) | undefined;
 
     function resetConnection(): void {
         db = undefined;
@@ -44,9 +45,26 @@ export function createDatabaseConnectionManager(
         };
 
         database.onclose = () => {
+            // Not fired for our own `close()`: the browser dropped the
+            // connection, e.g. after a storage error or cleared site data.
             log("DATABASE connection: closed", null, "warn");
             resetConnection();
+            void reconnect();
         };
+    }
+
+    /**
+     * Reopens a connection the browser closed. Only an existing database is
+     * reopened: if it was deleted, opening it would create an empty one, and
+     * the next save would go there while the screen still shows the old data.
+     */
+    async function reconnect(): Promise<void> {
+        try {
+            await open(true);
+        } catch (err) {
+            log("DATABASE connection: reconnecting failed", serializeError(err), "error");
+            connectionLostHandler?.();
+        }
     }
 
     function handleConnectionSuccess(database: IDBDatabase): void {
@@ -64,6 +82,13 @@ export function createDatabaseConnectionManager(
      * Promise, preventing duplicate IDBDatabase handles from being opened.
      */
     function connect(): Promise<void> {
+        return open(false);
+    }
+
+    /**
+     * @param mustExist - Fail instead of creating the database when it is missing.
+     */
+    function open(mustExist: boolean): Promise<void> {
         if (db) {
             // `info`, not `warn`: re-entrant `connect()` is the ordinary case,
             // not a fault. `appAdapter.initializeDatabase` calls it on every
@@ -138,6 +163,14 @@ export function createDatabaseConnectionManager(
                     newVersion: ev.newVersion
                 });
                 try {
+                    if (mustExist && ev.oldVersion === 0) {
+                        throw appError(
+                            ERROR_DEFINITIONS.SERVICES.DATABASE.A.CODE,
+                            ERROR_CATEGORY.DATABASE,
+                            false,
+                            {dbName, reason: "The database no longer exists"}
+                        );
+                    }
                     migrator.setupDatabase(request.result, ev);
                 } catch (err) {
                     upgradeError = err;
@@ -225,11 +258,20 @@ export function createDatabaseConnectionManager(
         versionChangeHandler = handler;
     }
 
+    /**
+     * Registers the handler for a connection the browser closed and that could
+     * not be reopened. Nothing can be saved from then on.
+     */
+    function onConnectionLost(handler: () => void): void {
+        connectionLostHandler = handler;
+    }
+
     return {
         connect,
         disconnect,
         isConnected,
         getDatabase,
-        onVersionChange
+        onVersionChange,
+        onConnectionLost
     };
 }

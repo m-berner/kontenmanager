@@ -14,7 +14,8 @@ const mocks = vi.hoisted(() => {
         disconnect: vi.fn(),
         isConnected: vi.fn(),
         getDatabase: vi.fn(),
-        onVersionChange: vi.fn()
+        onVersionChange: vi.fn(),
+        onConnectionLost: vi.fn()
     };
     const mockTransactionManager = {
         execute: vi.fn(),
@@ -132,6 +133,9 @@ describe("databaseAdapter", () => {
         expect(mockConnection.disconnect).toHaveBeenCalled();
         expect(mockConnection.isConnected).toHaveBeenCalled();
         expect(mockConnection.onVersionChange).toHaveBeenCalledWith(handler);
+
+        adapter.onConnectionLost(handler);
+        expect(mockConnection.onConnectionLost).toHaveBeenCalledWith(handler);
     });
 
     it("getRepository/getAllRepositories delegate to the repository factory", () => {

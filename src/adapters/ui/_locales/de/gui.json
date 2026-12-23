@@ -257,6 +257,10 @@
     }
   },
   "mixed": {
+    "connectionLost": {
+      "title": "Datenbank-Verbindung verloren",
+      "message": "Der Browser hat die Verbindung zur Datenbank geschlossen und sie konnte nicht wiederhergestellt werden. Weitere Änderungen können hier nicht mehr gespeichert werden. Notieren Sie sich offene Eingaben und laden Sie die Seite anschließend neu."
+    },
     "versionChange": {
       "title": "Erweiterung aktualisiert",
       "message": "KontenManager wurde im Hintergrund aktualisiert und die Datenbank-Verbindung dieses Tabs wurde geschlossen. Bereits gespeicherte Daten sind sicher, weitere Änderungen können hier aber nicht mehr gespeichert werden. Notieren Sie sich offene Eingaben und laden Sie die Seite anschließend neu."

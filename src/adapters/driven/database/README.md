@@ -14,7 +14,8 @@ The database infrastructure is divided into several specialized modules:
 - **`databaseAdapter.ts`**: The `createDatabaseAdapter()` factory (Facade). It provides a high-level API for the rest of
   the application (connect/disconnect, transactions, repositories, health/batch utilities).
 - **`connectionManager.ts`**: Manages the low-level `IDBDatabase` connection, including opening/closing and version
-  change events.
+  change events. If the browser closes the connection, it reopens the existing database once, and reports
+  `onConnectionLost` when that fails.
 - **`transactionManager.ts`**: Provides a robust `transactionManager` to handle IndexedDB transactions with support for
   timeouts and progress tracking.
 - **`repositories/`**: Implements the Repository pattern. Each entity (Accounts, Bookings, etc.) has its own repository

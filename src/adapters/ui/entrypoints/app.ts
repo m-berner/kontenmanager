@@ -70,6 +70,16 @@ async function bootstrap(): Promise<void> {
         );
     });
 
+    // The browser closed the connection and it could not be reopened. Without
+    // this the user would only find out when the next save fails.
+    adapters.databaseAdapter.onConnectionLost(() => {
+        void adapters.alertAdapter.feedbackInfo(
+            i18n.global.t("mixed.connectionLost.title"),
+            i18n.global.t("mixed.connectionLost.message"),
+            {duration: null}
+        );
+    });
+
     provideAdapters(app, adapters); // inject adapters into vue
 
     installVueGlobalHandlers(app, "app");

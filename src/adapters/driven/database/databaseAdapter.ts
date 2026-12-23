@@ -83,6 +83,13 @@ export function createDatabaseAdapter(
     }
 
     /**
+     * Registers a handler for a closed connection that could not be reopened
+     */
+    function onConnectionLost(handler: () => void): void {
+        connection.onConnectionLost(handler);
+    }
+
+    /**
      * Gets a repository by type
      */
     function getRepository<T extends RepositoryType>(type: T): RepositoryMap[T] {
@@ -254,6 +261,7 @@ export function createDatabaseAdapter(
         disconnect,
         isConnected,
         onVersionChange,
+        onConnectionLost,
         getRepository,
         getAllRepositories,
         getAccountRecords,

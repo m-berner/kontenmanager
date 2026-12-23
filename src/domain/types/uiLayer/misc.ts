@@ -80,6 +80,9 @@ export interface DatabaseConnection {
 
     /** Registers a handler for the 'versionchange' event. */
     onVersionChange(_handler: () => void): void;
+
+    /** Registers a handler for a closed connection that could not be reopened. */
+    onConnectionLost(_handler: () => void): void;
 }
 
 /**

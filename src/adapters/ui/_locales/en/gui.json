@@ -257,6 +257,10 @@
     }
   },
   "mixed": {
+    "connectionLost": {
+      "title": "Database connection lost",
+      "message": "The browser closed the connection to the database, and it could not be restored. Further changes can no longer be saved here. Note down any unsaved input, then reload the page."
+    },
     "versionChange": {
       "title": "Extension updated",
       "message": "KontenManager was updated in the background and this tab's database connection was closed. Anything you have already saved is safe, but further changes can no longer be saved here. Note down any unsaved input, then reload the page."

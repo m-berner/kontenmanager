@@ -223,14 +223,53 @@ describe("DatabaseConnectionManager", () => {
         expect(handler).toHaveBeenCalled();
     });
 
-    it("onclose resets connection state", async () => {
-        const manager = createDatabaseConnectionManager("db", 1, migrator);
-        const promise = manager.connect();
-        fakeRequest.onsuccess?.();
-        await promise;
+    describe("when the browser closes the connection", () => {
+        async function connectThenClose() {
+            const manager = createDatabaseConnectionManager("db", 1, migrator);
+            const lost = vi.fn();
+            manager.onConnectionLost(lost);
+            const promise = manager.connect();
+            fakeRequest.onsuccess?.();
+            await promise;
 
-        fakeDb.onclose?.();
+            const reopenedDb = createFakeDb();
+            const reopen = createFakeOpenRequest(reopenedDb);
+            openMock.mockReturnValue(reopen);
+            fakeDb.onclose?.();
+            return {manager, lost, reopen, reopenedDb};
+        }
 
-        expect(manager.isConnected()).toBe(false);
+        it("reopens it", async () => {
+            const {manager, lost, reopen, reopenedDb} = await connectThenClose();
+            expect(manager.isConnected()).toBe(false);
+            expect(openMock).toHaveBeenCalledTimes(2);
+
+            reopen.onsuccess?.();
+
+            expect(manager.getDatabase()).toBe(reopenedDb);
+            expect(lost).not.toHaveBeenCalled();
+        });
+
+        it("reports the connection as lost when reopening fails", async () => {
+            const {manager, lost, reopen} = await connectThenClose();
+
+            reopen.onerror?.();
+
+            await vi.waitFor(() => expect(lost).toHaveBeenCalledTimes(1));
+            expect(manager.isConnected()).toBe(false);
+        });
+
+        // Otherwise saves would go to a new, empty database while the screen
+        // still shows the old data.
+        it("does not create a new database when the old one was deleted", async () => {
+            const {lost, reopen} = await connectThenClose();
+
+            expect(() => reopen.onupgradeneeded?.({oldVersion: 0, newVersion: 1} as IDBVersionChangeEvent))
+                .toThrow();
+            reopen.onerror?.();
+
+            await vi.waitFor(() => expect(lost).toHaveBeenCalledTimes(1));
+            expect(migrator.setupDatabase).not.toHaveBeenCalled();
+        });
     });
 });
