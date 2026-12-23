@@ -23,7 +23,8 @@ The database infrastructure is divided into several specialized modules:
   composables.
 - **`healthChecker.ts`**: Specialized service for database integrity checks and automated repair routines.
 - **`batchOperations.ts`**: Adapters for high-performance bulk operations and atomic multi-store imports.
-- **`migrator.ts`**: Creates the stores and indexes during a database upgrade; there are no data migrations, and an
+- **`migrator.ts`**: Brings the stores and indexes to the schema table it holds during a database upgrade, also in
+  existing stores; there are no data migrations, and an
   existing database older than `INDEXED_DB.MIN_SUPPORTED_VERSION` is refused (`SERVICES.DATABASE.OLDER_VERSION`).
 - **`persistentStorage.ts`**: Asks the browser at every connect not to evict the database when the disk runs low.
 

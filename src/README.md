@@ -474,7 +474,7 @@ The extension stores all user data in **IndexedDB** (database name
 `INDEXED_DB.MIN_SUPPORTED_VERSION` is 30, the current version: backups written by older schema versions are rejected
 on import (since 2026-12-20; the import no longer converts older formats), and so are backups from a newer version than
 `CURRENT_VERSION` (this build's field whitelist would silently drop what it added). A local IndexedDB at an older
-version is refused on open as well: `migrator.ts` has no data migrations any more, only creates the stores and indexes,
+version is refused on open as well: `migrator.ts` has no data migrations any more, only brings the stores and indexes to its `SCHEMA` table,
 and throws for an existing database below `MIN_SUPPORTED_VERSION`, which aborts the upgrade and leaves it untouched.
 The error carries its own code (`SERVICES.DATABASE.OLDER_VERSION`), which `connectionManager.ts` rejects with in place
 of IndexedDB's bare AbortError, so `AppIndex.vue` explains it instead of offering a Retry — as for a newer database.
