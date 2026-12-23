@@ -85,7 +85,9 @@ export function createStockRepository(transactionManager: TransactionManagerCont
                 if (!stored || stored.cISIN !== isin) return false;
                 await save({...stored, ...dates}, {tx});
                 return true;
-            }
+            },
+            // The dates can be fetched again, so losing them is harmless.
+            {durability: "relaxed"}
         );
     }
 

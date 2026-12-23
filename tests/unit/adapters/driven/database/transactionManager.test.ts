@@ -75,6 +75,24 @@ describe("TransactionManager", () => {
         expect(operation).toHaveBeenCalledWith(tx);
     });
 
+    it("writes with strict durability unless the caller relaxes it", async () => {
+        const manager = createTransactionManager(connection);
+
+        const strict = manager.execute("accounts", "readwrite", vi.fn().mockResolvedValue(1));
+        await flushMicrotasks();
+        tx.oncomplete?.();
+        await strict;
+        expect(transactionMock).toHaveBeenLastCalledWith(["accounts"], "readwrite", {durability: "strict"});
+
+        const relaxed = manager.execute(
+            "stocks", "readwrite", vi.fn().mockResolvedValue(1), {durability: "relaxed"}
+        );
+        await flushMicrotasks();
+        tx.oncomplete?.();
+        await relaxed;
+        expect(transactionMock).toHaveBeenLastCalledWith(["stocks"], "readwrite", {durability: "relaxed"});
+    });
+
     it("throws an AppError immediately when not connected", async () => {
         (connection.isConnected as ReturnType<typeof vi.fn>).mockReturnValue(false);
         const manager = createTransactionManager(connection);

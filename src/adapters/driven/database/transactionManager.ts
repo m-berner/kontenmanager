@@ -114,7 +114,13 @@ export function createTransactionManager(connection: DatabaseConnection) {
         // DOMException instead of TRANSACTION_FAILED like every other failure.
         let tx: IDBTransaction;
         try {
-            tx = connection.getDatabase().transaction(stores, mode);
+            // Writes are strict: the browser's default reports a transaction
+            // complete before the data is on disk, so a power failure could
+            // lose a booking the app had already reported as saved.
+            const db = connection.getDatabase();
+            tx = mode === "readwrite"
+                ? db.transaction(stores, mode, {durability: options.durability ?? "strict"})
+                : db.transaction(stores, mode);
         } catch (err) {
             throw wrapTransactionError(err, stores, mode);
         }

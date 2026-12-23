@@ -232,6 +232,11 @@ export interface TransactionOptions {
     timeout?: number;
     /** Progress callback. */
     onProgress?: (_progress: TransactionProgress) => void;
+    /**
+     * When a write counts as done; ignored for reads. Defaults to `"strict"`.
+     * `"relaxed"` is for data that can be fetched again.
+     */
+    durability?: "strict" | "relaxed";
 }
 
 /**
