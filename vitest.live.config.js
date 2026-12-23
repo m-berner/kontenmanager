@@ -19,8 +19,8 @@ export default defineConfig({
     ]
   },
   test: {
-    // Node, not happy-dom: happy-dom replaces `fetch` with its own browser-
-    // style one (CORS included). The providers only need DOMParser, which the
+    // Node, not happy-dom: happy-dom replaces `fetch` with its own browser-style
+    // one (CORS included). The providers only need DOMParser, which the
     // setup file supplies from happy-dom.
     environment: "node",
     // Refuses a run within 30 minutes of the last one (see runGuard.ts).

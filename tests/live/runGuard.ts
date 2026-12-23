@@ -11,7 +11,7 @@
  * On 2026-12-20 about six runs within minutes made wallstreet-online's bot
  * protection (Myra) challenge the whole connection, and the installed
  * extension shares that IP address, so the user's own quote refreshes failed
- * for a while afterwards. The warning in the suite's header alone did not
+ * for a while afterward. The warning in the suite's header alone did not
  * stop that from happening.
  *
  * Runs as Vitest's `globalSetup`: once, in the main process, before any test

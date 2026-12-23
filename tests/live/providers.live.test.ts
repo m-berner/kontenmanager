@@ -16,7 +16,7 @@
  * Do not run it repeatedly in a row: one run sends about 20 requests, and on
  * 2026-12-20 six runs within minutes made wallstreet-online's bot protection
  * (Myra) challenge the whole connection — the installed extension included,
- * since it shares the IP address — for a while afterwards.
+ * since it shares the IP address — for a while afterward.
  */
 
 import {describe, expect, it} from "vitest";
