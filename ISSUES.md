@@ -7,7 +7,7 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-- **Status:** I1, I2, I3 and I4 are fixed, one commit each. I5 to I12 are open.
+- **Status:** I1, I2, I3 and I4 are fixed, one commit each. I5 and I7 to I12 are open.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
 - **How it was checked:**
@@ -29,7 +29,6 @@ are fixed.
 | I3  | High   | Small  | Ease of use   | Save a dialog with the Enter key (**fixed**)                       |
 | I4  | Medium | Small  | Accessibility | Name the icon buttons, set the page language (**fixed**)           |
 | I5  | Medium | Small  | Permissions   | Probably drop the `tabs` permission                                |
-| I6  | High   | Medium | Backup        | Offer an encrypted backup                                          |
 | I7  | Medium | Medium | Backup        | Include the settings in the backup                                 |
 | I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox                    |
 | I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms                         |
@@ -98,15 +97,6 @@ without the permission.
 **Still to check:** the quick reaction to "Duplicate Tab" in `background.ts` needs the address of a
 new tab, which was missing without the permission. The check at startup would still close the
 duplicate, perhaps after a brief flash. Try this with the real menu entry before removing it.
-
-### I6 — backups are not encrypted
-
-A backup contains all accounts, IBANs, bookings and stocks as readable text. The privacy page warns
-about it, but anyone who gets the file, for example through a cloud folder, can read everything.
-
-**Suggestion:** an optional password on export, using the browser's own encryption (Web Crypto:
-AES-GCM, with a key derived by PBKDF2). Unencrypted backups must stay importable, and the dialog has
-to say clearly that a forgotten password cannot be recovered.
 
 ### I7 — settings are missing from the backup
 
