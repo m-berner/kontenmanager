@@ -204,15 +204,16 @@ export function createDatabaseConnectionManager(
     }
 
     /**
-     * Closes database connection
+     * Closes database connection. Nothing in the app calls this: the browser
+     * closes the connection when the page goes away (see AppIndex.vue on why
+     * `beforeunload` is the wrong place for it).
      */
     async function disconnect(): Promise<void> {
         // Wait for an in-flight connect() to settle first. `db` is undefined
         // while a connection attempt is pending, so an early return here left
         // the attempt running and its onsuccess then adopted the connection —
         // a manager that was asked to disconnect ended up holding an open
-        // database. HomeContent's beforeunload calls this, which is exactly
-        // when a slow connect could still be in flight.
+        // database.
         if (connectingPromise) {
             await connectingPromise.catch(() => undefined);
         }

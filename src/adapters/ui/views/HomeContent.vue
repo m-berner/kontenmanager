@@ -75,8 +75,6 @@ const {onResetStorage} = useResetStorage({
   storage: {clearStorage, getStorage, installStorageLocal, setStorage}
 });
 
-// The `beforeunload` database disconnect lives in `AppIndex`, the app shell:
-// it is a property of the page, not of this route.
 onBeforeMount(() => {
   log("VIEWS HomeContent: onBeforeMount");
   register("Ctrl+Alt+R", onResetStorage);

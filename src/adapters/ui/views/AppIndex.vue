@@ -34,7 +34,7 @@ const {t, d} = useI18n();
 const settings = useSettingsStore();
 const records = useRecordsStore();
 const runtime = useRuntimeStore();
-const {alertAdapter, appAdapter, browserAdapter, databaseAdapter, fetchAdapter} = useAdapters();
+const {alertAdapter, appAdapter, browserAdapter, fetchAdapter} = useAdapters();
 
 // Sites in the manifest the browser has not granted; see useHostPermissions.ts.
 // A reload after granting re-runs every fetch that failed for lack of them.
@@ -310,33 +310,17 @@ const onRetryInit = async (): Promise<void> => {
   }
 };
 
-/**
- * Closes the IndexedDB connection when the page goes away.
- *
- * Lives on the app shell, not a route component: the connection belongs to the
- * page, whichever route is showing.
- *
- * `beforeunload`, not `pagehide`: `pagehide` also fires when the page enters the
- * back/forward cache, and a restored page would be left with a closed
- * connection (only boot ever connects).
- *
- * Not `{once: true}`: `beforeunload` can fire more than once for one document
- * when a navigation is started and then canceled, and a one-shot listener would
- * silently not be there the second time.
- */
-const onBeforeUnload = (): void => {
-  log("VIEWS AppIndex: onBeforeUnload");
-  void databaseAdapter.disconnect();
-};
+// No database disconnect on `beforeunload`: that event also fires for a navigation
+// that never leaves the page (canceled, a download, an empty response), and the app
+// would stay open without a database. The browser closes the connection itself when
+// the page goes away.
 
 onBeforeMount(async () => {
   log("VIEWS AppIndex: onBeforeMount");
-  window.addEventListener("beforeunload", onBeforeUnload);
   await runInitialization();
 });
 
 onUnmounted(() => {
-  window.removeEventListener("beforeunload", onBeforeUnload);
   if (controller) {
     controller.abort();
   }
