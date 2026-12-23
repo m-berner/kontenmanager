@@ -110,8 +110,7 @@ twice.
 1. **Parse**: `importExportAdapter.readJsonFile(fileBlob)`.
 2. **Structural validation**: `validateBackup(backup)` — checks the top-level shape (`cDBVersion`, entity arrays
    present) and rejects a version older than
-   `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (both 30 today, so only a
-   current-version backup imports; a later build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
+   `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (30 and 31 today; a later build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
    function returns — nothing else in this list executes.
 3. **No integrity check** (removed 2026-12-20): every backup comes from this app's export,
    and the export runs `validateDataIntegrity` on the file it is about to write
@@ -185,7 +184,12 @@ twice.
 12. **Re-initialize in-memory state**: `records.init(plan.initData, initMessages)` —
     scoped to `activeId` only, matching the same "store holds only the active account's
     child rows" contract every other flow in this series follows.
-13. **Cosmetic follow-ups, isolated from the write's own error path**:
+13. **Apply the settings**, without asking: `applySettings(pickBackupSettings(backup.settings))`
+    (`settings.restore`). Unknown values are left out and keep the current setting; a backup
+    written before 2026-12-23 has no settings and changes none. Runs only after the data has been
+    written, so a failed import leaves the settings alone, and a setting that cannot be saved is
+    reported without undoing the import.
+14. **Cosmetic follow-ups, isolated from the write's own error path**:
     `runtime.resetTeleport()`, `clearStocksPages()`, `clearHttpCache()`, then
     `onImported(counts)` and `onResetFileInput()` inside their **own** `try/catch` — a
     failure notifying the user of success must not fall through to the outer `catch`,
@@ -290,7 +294,7 @@ sequenceDiagram
     UC->>UC: setActiveAccountIdPersisted(activeId)
     UC->>Plan: buildModernImportPlan({backup, activeId, normalized})
     UC->>DB: atomicImport(descriptors) — clear + re-add all 4 stores
-    UC->>UC: records.init(plan.initData) + resetTeleport + clearStocksPages
+    UC->>UC: records.init(plan.initData) + applySettings + resetTeleport + clearStocksPages
     alt success
         UC->>IC: onImported(counts)
         IC->>U: success toast — dialog closes

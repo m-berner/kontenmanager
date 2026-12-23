@@ -997,7 +997,8 @@ ExportDatabase dialog
         └─ exportDatabaseUsecase(deps)
             ├─ Serialize all stores to JSON:
             │   { sm: { cVersion, cDBVersion: 31, cEngine: "indexeddb" },
-            │     accounts: [...], stocks: [...], bookings: [...], bookingTypes: [...] }
+            │     accounts: [...], stocks: [...], bookings: [...], bookingTypes: [...],
+            │     settings: {...} }   [pickBackupSettings]
             ├─ estimateSizeKb(data); if > 10,000 KB, ask user to confirm
             │   (confirmLargeFile) before proceeding, else just notify the size
             └─ browserAdapter.writeBufferToFile(data, filename)
@@ -1076,6 +1077,7 @@ Atomic write
     ├─ databaseAdapter.atomicImport(plan.descriptors)
     │   └─ batchOperations.executeAtomic(descriptors)   [single IndexedDB transaction]
     ├─ records.init(plan.initData, initMessages)   [refresh all UI state]
+    ├─ [backup has settings] → applySettings(...)   [a failure is reported, no rollback]
     ├─ runtime.resetTeleport(); clearStocksPages(); clearHttpCache()
     │
     ├─ [SUCCESS] → onImported(counts); onResetFileInput()

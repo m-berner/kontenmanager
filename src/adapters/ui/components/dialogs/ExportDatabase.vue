@@ -30,6 +30,7 @@ const {dialogText, run} = useExportDatabaseDialogController({
   t,
   runtime,
   services: {browserAdapter, alertAdapter, importExportAdapter, databaseAdapter},
+  getSettings: () => settings.snapshot(),
   // Feeds the backup reminder (see isBackupReminderDue).
   recordExport: () => settings.setLastExport(Date.now())
 });

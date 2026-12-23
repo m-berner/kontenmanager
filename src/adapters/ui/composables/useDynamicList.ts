@@ -16,16 +16,11 @@ import {ref} from "vue";
 
 import {COMPONENTS} from "@/domain/constants";
 import type {DynamicListProps, ExchangeData} from "@/domain/types";
-import {log} from "@/domain/utils/utils";
+import {isCurrencyPair, log} from "@/domain/utils/utils";
 
 import type {AlertAdapter} from "@/adapters/driven/types";
 
 type TFunction = (key: string) => string;
-
-/** Two different ISO-4217-shaped codes, e.g. "EURCHF". */
-export const isCurrencyPair = (code: string): boolean =>
-    /^[A-Z]{6}$/.test(code) && code.substring(0, 3) !== code.substring(3, 6);
-
 
 export type DynamicListDeps = {
     t: TFunction;

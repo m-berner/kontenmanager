@@ -18,6 +18,7 @@ export type {
 } from "@/domain/types/adapter";
 export type {
     BackupData,
+    BackupSettings,
     BackupValidationResult,
     ModernBackupData
 } from "@/domain/types/backup";

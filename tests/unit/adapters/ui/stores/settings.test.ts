@@ -332,6 +332,31 @@ describe("Settings Store", () => {
     // private ref and wrote back from that copy — a second owner for state this
     // store already holds, and a second hand-rolled copy of the
     // optimistic-update-and-roll-back that `updateSetting` provides.
+    describe("snapshot and restore", () => {
+        beforeEach(() => mockSetStorage.mockReset().mockResolvedValue(undefined));
+
+        it("restore() applies and persists the given settings only, and snapshot() returns them", async () => {
+            const store = useSettingsStore();
+            await store.restore({sSkin: "dark", sIndexes: []});
+
+            expect(store.skin).toBe("dark");
+            expect(store.indexes).toEqual([]);
+            expect(mockSetStorage.mock.calls).toEqual([["sSkin", "dark"], ["sIndexes", []]]);
+            expect(store.snapshot()).toMatchObject({
+                sSkin: "dark", sIndexes: [], sCurrency: BROWSER_STORAGE.CURRENCY.value
+            });
+        });
+
+        it("restore() goes on after a setting that cannot be saved", async () => {
+            const store = useSettingsStore();
+            mockSetStorage.mockRejectedValueOnce(new Error("full"));
+            await store.restore({sSkin: "dark", sSumsPerPage: 5});
+
+            expect(store.skin).toBe(BROWSER_STORAGE.SKIN.value);
+            expect(store.sumsPerPage).toBe(5);
+        });
+    });
+
     describe("list setters", () => {
         it.each([
             ["setIndexes", BROWSER_STORAGE.INDEXES.key, ["dax", "sp"]],

@@ -93,6 +93,7 @@ describe("backup import refresh integration", () => {
                 settings,
                 runtime,
                 setStorage: vi.fn().mockResolvedValue(undefined),
+                applySettings: vi.fn().mockResolvedValue(undefined),
                 clearStocksPages: () => runtime.clearStocksPages(),
                 clearHttpCache: clearCache
             },

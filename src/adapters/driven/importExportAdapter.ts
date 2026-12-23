@@ -11,6 +11,7 @@ import type {
     AccountDb,
     AppMetadata,
     BackupData,
+    BackupSettings,
     BackupValidationResult,
     BookingDb,
     BookingTypeDb,
@@ -149,6 +150,7 @@ export async function readJsonFile(blob: Blob): Promise<BackupData> {
  * @param stocks - Stock records
  * @param bookingTypes - Booking type records
  * @param bookings - Booking records
+ * @param settings - The user's settings
  * @returns JSON string representation
  * @throws AppError if data is invalid or serialization fails
  */
@@ -157,7 +159,8 @@ export function stringifyDatabase(
     accounts: AccountDb[],
     stocks: StockDb[],
     bookingTypes: BookingTypeDb[],
-    bookings: BookingDb[]
+    bookings: BookingDb[],
+    settings: BackupSettings
 ): string {
     validateExportData(accounts, stocks, bookingTypes, bookings);
 
@@ -166,7 +169,8 @@ export function stringifyDatabase(
         accounts,
         stocks,
         bookingTypes,
-        bookings
+        bookings,
+        settings
     };
 
     return stringifyJson(exportData);

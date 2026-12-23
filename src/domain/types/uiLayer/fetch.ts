@@ -4,6 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
+import type {BackupSettings} from "@/domain/types/backup";
 import type {AccountDb, BookingDb, BookingTypeDb, StockDb, StockRecord} from "@/domain/types/domain";
 
 /**
@@ -78,6 +79,8 @@ export interface ExportData {
     bookingTypes: BookingTypeDb[];
     /** Exported stocks. */
     stocks: StockDb[];
+    /** The user's settings. */
+    settings: BackupSettings;
 }
 
 /**

@@ -9,8 +9,9 @@ import type {ImportExportPort, RecordsPort, RuntimePort, SettingsPort} from "@/a
 
 import {BROWSER_STORAGE, INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
+import {pickBackupSettings} from "@/domain/importExport/backupSettings";
 import {findOversoldStocks} from "@/domain/logic";
-import type {BatchOperationDescriptor, StorageValueType} from "@/domain/types";
+import type {BackupSettings, BatchOperationDescriptor, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import {buildModernImportPlan, getImportCounts, type ImportCounts, normalizeModernBackup} from "./importHelpers";
@@ -24,6 +25,8 @@ export type ImportDatabaseUsecaseDeps = {
     settings: SettingsPort;
     runtime: RuntimePort;
     setStorage: (key: string, value: StorageValueType) => Promise<void>;
+    /** Applies and persists settings; reports its own failures. */
+    applySettings: (settings: BackupSettings) => Promise<void>;
     clearStocksPages?: () => void;
     clearHttpCache?: () => void;
 };
@@ -155,7 +158,8 @@ export async function importDatabaseUsecase(
             // about what is being destroyed, and the undated count only means
             // something for the incoming backup. Present because ImportCounts
             // requires it.
-            undatedBookings: 0
+            undatedBookings: 0,
+            settings: false
         };
         const shouldProceed = await input.confirmProceed(counts, existingCounts);
         if (!shouldProceed) {
@@ -197,6 +201,17 @@ export async function importDatabaseUsecase(
         didAttemptWrite = true;
         await deps.atomicImport(plan.descriptors);
         await deps.records.init(plan.initData, input.initMessages);
+
+        // Only now, so a failed import leaves the settings alone too. Guarded:
+        // the data is committed, and a setting must not roll it back. Before
+        // the invalidations below, so the next quote load uses the new service.
+        if (counts.settings) {
+            try {
+                await deps.applySettings(pickBackupSettings(backup.settings));
+            } catch (settingsErr) {
+                log("USECASES backup/import: applying the settings failed", settingsErr, "warn");
+            }
+        }
 
         deps.runtime.resetTeleport();
         deps.clearStocksPages?.();

@@ -43,6 +43,7 @@ const {
   settings,
   records,
   services: {browserAdapter, alertAdapter, storageAdapter, importExportAdapter, databaseAdapter, fetchAdapter},
+  applySettings: (values) => settings.restore(values),
   onBeforeWrite: () => undo.dismiss()
 });
 

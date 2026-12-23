@@ -105,7 +105,7 @@ right now.
    refuse to create an oversell, so this catches data from before those guards or from
    an imported backup.
 5. **Serialize and self-verify**: `importExportAdapter.stringifyDatabase(...)` builds the
-   JSON string, then `verifyExportIntegrity(dataString)` re-parses that *exact* string as
+   JSON string from the records and the settings (`pickBackupSettings`, see below), then `verifyExportIntegrity(dataString)` re-parses that *exact* string as
    a sanity check before anything is written — not a parse of some other representation
    of the same data. It runs `validateBackup` and `validateDataIntegrity` (IDs, references,
    booking-type roles, amounts) on it and throws `EXPORT_DATABASE.B` on any error, so every
@@ -134,6 +134,13 @@ right now.
    writable) throws `USE_BROWSER.J`, so a file that was never written is not recorded as a
    backup (§6). A cancel from the downloads panel (`USER_CANCELED`), and a download still
    unfinished after 10 minutes, give `false` like a canceled "Save as" dialog.
+
+The `settings` part of the file holds the theme, the default currency, the quote service, the page
+sizes and the lists of exchange rates, indexes, materials and stock exchanges, under their storage
+keys. `pickBackupSettings` (`domain/importExport/backupSettings.ts`) leaves out what describes one
+browser profile: the active account, the last export time, the cached exchange rates and the debug
+switch. The part is optional, so `cDBVersion` did not change: older backups stay importable, and an
+older build ignores it.
 
 ### 5. Confirmation callbacks — the same busy-dialog handling as everywhere else
 

@@ -8,6 +8,7 @@ import type {
     AccountDb,
     AppMetadata,
     BackupData,
+    BackupSettings,
     BackupValidationResult,
     BookingDb,
     BookingTypeDb,
@@ -125,7 +126,8 @@ export interface ImportExportPort {
         _accounts: AccountDb[],
         _stocks: StockDb[],
         _bookingTypes: BookingTypeDb[],
-        _bookings: BookingDb[]
+        _bookings: BookingDb[],
+        _settings: BackupSettings
     ) => string;
     verifyExportIntegrity: (_exportedData: string) => { valid: boolean; errors: string[] };
 }

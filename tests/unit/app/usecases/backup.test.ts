@@ -54,7 +54,8 @@ describe("usecases/backup helpers", () => {
             stocks: 1,
             bookings: 3,
             bookingTypes: 2,
-            undatedBookings: 0
+            undatedBookings: 0,
+            settings: false
         });
     });
 
@@ -115,6 +116,7 @@ describe("usecases/backup helpers", () => {
                 settings: settings as never,
                 runtime: runtime as never,
                 setStorage,
+                applySettings: vi.fn().mockResolvedValue(undefined),
                 clearStocksPages,
                 clearHttpCache
             },

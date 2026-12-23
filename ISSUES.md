@@ -7,7 +7,7 @@ The three database reviews of the same day are finished and fixed. The last one 
 
 - **The question:** the app is in good shape. What is still worth improving?
 - **Branch and commit:** `dev-810` at `af002b9`.
-- **Status:** I1 to I5 are fixed, one commit each. I7 to I12 are open.
+- **Status:** I1 to I5 and I7 are fixed, one commit each. I8 to I12 are open.
 - **Focus:** what the earlier code audits covered least: privacy, permissions, accessibility, ease
   of use, backups, tests, dependencies and releases. This was not another full read of the code.
 - **How it was checked:**
@@ -29,7 +29,7 @@ are fixed.
 | I3  | High   | Small  | Ease of use   | Save a dialog with the Enter key (**fixed**)                       |
 | I4  | Medium | Small  | Accessibility | Name the icon buttons, set the page language (**fixed**)           |
 | I5  | Medium | Small  | Permissions   | Drop the `tabs` permission (**fixed**)                             |
-| I7  | Medium | Medium | Backup        | Include the settings in the backup                                 |
+| I7  | Medium | Medium | Backup        | Include the settings in the backup (**fixed**)                     |
 | I8  | Medium | Medium | Tests         | One short test of the real extension in Firefox                    |
 | I9  | Medium | Medium | Tests         | Unit tests for the account and stock forms                         |
 | I10 | Medium | Small  | Releases      | A new version number per build, and a git tag per release          |
@@ -105,8 +105,13 @@ A backup holds accounts, stocks, booking types and bookings, but not the color s
 service, the default currency or the lists of exchanges, indexes, materials and exchange rates.
 After a move to a new computer, these have to be set by hand.
 
-**Suggestion:** add the settings as an optional part of the file and ask on import whether to
-apply them. Older backups without that part stay valid.
+**Fixed:** every backup now contains the settings, and importing it applies them without asking. The
+import message lists them.
+
+- Not included: the active account, the time of the last export, the cached exchange rates and the
+  debug switch, because they belong to one browser profile.
+- Older backups stay importable; they change no settings.
+- Settings are applied only after the data has been written. Unknown values are skipped.
 
 ### I8 — no test runs the real extension
 

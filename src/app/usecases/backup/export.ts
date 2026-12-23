@@ -13,7 +13,9 @@ import type {
 
 import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
+import {pickBackupSettings} from "@/domain/importExport/backupSettings";
 import {findOversoldStocks} from "@/domain/logic";
+import type {StorageDataType} from "@/domain/types";
 
 import {
     createExportMetadata,
@@ -67,6 +69,8 @@ export async function exportDatabaseUsecase(
     deps: ExportDatabaseUsecaseDeps,
     input: {
         filename: string;
+        /** The current settings; the ones that belong in a backup are picked here. */
+        settings: StorageDataType;
         confirmLargeFile: (_estimatedSizeKb: number) => Promise<boolean>;
         notifyEstimatedSize: (_estimatedSizeKb: number) => Promise<void>;
     }
@@ -131,7 +135,8 @@ export async function exportDatabaseUsecase(
         accounts,
         stocks,
         bookingTypes,
-        bookings
+        bookings,
+        pickBackupSettings(input.settings)
     );
     const verification = deps.importExportAdapter.verifyExportIntegrity(dataString);
     if (!verification.valid) {

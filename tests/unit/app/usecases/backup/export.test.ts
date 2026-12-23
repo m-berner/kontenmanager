@@ -63,6 +63,7 @@ describe("usecases/backup/export", () => {
 
         const res = await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile,
             notifyEstimatedSize
         });
@@ -87,6 +88,7 @@ describe("usecases/backup/export", () => {
 
         await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile: vi.fn(),
             notifyEstimatedSize: vi.fn().mockResolvedValue(undefined)
         });
@@ -108,6 +110,7 @@ describe("usecases/backup/export", () => {
         await expect(
             exportDatabaseUsecase(deps, {
                 filename: "backup.json",
+                settings: {},
                 confirmLargeFile: vi.fn(),
                 notifyEstimatedSize: vi.fn()
             })
@@ -122,6 +125,7 @@ describe("usecases/backup/export", () => {
         await expect(
             exportDatabaseUsecase(deps, {
                 filename: "backup.json",
+                settings: {},
                 confirmLargeFile: vi.fn(),
                 notifyEstimatedSize: vi.fn()
             })
@@ -139,6 +143,7 @@ describe("usecases/backup/export", () => {
         await expect(
             exportDatabaseUsecase(deps, {
                 filename: "backup.json",
+                settings: {},
                 confirmLargeFile: vi.fn(),
                 notifyEstimatedSize: vi.fn()
             })
@@ -158,6 +163,7 @@ describe("usecases/backup/export", () => {
 
         const err = await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile: vi.fn(),
             notifyEstimatedSize: vi.fn()
         }).catch((e: unknown) => e);
@@ -173,6 +179,7 @@ describe("usecases/backup/export", () => {
 
         const err = await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile: vi.fn(),
             notifyEstimatedSize: vi.fn()
         }).catch((e: unknown) => e);
@@ -195,6 +202,7 @@ describe("usecases/backup/export", () => {
 
         const res = await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile,
             notifyEstimatedSize
         });
@@ -213,6 +221,7 @@ describe("usecases/backup/export", () => {
 
         const res = await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile: vi.fn(),
             notifyEstimatedSize: vi.fn()
         });
@@ -229,6 +238,7 @@ describe("usecases/backup/export", () => {
 
         const res = await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile,
             notifyEstimatedSize: vi.fn()
         });
@@ -254,6 +264,7 @@ describe("usecases/backup/export", () => {
 
         const err = await exportDatabaseUsecase(deps, {
             filename: "backup.json",
+            settings: {},
             confirmLargeFile: vi.fn(),
             notifyEstimatedSize: vi.fn()
         }).catch((e: unknown) => e);

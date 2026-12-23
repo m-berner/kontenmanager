@@ -48,6 +48,7 @@ function makeDeps(input: {
     const setStorage = createSetStorageMock();
     const clearStocksPages = vi.fn();
     const clearHttpCache = vi.fn();
+    const applySettings = vi.fn().mockResolvedValue(undefined);
     const records = createRecordsPortMock({
         accountIds: input.existingAccountIds,
         stockIds: input.existingStockIds
@@ -67,11 +68,12 @@ function makeDeps(input: {
         settings,
         runtime,
         setStorage,
+        applySettings,
         clearStocksPages,
         clearHttpCache
     };
 
-    return {deps, atomicImport, settings, runtime, setStorage, clearStocksPages, clearHttpCache, records};
+    return {deps, applySettings, atomicImport, settings, runtime, setStorage, clearStocksPages, clearHttpCache, records};
 }
 
 describe("usecases/backup/import", () => {

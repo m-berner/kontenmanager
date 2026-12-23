@@ -5,6 +5,7 @@
  */
 
 import {INDEXED_DB} from "@/domain/constants";
+import {pickBackupSettings} from "@/domain/importExport/backupSettings";
 import {applyBookingRoleInvariants} from "@/domain/logic";
 import type {
     AccountDb,
@@ -36,6 +37,8 @@ export type ImportCounts = {
      * user chose to restore.
      */
     undatedBookings: number;
+    /** Whether the backup carries settings; those written before 2026-12-23 do not. */
+    settings: boolean;
 };
 
 export function buildModernImportPlan(input: {
@@ -158,7 +161,8 @@ export function getImportCounts(backup: BackupData): ImportCounts {
         // timestamp as undated even though it will be dated correctly.
         undatedBookings: bookings
             .filter((entry) => !willHaveDate(entry.cBookDate))
-            .length
+            .length,
+        settings: Object.keys(pickBackupSettings(backup.settings)).length > 0
     };
 }
 

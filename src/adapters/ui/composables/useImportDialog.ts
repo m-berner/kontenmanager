@@ -17,7 +17,7 @@ import type {RuntimePort, SettingsPort} from "@/app/usecases/ports";
 
 import {INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS, isAppError, isConfirmDialogBusyError} from "@/domain/errors";
-import type {RecordOperation, RollbackData, StorageValueType} from "@/domain/types";
+import type {BackupSettings, RecordOperation, RollbackData, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import type {Adapters, AlertAdapter, BrowserAdapter, DatabaseAdapter} from "@/adapters/driven/types";
@@ -45,6 +45,8 @@ export function useImportDatabaseDialogController(input: {
         databaseAdapter: Pick<DatabaseAdapter, "atomicImport" | "getAllRecords">;
         fetchAdapter?: FetchService;
     };
+    /** Applies the settings of the backup, after its data has been written. */
+    applySettings: (_settings: BackupSettings) => Promise<void>;
     /**
      * Called once the import is confirmed and about to write. The import
      * replaces every store, so the dialog withdraws a pending undo of an
@@ -109,13 +111,16 @@ export function useImportDatabaseDialogController(input: {
         accounts: number;
         stocks: number;
         bookings: number;
-        bookingTypes: number
+        bookingTypes: number;
+        settings: boolean
     }): string => {
         return [
             `${counts.accounts} ${input.t("components.dialogs.importDatabase.messages.importInfo.account")}`,
             `${counts.stocks} ${input.t("components.dialogs.importDatabase.messages.importInfo.stock")}`,
             `${counts.bookings} ${input.t("components.dialogs.importDatabase.messages.importInfo.booking")}`,
-            `${counts.bookingTypes} ${input.t("components.dialogs.importDatabase.messages.importInfo.bookingType")}`
+            `${counts.bookingTypes} ${input.t("components.dialogs.importDatabase.messages.importInfo.bookingType")}`,
+            // Says so, since settings are applied without asking.
+            ...(counts.settings ? [input.t("components.dialogs.importDatabase.messages.importInfo.settings")] : [])
         ].join("\n");
     };
 
@@ -332,6 +337,7 @@ export function useImportDatabaseDialogController(input: {
                     settings: toSettingsPort(input.settings),
                     runtime: input.runtime,
                     setStorage,
+                    applySettings: input.applySettings,
                     clearStocksPages: input.runtime.clearStocksPages,
                     clearHttpCache: input.services.fetchAdapter?.clearCache
                 },

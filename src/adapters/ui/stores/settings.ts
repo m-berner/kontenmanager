@@ -339,6 +339,32 @@ export const useSettingsStore = defineStore(
             });
         }
 
+        /** The current value of every persisted setting, under its storage key. */
+        function snapshot(): StorageDataType {
+            return Object.fromEntries(
+                persisted.map(({key, target}) => [key, cloneStorageValue(toRaw(target.value) as StorageValueType)])
+            ) as StorageDataType;
+        }
+
+        /**
+         * Applies and persists the given settings, e.g. those of a backup. The
+         * others keep their value. One that cannot be saved does not stop the
+         * rest; the first failure is reported once.
+         */
+        async function restore(values: StorageDataType): Promise<void> {
+            let firstError: unknown = null;
+            for (const {key, target} of persisted) {
+                const value = values[key as keyof StorageDataType] as StorageValueType | undefined;
+                if (value === undefined) continue;
+                try {
+                    await updateSetting(target, key, cloneStorageValue(value), {rethrow: true});
+                } catch (err) {
+                    firstError ??= err;
+                }
+            }
+            if (firstError !== null) await alertAdapter.feedbackError(errorTitle(), firstError, {});
+        }
+
         /**
          * Updates the page limit for summary tables.
          * @param v - New items per page limit.
@@ -450,6 +476,8 @@ export const useSettingsStore = defineStore(
             lastExport,
             load,
             init,
+            snapshot,
+            restore,
             setCurrency,
             setSkin,
             setSumsPerPage,

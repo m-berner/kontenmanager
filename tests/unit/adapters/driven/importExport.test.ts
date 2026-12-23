@@ -25,7 +25,8 @@ describe("ImportExportService", () => {
                 accounts,
                 stocks,
                 bookingTypes,
-                bookings
+                bookings,
+                {}
             );
             const parsed = JSON.parse(result);
 
@@ -38,7 +39,7 @@ describe("ImportExportService", () => {
             const accounts: any = null; // Should fail because it's not an array
 
             expect(() =>
-                importExportAdapter.stringifyDatabase(sm, accounts, [], [], [])
+                importExportAdapter.stringifyDatabase(sm, accounts, [], [], [], {})
             ).toThrow();
         });
     });

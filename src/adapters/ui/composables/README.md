@@ -83,7 +83,7 @@ convention the code did not follow.
   tested (W14).
 - `useDynamicList.ts`: adding to and removing from the options page's stock-exchange and currency-pair lists
   (`DynamicList`) — normalizing, the duplicate check, the currency-pair format, and refusing a pair the rate
-  source cannot quote before it is saved. Also `isCurrencyPair`. Extracted so it can be tested (W14).
+  source cannot quote before it is saved. Extracted so it can be tested (W14).
 - `useConnectionStatus.ts`: `TitleBar`'s connectivity indicator — the probe, its stale-answer guard, and the
   browser's `online`/`offline` events; exposes the state with its icon, color and label. Extracted for the
   same reason.
@@ -126,7 +126,7 @@ convention the code did not follow.
 - `useHostPermissions.ts`: useHostPermissions, hostOfPattern, HostPermissionsDeps
 - `useResetStorage.ts`: useResetStorage, ResetStorageDeps
 - `useDialogGuards.ts`: useDialogGuards
-- `useDynamicList.ts`: useDynamicList, isCurrencyPair, DynamicListDeps
+- `useDynamicList.ts`: useDynamicList, DynamicListDeps
 - `useExportDialog.ts`: useExportDatabaseDialogController
 - `useFavicon.ts`: useFavicon
 - `useForms.ts`: createStockFormManager, createAccountFormManager, createBookingFormManager,

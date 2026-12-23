@@ -14,7 +14,7 @@ The source is organized into three layers:
 - `domain/`: Business logic, validation, mapping, and error definitions.
 - `domain/constants/`: Static configuration and stable identifiers used across layers.
 - `domain/constants.ts`: Barrel re-export for constants.
-- `domain/importExport/`: Domain-level import/export helpers (`validator.ts`).
+- `domain/importExport/`: Domain-level import/export helpers (`validator.ts`, `backupSettings.ts`).
 - `domain/logic.ts`: Pure domain calculations (e.g., depot totals).
 - `domain/mapping/`: Data mapping helpers (`formMapper.ts`).
 - `domain/types/`: Layer-focused type modules:
@@ -771,12 +771,12 @@ falls back to `1` when the FX fetch fails, which on a write path would silently 
 
 #### Export
 
-`exportDatabaseUsecase` serializes all four entity stores to a JSON file (`ModernBackupData` format) and triggers a
-browser download.
+`exportDatabaseUsecase` serializes all four entity stores and the user's settings (`pickBackupSettings`) to a
+JSON file (`ModernBackupData` format) and triggers a browser download.
 
 #### Import
 
-`importDatabaseUsecase` is the most complex use case. It runs four phases:
+`importDatabaseUsecase` is the most complex use case. It runs five phases:
 
 1. **Read & validate** — reads the JSON file, validates the top-level structure and schema version.
 2. **Oversell check** — refuses a backup with an oversold sale. There is no data-integrity check: every backup
@@ -785,6 +785,8 @@ browser download.
 4. **Atomic write** — calls `atomicImport(backup)`, which uses
    `executeAtomic()` to replace all four stores transactionally. On success, clears the stocks page cache and the HTTP
    cache. On failure, the transaction rolls back automatically.
+5. **Settings** — applies the backup's settings without asking. Backups written before 2026-12-23 have none and
+   change nothing.
 
 `useExportDialog.ts` (`useExportDatabaseDialogController`) and
 `useImportDialog.ts` (`useImportDatabaseDialogController`) wrap the export and import use cases respectively.

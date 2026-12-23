@@ -30,7 +30,8 @@ describe("usecases/backup/importHelpers", () => {
                 stocks: 2,
                 bookings: 0,
                 bookingTypes: 1,
-                undatedBookings: 0
+                undatedBookings: 0,
+                settings: false
             });
         });
 

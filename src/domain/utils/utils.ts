@@ -100,6 +100,11 @@ export function isValidISODate(iso: string): boolean {
     return parseISODateParts(iso) !== null;
 }
 
+/** Whether `code` is two different ISO-4217-shaped codes, e.g. "EURCHF". */
+export function isCurrencyPair(code: string): boolean {
+    return /^[A-Z]{6}$/.test(code) && code.substring(0, 3) !== code.substring(3, 6);
+}
+
 /**
  * CSS color assigned to each layer tag a `log()` message starts with (e.g.
  * `"STORES settings: init"` -> tag `"STORES"`). Purely cosmetic: lets a busy

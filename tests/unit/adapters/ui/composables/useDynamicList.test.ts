@@ -8,7 +8,8 @@ import {describe, expect, it, vi} from "vitest";
 
 import {COMPONENTS} from "@/domain/constants";
 import type {ExchangeData} from "@/domain/types";
-import {isCurrencyPair, useDynamicList} from "@/adapters/ui/composables/useDynamicList";
+import {useDynamicList} from "@/adapters/ui/composables/useDynamicList";
+import {isCurrencyPair} from "@/domain/utils/utils";
 
 const {MARKETS, EXCHANGES} = COMPONENTS.DYNAMIC_LIST.TYPES;
 

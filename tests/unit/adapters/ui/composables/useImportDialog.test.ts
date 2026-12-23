@@ -109,6 +109,7 @@ function makeController(input: {
         settings,
         records,
         services: services as unknown as Parameters<typeof useImportDatabaseDialogController>[0]["services"],
+        applySettings: vi.fn().mockResolvedValue(undefined),
         onBeforeWrite: input.onBeforeWrite
     });
     return {controller, services, records, runtime, settings};

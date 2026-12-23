@@ -4,6 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
+import type {StorageDataType} from "@/domain/types/adapter";
 import type {AccountDb, BookingDb, BookingTypeDb, StockDb} from "@/domain/types/domain";
 
 export interface BackupMetadata {
@@ -27,12 +28,20 @@ export interface BackupMetadata {
     cEngine: string;
 }
 
+/** The settings carried by a backup, under their storage keys; see `pickBackupSettings`. */
+export type BackupSettings = Omit<
+    StorageDataType,
+    "sActiveAccountId" | "sLastExport" | "sLastFxRates" | "sDebugLogs"
+>;
+
 export interface ModernBackupData {
     sm: BackupMetadata;
     accounts: AccountDb[];
     bookings: BookingDb[];
     bookingTypes: BookingTypeDb[];
     stocks: StockDb[];
+    /** Missing in backups written before 2026-12-23. */
+    settings?: BackupSettings;
 }
 
 /**

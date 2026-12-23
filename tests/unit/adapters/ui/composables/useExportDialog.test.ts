@@ -54,6 +54,7 @@ function makeController(overrides: {
         t,
         runtime,
         services: services as unknown as Parameters<typeof useExportDatabaseDialogController>[0]["services"],
+        getSettings: () => ({}),
         recordExport
     });
     return {controller, services, writeBufferToFile, runtime, recordExport};

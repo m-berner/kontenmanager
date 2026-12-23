@@ -73,7 +73,8 @@ describe("importExportAdapter", () => {
                     undefined as any,
                     [],
                     [],
-                    []
+                    [],
+                    {}
                 )
             ).toThrow();
         });
@@ -89,7 +90,7 @@ describe("importExportAdapter", () => {
                 cCurrency: "EUR"
             }];
 
-            const json = stringifyDatabase(sm as any, accounts as any, [], [], []);
+            const json = stringifyDatabase(sm as any, accounts as any, [], [], [], {});
             const parsed = JSON.parse(json);
 
             expect(parsed.sm).toEqual(sm);

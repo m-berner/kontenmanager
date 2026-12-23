@@ -10,6 +10,7 @@ import {createExportFilename, exportDatabaseUsecase} from "@/app/usecases/backup
 import type {RuntimePort} from "@/app/usecases/ports";
 
 import {isConfirmDialogBusyError} from "@/domain/errors";
+import type {StorageDataType} from "@/domain/types";
 import {localIsoDate, log} from "@/domain/utils/utils";
 
 import type {Adapters, AlertAdapter, BrowserAdapter, DatabaseAdapter} from "@/adapters/driven/types";
@@ -29,6 +30,8 @@ export function useExportDatabaseDialogController(input: {
         // reads the whole database in one transaction and needs nothing else.
         databaseAdapter: Pick<DatabaseAdapter, "getAllRecords">;
     };
+    /** The current settings, read when the export runs. */
+    getSettings: () => StorageDataType;
     /**
      * Called after an export that was not cancelled, to record its time for
      * the backup reminder. A failure here is logged, not reported: the backup
@@ -73,6 +76,7 @@ export function useExportDatabaseDialogController(input: {
             },
             {
                 filename: exportFilename,
+                settings: input.getSettings(),
                 notifyEstimatedSize: async (estimatedSizeKb) => {
                     await input.services.alertAdapter.feedbackInfo(
                         input.t("components.dialogs.exportDatabase.largeFileTitle"),
