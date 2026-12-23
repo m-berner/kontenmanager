@@ -524,15 +524,16 @@ Rules that follow from this:
   `{status: "roleConflict"}` rather than saving a second same-role type, because `resolveTypeIdByRole` resolves
   only the first match and bookings under any later duplicate would silently vanish from portfolio, invest, and
   dividend totals. `other` is exempt — arbitrarily many custom types are fine.
-- Every booking type carries a valid `cRole`; a backup booking type without one is rejected on import.
+- Every booking type carries a valid `cRole`. `validateBookingType` stores a missing or unknown one as `other`, on
+  import too; the export refuses to write a booking type without a valid role.
 - The 5 tax/fee fields on a booking (`cSoli`, `cTax`, `cFee`, `cSourceTax`, `cTransactionTax`) are single signed
   columns (since schema 30), described below under §12.1 Currency.
 
 #### Transactions
 
 All multistep writes go through the transaction manager so they are atomic.
-`executeBatch()` is the entry point for use-case–level operations (e.g. importing a backup atomically replaces all four
-stores).
+`databaseAdapter.atomicImport()` (through `executeAtomic()`) is the entry point for use-case–level operations across
+several stores (e.g. importing a backup atomically replaces all four).
 
 ---
 
@@ -792,7 +793,7 @@ browser download.
    comes from this app's export, which runs `validateDataIntegrity` on the file it writes and refuses one that fails it.
 3. **Confirm** — shows a confirmation dialog (`confirmProceed`).
 4. **Atomic write** — calls `atomicImport(backup)`, which uses
-   `executeBatch()` to replace all four stores transactionally. On success, clears the stocks page cache and the HTTP
+   `executeAtomic()` to replace all four stores transactionally. On success, clears the stocks page cache and the HTTP
    cache. On failure, the transaction rolls back automatically.
 
 `useExportDialog.ts` (`useExportDatabaseDialogController`) and
