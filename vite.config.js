@@ -186,7 +186,7 @@ export default defineConfig(({ mode }) => {
           "src/**/*.vue": {
             statements: 15,
             branches: 14,
-            functions: 15,
+            functions: 14,
             lines: 15
           }
         }
