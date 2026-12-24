@@ -80,7 +80,7 @@ describe("DomainUtils: dates", () => {
         }
     });
 
-    it("does not remap four-digit years below 0100 the way `Date.UTC´ does", () => {
+    it("does not remap four-digit years below 0100 the way `Date.UTC` does", () => {
         // Regression test: both utcDate and parseISODateParts passed the parsed
         // year straight to Date.UTC, which coerces any year in 0-99 to
         // 1900 + year (ECMA-262). DATE.ISO_DATE_REGEX accepts a four-digit

@@ -58,7 +58,7 @@ describe("sanitizeArdDetailUrlFromOnclick", () => {
         expect(result).toBeNull();
     });
 
-    it("returns null when the onclick attribute has no ´document.location´ assignment", () => {
+    it("returns null when the onclick attribute has no `document.location` assignment", () => {
         expect(sanitizeArdDetailUrlFromOnclick("doSomethingElse();")).toBeNull();
     });
 });

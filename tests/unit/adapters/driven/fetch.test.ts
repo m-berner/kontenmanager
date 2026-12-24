@@ -510,7 +510,7 @@ describe("FetchService", () => {
             });
         });
 
-        it("should parse an ETF page's 52-week min/max from ´div.alpha's own table´, not ´div.omega's´ unrelated Performance table (real page structure)", async () => {
+        it("should parse an ETF page's 52-week min/max from `div.alpha's own table`, not `div.omega's` unrelated Performance table (real page structure)", async () => {
             const searchJson = {
                 result: [
                     {

@@ -95,7 +95,7 @@ describe("usecases/portAdapters", () => {
             };
         }
 
-        it("exposes ´accounts.items´ as a live getter onto the source", () => {
+        it("exposes `accounts.items` as a live getter onto the source", () => {
             const records = makeRecordsLike();
             const port = toRecordsPort(records);
 
@@ -180,7 +180,7 @@ describe("usecases/portAdapters", () => {
         // turned calculatePortfolioByStockId's `acc + entry.cCount` into string
         // concatenation. The port now normalizes with the same domain validators.
         describe("normalize records the same way the repositories do", () => {
-            it("coerces a string cCount on ´bookings.add´ and ´bookings.update´", () => {
+            it("coerces a string cCount on `bookings.add` and `bookings.update`", () => {
                 const records = makeRecordsLike();
                 const port = toRecordsPort(records);
                 const raw = makeBookingDb({cID: 4, cCount: "10" as unknown as number});
@@ -202,7 +202,7 @@ describe("usecases/portAdapters", () => {
                 expect(typeof updated[0].cCount).toBe("number");
             });
 
-            it("coerces string amounts on ´bookings.add´", () => {
+            it("coerces string amounts on `bookings.add`", () => {
                 const records = makeRecordsLike();
                 const port = toRecordsPort(records);
 
@@ -219,7 +219,7 @@ describe("usecases/portAdapters", () => {
                 expect(added.cCredit).toBe(0);
             });
 
-            it("normalizes iban/swift casing and whitespace on ´accounts.add´", () => {
+            it("normalizes iban/swift casing and whitespace on `accounts.add`", () => {
                 const records = makeRecordsLike();
                 const port = toRecordsPort(records);
 
@@ -236,7 +236,7 @@ describe("usecases/portAdapters", () => {
                 expect(added.cSwift).toBe("DEUTDEFF");
             });
 
-            it("drops RAM-only m* fields on ´stocks.add´ so the store re-seeds them", () => {
+            it("drops RAM-only m* fields on `stocks.add` so the store re-seeds them", () => {
                 const records = makeRecordsLike();
                 const port = toRecordsPort(records);
 
