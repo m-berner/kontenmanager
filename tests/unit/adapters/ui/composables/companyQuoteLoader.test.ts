@@ -221,6 +221,41 @@ describe("createCompanyQuoteLoader", () => {
             expect(h.refreshOnlineData).toHaveBeenCalledTimes(1);
         });
 
+        it("catches up on holdings whose fetch a newer page change aborted", async () => {
+            const h = createHarness([1, 2, 3, 4, 5, 6].map((id) => stock(id, id === 4 ? 0 : 10)));
+            await mount(h);
+
+            const second = h.loader.onCurrentItems(rows(3, 4));
+            await flush();
+            const third = h.loader.onCurrentItems(rows(5, 6));
+            await flush();
+            h.refreshes[0].reject(abortError());
+            await second;
+            expect(h.refreshes).toHaveLength(2);
+
+            h.refreshes[1].resolve();
+            await flush();
+            // Stock 4 is no holding, so the depot total does not need it.
+            expect(h.events).toEqual(["refresh:3,4", "refresh:5,6", "refresh:3"]);
+
+            h.refreshes[2].resolve();
+            await third;
+            expect(h.refreshes).toHaveLength(3);
+        });
+
+        it("does not catch up after dispose", async () => {
+            const h = createHarness();
+            await mount(h);
+            const change = h.loader.onCurrentItems(rows(3, 4));
+            await flush();
+
+            h.loader.dispose();
+            h.refreshes[0].reject(abortError());
+            await change;
+
+            expect(h.refreshes).toHaveLength(1);
+        });
+
         it("fetches rows that reappear after the table rendered none", async () => {
             // Every stock faded out (empty table), then one un-faded: the
             // empty render must not make the next emit look like the first.
@@ -286,7 +321,7 @@ describe("createCompanyQuoteLoader", () => {
             await run;
         });
 
-        it("skips the sweep when a newer visible fetch superseded the refresh", async () => {
+        it("sweeps after the newer visible fetch when that one superseded the refresh", async () => {
             const h = await withRenderedRows();
 
             const run = h.loader.onDivisorsChanged();
@@ -295,10 +330,15 @@ describe("createCompanyQuoteLoader", () => {
             await flush();
 
             h.refreshes[1].reject(abortError());
-            h.refreshes[2].resolve();
-            await Promise.all([run, resort]);
-
+            await run;
             expect(h.loadOnlineData).not.toHaveBeenCalled();
+
+            h.refreshes[2].resolve();
+            await flush();
+            expect(h.events).toEqual(["refresh:3,4", "refresh:4,3", "load:1,2", "load:3,4"]);
+
+            h.loads.forEach((call) => call.resolve());
+            await resort;
             expect(h.reportError).not.toHaveBeenCalled();
         });
 

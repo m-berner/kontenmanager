@@ -18,7 +18,7 @@
  * Not a `use*` composable: it holds no reactive state and calls no Vue API.
  */
 
-import {CACHE_POLICY} from "@/domain/constants";
+import {CACHE_POLICY, PORTFOLIO} from "@/domain/constants";
 import type {StockItem} from "@/domain/types";
 
 import {planHoldingSweep} from "@/adapters/ui/composables/holdingSweep";
@@ -113,6 +113,16 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
     let sweptStockIds: ReadonlySet<number> = new Set();
 
     /**
+     * Stocks whose latest visible fetch has not ended yet, or was aborted. An aborted fetch had already
+     * claimed its stocks away from a running holding sweep, so nobody writes their quotes any more: the
+     * next visible fetch that does end catches up on them (`finishVisible`).
+     */
+    const unfinishedIds = new Set<number>();
+
+    /** Whether the holding pages still await their sweep after a divisor change. */
+    let isDivisorSweepDue = false;
+
+    /**
      * Runs one visible-rows fetch under the shared controller (a newer one
      * aborts it), bracketed with both loading flags, like the sweep:
      * `TitleBar` hides its depot chip on `runtime.isDownloading`, so the chip
@@ -124,11 +134,13 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
         runtime.beginDownload();
         runtime.beginStockLoading();
         const signal = startOnlineLoad();
+        stockIds.forEach((id) => unfinishedIds.add(id));
         try {
             await deps.refreshOnlineData(runtime.stocksPage, {signal, stockIds});
         } catch (err) {
             if (!isAbortError(err)) await deps.reportError(err, context);
         } finally {
+            if (!signal.aborted) stockIds.forEach((id) => unfinishedIds.delete(id));
             runtime.endStockLoading();
             runtime.endDownload();
         }
@@ -175,6 +187,37 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
     };
 
     /**
+     * Runs after every visible fetch and loads what superseded ones left behind, or the depot chip
+     * would sum holdings without a quote or with one converted at the old rates: the sweep a divisor
+     * change asked for, or else the holdings in `unfinishedIds`. Does nothing if this fetch was itself
+     * superseded, because the newer one ends here too.
+     *
+     * Only what was left behind, not a sweep each time: one minute after the last load no stock is
+     * fresh, and every page change would fetch all holdings again.
+     *
+     * @param signal - The signal the visible fetch ran under
+     */
+    const finishVisible = async (signal: AbortSignal): Promise<void> => {
+        if (signal.aborted) return;
+        if (isDivisorSweepDue) {
+            isDivisorSweepDue = false;
+            unfinishedIds.clear();
+            await sweepHoldingPages();
+            return;
+        }
+        const leftBehind = deps.getActiveItems()
+            .filter((stock) => (stock.mPortfolio ?? 0) >= PORTFOLIO.MINIMUM_THRESHOLD)
+            .map((stock) => stock.cID as number)
+            .filter((id) =>
+                unfinishedIds.has(id) &&
+                !runtime.isStockFresh(id, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)
+            );
+        if (leftBehind.length > 0) {
+            await finishVisible(await refreshVisible(leftBehind, "onCurrentItems"));
+        }
+    };
+
+    /**
      * Handler for the table's `update:current-items` — a page navigation, a
      * re-sort, or an items-per-page change. Comparing IDS rather than array
      * identity is what keeps this from looping: writing a fetched quote mutates
@@ -204,13 +247,15 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
                     !sweptStockIds.has(id) &&
                     !runtime.isStockFresh(id, CACHE_POLICY.ONLINE_RATES_MAX_AGE_MS)
             );
-            if (uncovered.length > 0) await refreshVisible(uncovered, "onCurrentItems");
+            if (uncovered.length > 0) {
+                await finishVisible(await refreshVisible(uncovered, "onCurrentItems"));
+            }
             return;
         }
 
         // The rows changed, so they are fetched regardless of freshness: a
         // quote's freshness only lets the holding sweep skip it, never this path.
-        await refreshVisible(next, "onCurrentItems");
+        await finishVisible(await refreshVisible(next, "onCurrentItems"));
     };
 
     /**
@@ -229,13 +274,12 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
         if (!hasLoadedOnce || renderedStockIds.length === 0) return;
         if (runtime.isExternalDataPending && renderedStockIds.every(runtime.isStockClaimed)) return;
 
-        const signal = await refreshVisible(renderedStockIds, "curUsdCurEurWatcher");
         // Every other holding page still carries quotes converted with the old divisors, or none at
         // all after a provider change away from "none", and the depot chip sums them all. Run after
         // the visible refresh, so the stocks it just marked fresh are skipped rather than fetched
-        // twice; skipped entirely if a newer visible fetch superseded this one, since that one's own
-        // trigger handles the rest.
-        if (!signal.aborted) await sweepHoldingPages();
+        // twice; if a newer visible fetch supersedes this one, the sweep follows that one instead.
+        isDivisorSweepDue = true;
+        await finishVisible(await refreshVisible(renderedStockIds, "curUsdCurEurWatcher"));
     };
 
     /** Cancels everything in flight; for the component's unmount. */
