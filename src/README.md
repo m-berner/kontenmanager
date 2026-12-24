@@ -749,7 +749,8 @@ the conversion target and the printed symbol cannot drift apart. Three details a
 - The watcher is gated on `isInitialized`, because Phase 2 loading the accounts is itself a currency change and the first
   load already reads the value after it. While that load is running, a change starts it over.
 - The `settings.service` watcher shares this same `onRatesOutdated()` (and its abort controller) rather than only
-  invalidating caches: `"none"` is a selectable provider, and both FX writers skip entirely while it's active, so
+  invalidating caches: `"none"` is a selectable provider, and neither FX writer fetches while it's active (`refreshExchangeRates` only
+  matches the rates to the display currency, from the saved ones), so
   switching to a real provider needs the same re-fetch the currency watcher gets, not just a cache bust.
 
 **`clearStocksPages()` does not itself make anything repaint.** It clears freshness markers a *future*
@@ -757,9 +758,9 @@ the conversion target and the printed symbol cannot drift apart. Three details a
 whatever is already rendered. A quote converted with the previous currency's now-stale rate stays on screen,
 marked fresh, until something else triggers a fetch. If the user simply stays on the Company view — no pagination, no
 re-sort — nothing else does. `CompanyContent.vue` closes that gap with its own `watch(() => [runtime.curUsd,
-runtime.curEur], ...)` (handled by `quoteLoader.onDivisorsChanged`, from
+runtime.curEur, settings.service], ...)` (handled by `quoteLoader.onDivisorsChanged`, from
 `adapters/ui/composables/companyQuoteLoader.ts`), gated on having already loaded once, that re-fetches the currently rendered rows whenever the
-divisors actually change while the view is mounted — and then sweeps every other holding page that isn't fresh
+divisors or the provider change while the view is mounted — and then sweeps every other holding page that isn't fresh
 (`sweepHoldingPages`), because the depot chip sums all holdings, not just the visible ones. If a page change or sort
 aborts that re-fetch, the sweep follows the newer fetch instead (`finishVisible`). `updateAccountUsecase`'s own `clearStocksPages()` call
 for a `cCurrency` edit relies on the same watcher for a live repaint; without it, invalidating only prepares a correct

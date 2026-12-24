@@ -558,6 +558,34 @@ describe("appAdapter", () => {
             expect(stores.runtime.clearStocksPages).toHaveBeenCalledTimes(1);
         });
 
+        // The info bar still converts the commodity prices loaded before.
+        it.each([
+            {saved: undefined, eur: 0},
+            {saved: 0.9, eur: 0.9}
+        ])("matches the rates to a new currency without fetching when the provider is disabled (saved: $saved)", async ({saved, eur}) => {
+            const stores = createStores();
+            await start(stores, {});
+            const toUsdAccount = () => {
+                stores.records.accounts.items = [{cID: 2, cCurrency: "USD"}];
+                stores.settings.activeAccountId = 2;
+            };
+            if (saved !== undefined) {
+                toUsdAccount();
+                fetchAdapterDep.fetchExchangesData.mockResolvedValueOnce([{key: "USDEUR", value: saved}]);
+                await adapter.refreshExchangeRates(stores);
+            }
+            stores.runtime.curUsd = 1.1;
+            stores.settings.service = "none";
+            toUsdAccount();
+            fetchAdapterDep.fetchExchangesData.mockClear();
+
+            await adapter.refreshExchangeRates(stores);
+
+            expect(stores.runtime.curUsd).toBe(1);
+            expect(stores.runtime.curEur).toBe(eur);
+            expect(fetchAdapterDep.fetchExchangesData).not.toHaveBeenCalled();
+        });
+
         it("clears the quote cache when the provider is disabled, as the caller used to", async () => {
             const stores = createStores({settings: {service: "none"}});
 

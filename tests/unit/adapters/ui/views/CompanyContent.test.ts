@@ -155,6 +155,17 @@ describe("CompanyContent", () => {
         expect(refreshOnlineData.mock.calls[0][1].stockIds).toEqual([1]);
     });
 
+    // Without any exchange rate no divisor changes, so the provider itself must trigger the load.
+    it("loads the shown quotes again when the provider changes", async () => {
+        await setup([{cID: 1, bought: 2}]);
+
+        useSettingsStore().service = "goyax";
+        await flushPromises();
+
+        expect(refreshOnlineData).toHaveBeenCalledTimes(1);
+        expect(refreshOnlineData.mock.calls[0][1].stockIds).toEqual([1]);
+    });
+
     it("reports quotes that cannot be loaded", async () => {
         const failure = new Error("offline");
         loadOnlineData.mockRejectedValue(failure);

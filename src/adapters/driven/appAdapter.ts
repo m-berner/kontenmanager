@@ -576,9 +576,15 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     ): Promise<boolean> {
         log("SERVICES app", {phase: "refreshExchangeRates", event: "start"});
 
-        // Same escape hatch as fetchExternalData's — see its comment.
+        // Same escape hatch as fetchExternalData's — see its comment. The rates
+        // still have to match the display currency: the info bar converts the
+        // commodity prices already loaded with them.
         if (stores.settings.service === "none") {
-            log("SERVICES app", {phase: "refreshExchangeRates", info: "service=none; skipping"});
+            log("SERVICES app", {phase: "refreshExchangeRates", info: "service=none; no fetch"});
+            const pairs = resolveBaseExchangePairs(stores)?.basePairs ?? [];
+            applyBaseRates(stores, fallbackFxRates(
+                lastFxRates, pairs, Date.now(), CACHE_POLICY.FX_LAST_GOOD_MAX_AGE_MS
+            ).map(({key, value}) => ({key, value})));
             stores.runtime.clearStocksPages();
             return false;
         }

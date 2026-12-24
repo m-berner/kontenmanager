@@ -171,7 +171,7 @@ watch(displayCurrency, async () => {
  * quote cache — and always clears the cache/cache-invalidation markers
  * either way.
  *
- * Both FX writers skip when `settings.service === "none"`, a user-selectable
+ * Neither FX writer fetches when `settings.service === "none"`, a user-selectable
  * provider. Switching from it to a real provider must therefore fetch the
  * divisors, or there would be no rate to convert USD and EUR quotes with.
  *

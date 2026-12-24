@@ -156,17 +156,19 @@ const onUpdatePage = (page: number): void => {
  * change while this view stays mounted.
  *
  * Invalidating the freshness markers (`runtime.clearStocksPages()`) repaints
- * nothing already on screen: a quote converted with the old divisor (or the
- * fallback `1` during the refresh) would stay displayed until something else
- * triggers a fetch. Watching the resolved divisors directly makes this
+ * nothing already on screen: a quote converted with the old divisor would
+ * stay displayed until something else triggers a fetch. Watching the resolved divisors directly makes this
  * correct whatever changed them (an account-currency switch, a provider change
  * away from "none") and however that race resolved.
+ *
+ * The provider is watched too: with no exchange rate before and after its
+ * change, no divisor moves, and the new provider's quotes would not load.
  *
  * The refresh itself — visible rows first, then the other holding pages,
  * and its gate on the view having loaded something — is
  * `quoteLoader.onDivisorsChanged`.
  */
-watch(() => [runtime.curUsd, runtime.curEur], () => quoteLoader.onDivisorsChanged());
+watch(() => [runtime.curUsd, runtime.curEur, settings.service], () => quoteLoader.onDivisorsChanged());
 
 /**
  * Component initialization hook.

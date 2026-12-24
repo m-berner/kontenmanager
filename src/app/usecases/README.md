@@ -841,7 +841,7 @@ If the change is away from `"none"` — a first-class, user-selectable "service 
 `AppIndex.vue`'s `settings.service` watcher also re-fetches the FX exchange rates, sharing one
 `onRatesOutdated()` (and its abort controller) with the `displayCurrency` watcher that re-fetches
 them on an account switch or currency edit (`src/README.md` §12.1). Both FX writers (boot's
-`fetchExternalData`, and `refreshExchangeRates` here) skip entirely while `"none"` is selected, so
+`fetchExternalData`, and `refreshExchangeRates` here) fetch nothing while `"none"` is selected, so
 without this there would be no rate (`0`, if the app booted with `"none"` selected), and a quote
 in another currency would not be updated. See §10.2 below for the settings-side view
 of the same fix.
@@ -1175,8 +1175,8 @@ recently wins):
   `settings.currency` with no account active. Invalidating alone would re-fetch every quote and re-convert it with
   `runtime.curUsd`/`curEur` still holding the previous currency's divisors.
 - The **provider changes away from `"none"`**. `"none"` is a first-class, user-selectable provider (options page lists
-  it as "service disabled"), and both FX writers (`fetchExternalData` at boot, `refreshExchangeRates` here) skip
-  entirely while it's selected — so a user who starts on `"none"` and later picks a real provider got quotes (cache
+  it as "service disabled"), and both FX writers (`fetchExternalData` at boot, `refreshExchangeRates` here) fetch
+  nothing while it's selected — so a user who starts on `"none"` and later picks a real provider got quotes (cache
   invalidation alone made `CompanyContent` re-fetch) but no divisors to convert a non-target-currency quote by.
 
 See `src/README.md` §12.1 (Architecture section) — including the correction there about `clearStocksPages()` only
