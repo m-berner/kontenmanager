@@ -55,16 +55,16 @@ export const useRuntimeStore = defineStore("runtime", function () {
     /** Material-related info counters. */
     const infoMaterials = ref<Map<string, number>>(new Map());
 
-    /** Current USD conversion factor. */
-    const curUsd = ref<number>(1);
+    /** USD per unit of the display currency; 0 while there is no rate. */
+    const curUsd = ref<number>(0);
 
-    /** Current EUR conversion factor. */
-    const curEur = ref<number>(1);
+    /** EUR per unit of the display currency; 0 while there is no rate. */
+    const curEur = ref<number>(0);
 
     /**
      * Whether the last settled base-rate fetch delivered every pair that
      * `curUsd`/`curEur` are seeded from (written by the app adapter). False
-     * means a divisor fell back to 1, which the degraded-fetch banner reports.
+     * means a rate is missing or a fallback, which the degraded-fetch banner reports.
      */
     const baseRatesOk = ref<boolean>(true);
 
@@ -82,6 +82,13 @@ export const useRuntimeStore = defineStore("runtime", function () {
      * it before they are converted, and the degraded-fetch banner stays hidden.
      */
     const isExternalDataPending = ref<boolean>(false);
+
+    /**
+     * True while the exchange rates are fetched again after a change of the
+     * display currency or the quote service (`externalDataLoader.ts`). Quotes
+     * wait for it too: until then there is no rate to convert them with.
+     */
+    const areRatesPending = ref<boolean>(false);
 
     /** Current page index for stocks pagination. */
     const stocksPage = ref<number>(1);
@@ -243,6 +250,7 @@ export const useRuntimeStore = defineStore("runtime", function () {
         baseRatesOk,
         baseRatesFallback,
         isExternalDataPending,
+        areRatesPending,
         dialogName,
         dialogOk,
         dialogVisibility,

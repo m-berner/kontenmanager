@@ -85,9 +85,15 @@ export function useOnlineStockData(t: TFunction) {
         return portfolio.active.slice(startIndex, startIndex + settings.stocksPerPage);
     }
 
+    /** The USD or EUR rate loaded for the whole app, or undefined for another currency or a missing rate. */
+    function baseDivisor(cur: string): number | undefined {
+        const rate = cur === CURRENCIES.USD ? runtime.curUsd : cur === CURRENCIES.EUR ? runtime.curEur : 0;
+        return rate > 0 ? rate : undefined;
+    }
+
     /**
-     * Divisors for quote currencies other than the two base ones (USD/EUR),
-     * keyed by quote currency: the `${targetCur}${quoteCur}` rate, the same
+     * Divisors for the quote currencies `baseDivisor` has none for (any other
+     * than USD/EUR, and those two while their rate is missing), keyed by quote currency: the `${targetCur}${quoteCur}` rate, the same
      * shape as `curUsd`/`curEur` (units of the quote currency per unit of the
      * account currency).
      *
@@ -107,8 +113,7 @@ export function useOnlineStockData(t: TFunction) {
         const needed = [...new Set(quoteCurrencies)].filter((cur) =>
             /^[A-Z]{3}$/.test(cur) &&
             cur !== targetCur &&
-            cur !== CURRENCIES.USD &&
-            cur !== CURRENCIES.EUR
+            baseDivisor(cur) === undefined
         );
         if (needed.length === 0 || !/^[A-Z]{3}$/.test(targetCur)) return divisors;
 
@@ -134,16 +139,17 @@ export function useOnlineStockData(t: TFunction) {
         return divisors;
     }
 
-    /** Resolves once the first load of the exchange rates has ended, or `signal` aborts. */
+    /** Resolves once no load of the exchange rates is running, or `signal` aborts. */
     function exchangeRatesSettled(signal?: AbortSignal): Promise<void> {
         return new Promise((resolve) => {
-            if (!runtime.isExternalDataPending || signal?.aborted) return resolve();
+            const isPending = () => runtime.isExternalDataPending || runtime.areRatesPending;
+            if (!isPending() || signal?.aborted) return resolve();
             const done = (): void => {
                 stop();
                 signal?.removeEventListener("abort", done);
                 resolve();
             };
-            const stop = watch(() => runtime.isExternalDataPending, (pending) => {
+            const stop = watch(isPending, (pending) => {
                 if (!pending) done();
             }, {flush: "sync"});
             signal?.addEventListener("abort", done);
@@ -263,8 +269,8 @@ export function useOnlineStockData(t: TFunction) {
             // stock, so it cannot clobber that newer call's fresher data.
         }
 
-        // The quotes are here, but right after the start the rates to convert
-        // them with may not be: a USD price would be shown as if it were EUR.
+        // The quotes are here, but right after the start or a currency change the
+        // rates to convert them with may not be.
         await exchangeRatesSettled(options?.signal);
 
         const datesToPersist: StockItem[] = [];
@@ -290,7 +296,7 @@ export function useOnlineStockData(t: TFunction) {
             options?.signal
         );
         // fetchExchangesData settles per code and so returns [] on abort instead of throwing. Going on
-        // would write every non-USD/EUR quote unconverted, over a value that is already converted.
+        // would report every non-USD/EUR quote as having no rate.
         // Same AbortError the quote fetch above throws.
         if (options?.signal?.aborted) {
             const err = new Error("Aborted");
@@ -315,22 +321,16 @@ export function useOnlineStockData(t: TFunction) {
             if (data) {
                 const stockCur = quoteCurrencyOf(stock, data.cur);
 
-                const rawDivisor: number | undefined =
+                const divisor: number | undefined =
                     !stockCur || stockCur === targetCur
                         ? 1
-                        : stockCur === CURRENCIES.USD
-                            ? runtime.curUsd
-                            : stockCur === CURRENCIES.EUR
-                                ? runtime.curEur
-                                : otherDivisors.get(stockCur);
+                        : baseDivisor(stockCur) ?? otherDivisors.get(stockCur);
 
-                if (rawDivisor === undefined) {
+                if (divisor === undefined) {
                     // 150 HKD must not show, and count in the depot total, as 150 EUR: the previous
                     // prices stay, and the message below names the company.
                     unconvertible.push(stock.cCompany);
                 } else {
-                    const divisor = rawDivisor > 0 ? rawDivisor : 1;
-
                     // Pinned to "en": every provider already normalizes to a dot decimal, so
                     // re-detecting the format here could only misread it (e.g. a leftover
                     // "33.30 / 33,40" taken as German is 3330).

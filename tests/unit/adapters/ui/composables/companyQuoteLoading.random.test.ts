@@ -98,6 +98,7 @@ async function runSequence(seed: number): Promise<string | null> {
     const runtime = useRuntimeStore();
     settings.activeAccountId = 1;
     settings.currency = "EUR";
+    runtime.curUsd = 1.25;
     settings.stocksPerPage = 2;
     stocks.items = [1, 2, 3, 4, 5, 6, WATCHED_ID].map(stock);
 
@@ -129,6 +130,16 @@ async function runSequence(seed: number): Promise<string | null> {
         if (pending.length > 0) pending.splice(below(pending.length), 1)[0]();
     };
 
+    // A changed display currency: no rate at first, the new one arrives later.
+    let nextRate = 0;
+    const ratesArrive = () => {
+        if (!runtime.areRatesPending) return;
+        runtime.curUsd = nextRate;
+        runtime.clearStocksPages();
+        runtime.areRatesPending = false;
+        run(loader.onDivisorsChanged());
+    };
+
     const events: Record<string, () => void> = {
         page: () => {
             page = below(Math.ceil(order.length / settings.stocksPerPage));
@@ -141,6 +152,7 @@ async function runSequence(seed: number): Promise<string | null> {
         // What adding, editing or deleting a stock does.
         edit: () => runtime.clearStocksPages(),
         rate: () => {
+            if (runtime.areRatesPending) return;
             runtime.curUsd += 0.25;
             runtime.clearStocksPages();
             run(loader.onDivisorsChanged());
@@ -161,6 +173,15 @@ async function runSequence(seed: number): Promise<string | null> {
             stocks.update({...stocks.getById(id)!, cISIN: `DE${id}-${below(1000)}`});
             run(online.refreshOnlineData(1, {stockIds: [id]}));
         },
+        currency: () => {
+            if (runtime.areRatesPending) return;
+            nextRate = runtime.curUsd + 0.25;
+            runtime.areRatesPending = true;
+            runtime.curUsd = 0;
+            runtime.clearStocksPages();
+            run(loader.onDivisorsChanged());
+        },
+        ratesArrive,
         answer: settleOne
     };
     const names = ["page", "page", "page", "answer", "answer", ...Object.keys(events)];
@@ -175,6 +196,7 @@ async function runSequence(seed: number): Promise<string | null> {
         await (random() < 0.5 ? Promise.resolve() : flush());
     }
 
+    ratesArrive();
     for (let round = 0; round < 200 && (pending.length > 0 || round < 3); round++) {
         settleOne();
         await flush();

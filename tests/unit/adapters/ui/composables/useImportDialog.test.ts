@@ -15,7 +15,7 @@ function makeRecords(overrides: Partial<RecordsLike> = {}): RecordsLike {
         accounts: {items: [], add: vi.fn(), update: vi.fn(), remove: vi.fn()},
         bookingTypes: {items: [], add: vi.fn(), update: vi.fn(), remove: vi.fn()},
         bookings: {items: [], add: vi.fn(), update: vi.fn(), remove: vi.fn()},
-        stocks: {items: [], add: vi.fn(), update: vi.fn(), remove: vi.fn()},
+        stocks: {items: [], add: vi.fn(), update: vi.fn(), clearQuotes: vi.fn(), remove: vi.fn()},
         clean: vi.fn(),
         init: vi.fn().mockResolvedValue(undefined),
         ...overrides

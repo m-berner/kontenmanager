@@ -216,16 +216,15 @@ describe("appAdapter", () => {
 
     it("getStatus() reports exchanges as degraded when the base rate failed but another pair arrived", async () => {
         // The EURUSD page fails (fetchExchangesData returns [] for it), EURCHF
-        // succeeds. curUsd stays at the fallback 1, so USD quotes would be shown
-        // unconverted; the banner must say so even though infoExchanges is not
-        // empty.
+        // succeeds. There is no rate for USD quotes; the banner must say so even
+        // though infoExchanges is not empty.
         fetchAdapterDep.fetchExchangesData.mockImplementation(async (codes: string[]) =>
             codes.filter((key) => key !== "EURUSD").map((key) => ({key, value: 0.95})));
         const stores = createStores({settings: {exchanges: ["EURUSD", "EURCHF"]}});
 
         await start(stores, {});
 
-        expect(stores.runtime.curUsd).toBe(1);
+        expect(stores.runtime.curUsd).toBe(0);
         expect(stores.runtime.infoExchanges.size).toBe(1);
         expect(adapter.getStatus(stores).fetch.exchanges).toBe(false);
 
@@ -368,7 +367,7 @@ describe("appAdapter", () => {
 
             await start(stores, {});
 
-            expect(stores.runtime.curUsd).toBe(1);
+            expect(stores.runtime.curUsd).toBe(0);
             expect(stores.runtime.baseRatesFallback).toBeNull();
         });
 
@@ -379,7 +378,7 @@ describe("appAdapter", () => {
 
             await start(stores, {});
 
-            expect(stores.runtime.curUsd).toBe(1);
+            expect(stores.runtime.curUsd).toBe(0);
         });
 
         it("falls back to a rate fetched earlier in the same session, and clears the date once a fetch succeeds", async () => {
@@ -459,8 +458,8 @@ describe("appAdapter", () => {
                 await adapter.refreshExchangeRates(stores);
 
                 expect(stores.runtime.curEur).toBe(0.934);
-                // Once after the reset to 1, once after the ECB rate moved it.
-                expect(divisorsAtClear).toEqual([1, 0.934]);
+                // Once after the reset, once after the ECB rate moved it.
+                expect(divisorsAtClear).toEqual([0, 0.934]);
             });
         });
 
@@ -500,7 +499,7 @@ describe("appAdapter", () => {
             expect(stores.runtime.curEur).toBe(1.0);
         });
 
-        it("resets both divisors to 1 when the fetch fails, rather than keeping the previous currency's rate", async () => {
+        it("leaves no rate when the fetch fails, rather than keeping the previous currency's rate", async () => {
             const stores = createStores();
             await start(stores, {});
             expect(stores.runtime.curUsd).toBe(1.1);
@@ -512,11 +511,10 @@ describe("appAdapter", () => {
             const ok = await adapter.refreshExchangeRates(stores);
 
             expect(ok).toBe(false);
-            // 1 shows the quote unconverted — the same choice useOnlineStockData
-            // and InfoBar already make for a missing rate. Leaving 1.1 would
-            // convert USD prices by the old EUR account's rate.
+            // USD is the account's own currency now. 0 is "no rate": the old
+            // account's 1 for EUR would show EUR prices as USD.
             expect(stores.runtime.curUsd).toBe(1);
-            expect(stores.runtime.curEur).toBe(1);
+            expect(stores.runtime.curEur).toBe(0);
             // The EURUSD rate remembered from boot is not borrowed for USDEUR.
             expect(stores.runtime.baseRatesFallback).toBeNull();
         });
@@ -538,11 +536,11 @@ describe("appAdapter", () => {
 
             await adapter.refreshExchangeRates(stores);
 
-            // Once after the reset to 1, once after the fetched rate landed.
-            expect(divisorsAtClear).toEqual([1, 0.9]);
+            // Once after the reset, once after the fetched rate landed.
+            expect(divisorsAtClear).toEqual([0, 0.9]);
         });
 
-        // A failed fetch leaves both divisors at the reset value 1, so the
+        // A failed fetch leaves both divisors at their reset values, so the
         // watcher does not fire again: a second clear would wipe the page
         // generation of the re-fetch it started after the reset, and the
         // visible rows would keep the old quotes with nothing re-triggering.
@@ -556,7 +554,7 @@ describe("appAdapter", () => {
 
             await adapter.refreshExchangeRates(stores);
 
-            // Only the clear that accompanies the reset to 1.
+            // Only the clear that accompanies the reset.
             expect(stores.runtime.clearStocksPages).toHaveBeenCalledTimes(1);
         });
 

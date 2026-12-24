@@ -10,7 +10,7 @@ import {createExternalDataLoader} from "@/adapters/ui/composables/externalDataLo
 
 /** Every task stays pending until the test ends it. */
 function setup() {
-    const runtime = {isExternalDataPending: false};
+    const runtime = {isExternalDataPending: false, areRatesPending: false};
     const task = () => {
         const runs: Array<{ signal: AbortSignal; end: () => void; fail: () => void }> = [];
         const fn = vi.fn((signal: AbortSignal) => new Promise<void>((resolve, reject) => {
@@ -69,6 +69,24 @@ describe("externalDataLoader", () => {
         expect(missing.fn).toHaveBeenCalledTimes(1);
         expect(all.fn).toHaveBeenCalledTimes(1);
         expect(runtime.isExternalDataPending).toBe(false);
+    });
+
+    it.each(["end", "fail"] as const)("marks the rates as pending until the latest refresh has ended (%s)", async (how) => {
+        const {runtime, all, rates, loader} = setup();
+        const load = loader.loadAll();
+        all.runs[0].end();
+        await load;
+
+        const first = loader.onRatesOutdated();
+        expect(runtime.areRatesPending).toBe(true); // in the same tick
+        const second = loader.onRatesOutdated();
+        rates.runs[0].end();
+        await first;
+        expect(runtime.areRatesPending).toBe(true); // the second is still running
+
+        rates.runs[1][how]();
+        await second;
+        expect(runtime.areRatesPending).toBe(false);
     });
 
     it("dispose aborts what is running", () => {

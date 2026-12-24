@@ -174,6 +174,7 @@ export function createRecordsPortMock(input: {
             items: stockItems,
             add: vi.fn(),
             update: vi.fn(),
+            clearQuotes: vi.fn(),
             remove: vi.fn()
         },
         clean: vi.fn(),

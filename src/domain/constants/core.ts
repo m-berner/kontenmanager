@@ -396,8 +396,8 @@ export const CURRENCIES = {
      * `${accountCurrency}USD` and `${accountCurrency}EUR` — which is what
      * `useOnlineStockData`'s divisor chain can consume. Offering a third
      * currency in the account form would make every USD and EUR quote depend
-     * on such a rate, and without one they are shown unconverted
-     * (`divisor = 1`). Widen this only together with the rate-fetching side.
+     * on such a rate, and without one no price is updated. Widen this only
+     * together with the rate-fetching side.
      */
     SUPPORTED: ["EUR", "USD"] as const
 } as const;

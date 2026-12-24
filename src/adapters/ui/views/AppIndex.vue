@@ -173,7 +173,7 @@ watch(displayCurrency, async () => {
  *
  * Both FX writers skip when `settings.service === "none"`, a user-selectable
  * provider. Switching from it to a real provider must therefore fetch the
- * divisors, or quotes would show unconverted.
+ * divisors, or there would be no rate to convert USD and EUR quotes with.
  *
  * Only fetches once initialized, like the `displayCurrency` watcher:
  * `settings.service` is assigned during startup, before the first load.

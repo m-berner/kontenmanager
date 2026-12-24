@@ -245,6 +245,33 @@ describe("usecases/accounts", () => {
         expect(runtime.resetTeleport).toHaveBeenCalled();
     });
 
+    it.each([
+        {what: "the active account's currency changed", edited: 1, currency: "USD", cleared: 1},
+        {what: "its currency stayed the same", edited: 1, currency: "EUR", cleared: 0},
+        {what: "another account's currency changed", edited: 2, currency: "USD", cleared: 0}
+    ])("updateAccountUsecase: $what, loaded prices dropped $cleared time(s)", async ({edited, currency, cleared}) => {
+        const repositories = createRepositoriesPortMock({accounts: {save: vi.fn().mockResolvedValue(edited)}});
+        const records = createRecordsPortMock();
+        records.accounts.items = [{cID: 1, cCurrency: "EUR"}, {cID: 2, cCurrency: "EUR"}];
+
+        await updateAccountUsecase(
+            {
+                databaseAdapter: createDatabaseAccountsPortMock(),
+                repositories,
+                records,
+                runtime: createRuntimePortMock(),
+                settings: createSettingsPortMock(1)
+            },
+            {
+                account: {cID: edited, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: currency},
+                previousWithDepot: true,
+                bookingTypeLabels: {buy: "Buy", sell: "Sell", dividend: "Dividend"}
+            }
+        );
+
+        expect(records.stocks.clearQuotes).toHaveBeenCalledTimes(cleared);
+    });
+
     it("updateAccountUsecase does not create booking types when withDepot stays false or true", async () => {
         const bookingTypesSave = vi.fn();
         const records = createRecordsPortMock();

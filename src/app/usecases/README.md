@@ -842,9 +842,8 @@ If the change is away from `"none"` — a first-class, user-selectable "service 
 `onRatesOutdated()` (and its abort controller) with the `displayCurrency` watcher that re-fetches
 them on an account switch or currency edit (`src/README.md` §12.1). Both FX writers (boot's
 `fetchExternalData`, and `refreshExchangeRates` here) skip entirely while `"none"` is selected, so
-without this the divisors a non-EUR/target-currency quote is converted by would still be whatever
-they were left at — `1`, if the app booted with `"none"` selected — and a quote would render
-unconverted under the correct-looking currency symbol. See §10.2 below for the settings-side view
+without this there would be no rate (`0`, if the app booted with `"none"` selected), and a quote
+in another currency would not be updated. See §10.2 below for the settings-side view
 of the same fix.
 
 ---
@@ -1178,8 +1177,7 @@ recently wins):
 - The **provider changes away from `"none"`**. `"none"` is a first-class, user-selectable provider (options page lists
   it as "service disabled"), and both FX writers (`fetchExternalData` at boot, `refreshExchangeRates` here) skip
   entirely while it's selected — so a user who starts on `"none"` and later picks a real provider got quotes (cache
-  invalidation alone made `CompanyContent` re-fetch) but no divisors to convert a non-target-currency quote by, and it
-  rendered unconverted under the correct-looking currency symbol.
+  invalidation alone made `CompanyContent` re-fetch) but no divisors to convert a non-target-currency quote by.
 
 See `src/README.md` §12.1 (Architecture section) — including the correction there about `clearStocksPages()` only
 invalidating freshness markers, not repainting an already-mounted `CompanyContent`, which has its own watcher on the

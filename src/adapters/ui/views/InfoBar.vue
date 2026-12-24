@@ -32,9 +32,8 @@ const {short} = useCompactLayout();
 const materialValues = computed(() => {
   const result = new Map<string, { usd: number; local: number }>();
 
-  // `curUsd` is 1 until the exchange rates have loaded. An unparseable or zero rate would render every
-  // material price as "Infinity", so fall back to 1, like useOnlineStockData: the unconverted USD
-  // figure.
+  // `curUsd` is 0 while there is no exchange rate, which would render every material price as
+  // "Infinity", so fall back to 1: the unconverted USD figure.
   const rate = curUsd.value > 0 ? curUsd.value : 1;
 
   for (const item of settings.materials) {

@@ -335,6 +335,8 @@ export async function updateAccountUsecase(
         }
     );
 
+    const previousCurrency = deps.records.accounts.items
+        .find((account) => account.cID === input.account.cID)?.cCurrency;
     deps.records.accounts.update(input.account);
     // `records.bookingTypes` holds only the ACTIVE account's types — the same
     // contract the repository read above respects. Pushing another account's
@@ -343,12 +345,14 @@ export async function updateAccountUsecase(
     // account's Buy id. They are in the DB and load on the next account switch.
     if (input.account.cID === deps.settings.activeAccountId) {
         for (const bt of createdTypes) deps.records.bookingTypes.add(bt);
+        // The loaded prices are in the previous currency. A stock without an exchange rate keeps its
+        // price, so 140 EUR would stay on screen as 140 USD.
+        if (previousCurrency !== input.account.cCurrency) deps.records.stocks.clearQuotes();
     }
 
     deps.runtime.resetTeleport();
     // Editing an account can change `cCurrency`, the currency quotes are
-    // converted INTO, so every fetched mValue/mMin/mMax on screen may be in the
-    // wrong currency. Invalidate the freshness markers so the next render
+    // converted INTO. Invalidate the freshness markers so the next render
     // re-fetches. The new divisors come from `AppIndex`'s `displayCurrency`
     // watcher, which re-fetches the FX pairs and clears the pages again; this
     // call stays so this usecase does not depend on a UI watcher for its own

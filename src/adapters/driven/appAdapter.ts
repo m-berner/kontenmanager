@@ -418,16 +418,16 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         const currencyUSD = `${currency}${CURRENCIES.USD}`;
 
         // Drop the self-pair ("EUREUR"/"USDUSD"): its rate is always 1 and is
-        // seeded below instead of fetched.
+        // set below instead of fetched.
         const basePairs = [currencyUSD, currencyEUR].filter(
             (code) => code.substring(0, 3) !== code.substring(3, 6)
         );
 
         // Both divisors are reset on every call, so a failed fetch never leaves
-        // the previous display currency's rate in place. 1 shows the quote
-        // unconverted, as `useOnlineStockData` and `InfoBar` do for a missing rate.
-        stores.runtime.curUsd = 1;
-        stores.runtime.curEur = 1;
+        // the previous display currency's rate in place. 0 means "no rate":
+        // `useOnlineStockData` then keeps the previous prices.
+        stores.runtime.curUsd = currency === CURRENCIES.USD ? 1 : 0;
+        stores.runtime.curEur = currency === CURRENCIES.EUR ? 1 : 0;
         stores.runtime.baseRatesFallback = null;
 
         return {currency, basePairs};
@@ -506,7 +506,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             });
         }
 
-        // A failed pair falls back to another rate rather than to 1. `ok` stays
+        // A failed pair falls back to another rate if there is one. `ok` stays
         // false either way, so the banner still reports the failure and names
         // the source and date of the rate in use.
         //
@@ -590,11 +590,11 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             stores.runtime.clearStocksPages();
             return false;
         }
-        // Divisors were just reset to 1 — see the doc comment.
+        // Divisors were just reset — see the doc comment.
         stores.runtime.clearStocksPages();
 
         // Nothing to fetch: the display currency's only pair is the self-pair,
-        // already seeded to 1 above. Not a failure.
+        // already set to 1 above. Not a failure.
         if (base.basePairs.length === 0) {
             log("SERVICES app", {phase: "refreshExchangeRates", info: "self-pair only"});
             stores.runtime.baseRatesOk = true;
@@ -829,8 +829,8 @@ export function createAppAdapter(deps: AppAdapterDeps) {
             storage: storageReadOk ? "ok" : "error",
             db: dbOk ? "ok" : "error",
             fetch: {
-                // `baseRatesOk` too: a failed base pair leaves its divisor at the
-                // fallback 1 even when another configured pair arrived.
+                // `baseRatesOk` too: a base pair can fail even when another
+                // configured pair arrived.
                 exchanges: stores.runtime.baseRatesOk
                     && (configuredEmpty(stores.settings.exchanges) || stores.runtime.infoExchanges.size > 0),
                 indexes: configuredEmpty(stores.settings.indexes) || stores.runtime.infoIndexes.size > 0,

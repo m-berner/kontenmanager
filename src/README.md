@@ -711,16 +711,19 @@ All three consumers read that one function, so the conversion target and the pri
 written by `fetchExternalData`, which runs once after the app is shown — so the pairs it fetches
 come from whichever currency was active *then*, and the self-pair is seeded to `1`. Switching to an account with the
 other `cCurrency` therefore left one divisor a stale rate and the other a `1` that no longer applied, and a EUR-quoted
-stock displayed its EUR price verbatim as USD (or the mirror image). Silently: the only guard downstream is
-`rawDivisor > 0`, which a stale-but-positive rate passes, and `currencySync` had already relabeled every figure with
+stock displayed its EUR price verbatim as USD (or the mirror image). Silently: a stale rate looks like a valid one
+downstream, and `currencySync` had already relabeled every figure with
 the new symbol — so the label was right and the number was wrong.
 
 `AppIndex` closes this with a watcher on `resolveDisplayCurrency(...)` — the same expression `currencySync` watches, so
 the conversion target and the printed symbol cannot drift apart. Three details are load-bearing:
 
-- **Both** divisors reset to `1` on every resolve, not just the self-pair. A failed fetch must not leave the previous
-  currency's rate converting; `1` shows the quote unconverted. (Quotes in a currency other than USD/EUR have no
-  such fallback: without a rate, `useOnlineStockData` keeps the previous prices and names the companies.)
+- **Both** divisors are reset on every resolve: the self-pair to `1`, the other one to `0`, "no rate". A failed fetch
+  must not leave the previous currency's rate converting. Without a rate, whatever the quote currency,
+  `useOnlineStockData` asks for it once more with each quote load, and if it is still missing keeps the previous
+  prices and names the companies. While `refreshExchangeRates` runs
+  (`runtime.areRatesPending`), quotes wait for it. Prices in the previous currency never survive the change: an account
+  switch reloads the stocks, and `updateAccountUsecase` drops the prices when `cCurrency` changed.
 - A pair fx-rate.net did not deliver falls back, in this order, to:
   1. the **ECB's daily euro reference rates** (`providers/ecb.ts`: one XML file, rates per 1 EUR, other pairs
      derived through EUR). Requested only after an fx-rate.net failure, and awaited *before* the divisor write, so
@@ -734,8 +737,8 @@ the conversion target and the printed symbol cannot drift apart. Three details a
   `baseRatesOk` stays `false` either way, so the degraded-fetch banner still shows, and `runtime.baseRatesFallback`
   (`{source: "ecb" | "saved", asOf}`) gives it the source and date of the rate in use.
 - `clearStocksPages()` runs **inside `refreshExchangeRates`, in the same synchronous step as each divisor write** (the
-  reset to `1`, and the fetched or remembered result — the latter only when a divisor actually moved: after a failed
-  fetch with no usable remembered rate the divisors stay at `1`, the watcher does not fire again, and a second clear would discard the re-fetch it started after
+  reset, and the fetched or remembered result — the latter only when a divisor actually moved: after a failed
+  fetch with no usable remembered rate the divisors do not move, the watcher does not fire again, and a second clear would discard the re-fetch it started after
   the reset). Not after the caller's `await`: by the time an `await` resumes, Vue's pre-flush
   has already run `CompanyContent`'s divisor watcher (below), whose re-fetch claimed its stocks — a later clear
   wiped those claims, the re-fetch's write-back was discarded, and the visible rows never repainted. Clearing first means
@@ -751,8 +754,7 @@ the conversion target and the printed symbol cannot drift apart. Three details a
 
 **`clearStocksPages()` does not itself make anything repaint.** It clears freshness markers a *future*
 `CompanyContent.onBeforeMount` (or a future `onCurrentItems` page/sort change) will consult — it does not touch
-whatever is already rendered. A quote that finished loading (with the wrong divisor: either the pre-fetch `1` or the
-previous currency's now-stale rate) inside the window between the reset and the new rates landing stays on screen,
+whatever is already rendered. A quote converted with the previous currency's now-stale rate stays on screen,
 marked fresh, until something else triggers a fetch. If the user simply stays on the Company view — no pagination, no
 re-sort — nothing else does. `CompanyContent.vue` closes that gap with its own `watch(() => [runtime.curUsd,
 runtime.curEur], ...)` (handled by `quoteLoader.onDivisorsChanged`, from

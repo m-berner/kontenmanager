@@ -126,6 +126,13 @@ export const useStocksStore = defineStore("stocks", function () {
         items.value = newItems;
     }
 
+    /** Drops every fetched price, for when they are in the wrong currency. */
+    function clearQuotes(): void {
+        log("STORES stocks: clearQuotes");
+        const {mMin, mValue, mMax} = INDEXED_DB.STORE.STOCK_MEMORY;
+        items.value = items.value.map((stock) => ({...stock, mMin, mValue, mMax}));
+    }
+
     function remove(ident: number): void {
         log("STORES stocks: remove", ident, "info");
         items.value = items.value.filter((entry) => entry.cID !== ident);
@@ -146,6 +153,7 @@ export const useStocksStore = defineStore("stocks", function () {
         isDuplicateSymbol,
         add,
         update,
+        clearQuotes,
         remove,
         clean
     };

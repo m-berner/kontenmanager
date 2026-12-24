@@ -6,6 +6,7 @@
 
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {setActiveTestPinia} from "@test/pinia";
+import {useAccountsStore} from "@/adapters/ui/stores/accounts";
 import {useStocksStore} from "@/adapters/ui/stores/stocks";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
@@ -283,6 +284,22 @@ describe("useOnlineStockData", () => {
             expect(useStocksStore().items[0].mValue).toBeCloseTo(100, 5);
         });
 
+        it("waits for a refresh of the rates too", async () => {
+            const load = loadUsdQuote();
+            const runtime = useRuntimeStore();
+            runtime.areRatesPending = true;
+            runtime.isExternalDataPending = false;
+            await settle();
+            expect(useStocksStore().items[0].mValue).toBe(0);
+            expect(feedbackInfo).not.toHaveBeenCalled();
+
+            runtime.curUsd = 1.1;
+            runtime.areRatesPending = false;
+            await load;
+
+            expect(useStocksStore().items[0].mValue).toBeCloseTo(100, 5);
+        });
+
         it("stops waiting when it is aborted, and writes nothing", async () => {
             const controller = new AbortController();
             const load = loadUsdQuote(controller.signal);
@@ -293,6 +310,63 @@ describe("useOnlineStockData", () => {
             await expect(load).rejects.toMatchObject({name: "AbortError"});
             expect(useStocksStore().items[0].mValue).toBe(0);
         });
+    });
+
+    it.each([
+        {account: "EUR", quote: "USD"},
+        {account: "USD", quote: "EUR"}
+    ])("keeps the previous prices of a $quote quote without a rate to $account, and names the company", async ({account, quote}) => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        useAccountsStore().items = [{
+            cID: 1, cSwift: "S", cIban: "I", cLogoUrl: "", cWithDepot: true, cCurrency: account
+        }];
+        const runtime = useRuntimeStore();
+        runtime.curUsd = account === "USD" ? 1 : 0;
+        runtime.curEur = account === "EUR" ? 1 : 0;
+        stocks.items = [
+            createSampleStock({cID: 1, cISIN: "XX1", cCompany: "Foreign", mMin: 5, mValue: 6, mMax: 7}),
+            createSampleStock({cID: 2, cISIN: "XX2", cCompany: "Own", mValue: 0})
+        ];
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [
+                {id: 1, isin: "XX1", min: "150", rate: "150", max: "150", cur: quote},
+                {id: 2, isin: "XX2", min: "80", rate: "80", max: "80", cur: account}
+            ],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([]);
+
+        await useOnlineStockData(t).loadOnlineData(1);
+
+        expect(stocks.getById(1)).toMatchObject({mMin: 5, mValue: 6, mMax: 7});
+        expect(stocks.getById(2)?.mValue).toBe(80);
+        expect(feedbackInfo).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks for a missing USD rate again with the next load", async () => {
+        const settings = useSettingsStore();
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        const stocks = useStocksStore();
+        stocks.items = [createSampleStock({cID: 1, cISIN: "US123", mValue: 0})];
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [{id: 1, isin: "US123", min: "110", rate: "110", max: "110", cur: "USD"}],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([]);
+        const {loadOnlineData} = useOnlineStockData(t);
+
+        fetchExchangesData.mockResolvedValueOnce([]);
+        await loadOnlineData(1);
+        expect(stocks.items[0].mValue).toBe(0);
+
+        fetchExchangesData.mockResolvedValueOnce([{key: "EURUSD", value: 1.1}]);
+        await loadOnlineData(1);
+        expect(fetchExchangesData).toHaveBeenLastCalledWith(["EURUSD"], expect.anything());
+        expect(stocks.items[0].mValue).toBeCloseTo(100, 5);
     });
 
     // Only USD and EUR had a divisor: a CAD or GBP quote was shown as if it
@@ -367,6 +441,7 @@ describe("useOnlineStockData", () => {
         const settings = useSettingsStore();
 
         settings.activeAccountId = 1;
+        useRuntimeStore().curUsd = 1.1;
         settings.stocksPerPage = 10;
         stocks.items = [createSampleStock({cID: 1, cISIN: "US123", mValue: 0})];
         fetchMinRateMaxData.mockResolvedValue({

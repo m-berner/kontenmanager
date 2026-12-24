@@ -140,6 +140,8 @@ The `as AccountDb` cast reflects that `accountFormData.id` was populated with th
    (`deps.settings.activeAccountId`). The store holds just the active account's types;
    another account's would be offered in the booking form and could win
    `resolveTypeIdByRole`. They are in the DB and load on the next account switch.
+   If the active account's `cCurrency` changed, `records.stocks.clearQuotes()` drops the loaded
+   prices: they are in the previous currency, and a stock without an exchange rate would keep one.
 5. `runtime.resetTeleport()` closes the dialog.
 6. `runtime.clearStocksPages()` — unconditionally, not gated on whether `cCurrency`
    actually changed. Editing the account can change the currency quotes are converted
@@ -191,6 +193,7 @@ sequenceDiagram
     opt edited account is the active one
         UC->>PA: bookingTypes.add(bt) for each created type
         PA->>BTSt: add(bt)
+        UC->>PA: stocks.clearQuotes() if cCurrency changed
     end
     UC->>RT: resetTeleport() + clearStocksPages()
     UA->>U: success toast — dialog closes

@@ -131,16 +131,15 @@ refresh, or this full sweep):
    then write back only the stocks whose claim is still this call's — a newer call may
    have superseded some of them while the request was in flight, including during the
    failed-ISIN alert's own `await`.
-5. **Convert currency**, once the first exchange-rate load has ended (`exchangeRatesSettled`;
-   right after the start the rates may still be missing, and a USD price would be shown as if
-   it were EUR): `resolveDisplayCurrency(accounts.items, settings.activeAccountId,
+5. **Convert currency**, once no exchange-rate load is running (`exchangeRatesSettled`; right
+   after the start or a currency change the rates are still missing): `resolveDisplayCurrency(accounts.items, settings.activeAccountId,
    settings.currency)` resolves the **active account's** currency as the conversion
    target — never derived from the browser's locale, since a user's UI language says
    nothing about what currency their holdings are actually denominated in. A USD or EUR
    quote is divided by `runtime.curUsd`/`curEur`; for any other quote currency (GBP, CHF,
    …) `fetchOtherDivisors` fetches the rate per load via `fetchAdapter.fetchExchangesData`
    (through the HTTP cache, keyed by the full pair, so an account switch never reuses the
-   previous account's rate). A pair that fails does not fail the load: its
+   previous account's rate). A missing rate, USD and EUR included, does not fail the load: its
    stocks keep their previous prices, and a message names the companies once the rest is
    written. An abort during this fetch stops the load
    before anything is written.
@@ -187,7 +186,7 @@ sequenceDiagram
         OD->>Prov: fetchMinRateMaxData + fetchDateData
         Prov-->>OD: quotes + dates
         OD->>OD: claim still current? (per stock)
-        OD->>RT: wait while isExternalDataPending (first exchange-rate load)
+        OD->>RT: wait while isExternalDataPending or areRatesPending (exchange rates loading)
         OD->>FA: fetchExchangesData(pairs) — quote currencies other than USD/EUR/account's
         FA-->>OD: divisors (a failed pair is absent, its stocks keep their prices)
         OD->>St: write mMin/mValue/mMax in place (converted)

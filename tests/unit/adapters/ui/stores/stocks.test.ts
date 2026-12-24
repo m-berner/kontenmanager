@@ -120,6 +120,19 @@ describe("Stocks + Portfolio Stores", () => {
         });
     });
 
+    it("clearQuotes drops the fetched prices and nothing else", () => {
+        const stocks = useStocksStore();
+        stocks.add({
+            cID: 1, cCompany: "A", cISIN: "I1", cSymbol: "S1", cFadeOut: 0, cFirstPage: 0, cURL: "",
+            cMeetingDay: "", cQuarterDay: "", cAccountNumberID: 1, cAskDates: ""
+        });
+        Object.assign(stocks.items[0], {mMin: 1, mValue: 2, mMax: 3, mPortfolio: 4});
+
+        stocks.clearQuotes();
+
+        expect(stocks.items[0]).toMatchObject({cCompany: "A", mMin: 0, mValue: 0, mMax: 0, mPortfolio: 4});
+    });
+
     it("portfolio.active enriches with portfolio/invest/deleteable and sorts", () => {
         const stocks = useStocksStore();
         const bookings = useBookingsStore();

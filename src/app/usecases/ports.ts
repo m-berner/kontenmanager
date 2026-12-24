@@ -140,7 +140,8 @@ export interface ImportExportPort {
  * all four here so `toRecordsPort` passes it through.
  */
 export interface RecordsAccountsPort {
-    items: Array<Pick<AccountDb, "cID">>;
+    /** The currency lets `updateAccountUsecase` detect that it changed. */
+    items: Array<Pick<AccountDb, "cID"> & Partial<Pick<AccountDb, "cCurrency">>>;
     add: (_account: AccountDb, _prepend?: boolean) => void;
     update: (_account: AccountDb) => void;
     remove: (_accountId: number) => void;
@@ -174,6 +175,8 @@ export interface RecordsStocksPort {
     items: Array<Pick<StockDb, "cID"> & Partial<Pick<StockDb, "cISIN" | "cMeetingDay" | "cQuarterDay">>>;
     add: (_stock: StockDb, _prepend?: boolean) => void;
     update: (_stock: StockDb) => void;
+    /** Drops the fetched prices of every loaded stock. */
+    clearQuotes: () => void;
     remove: (_id: number) => void;
 }
 

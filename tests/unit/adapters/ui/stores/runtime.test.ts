@@ -26,8 +26,8 @@ describe("Runtime Store", () => {
         expect(runtime.dialogName).toBeUndefined();
         expect(runtime.dialogOk).toBe(true);
         expect(runtime.dialogVisibility).toBe(false);
-        expect(runtime.curUsd).toBe(1);
-        expect(runtime.curEur).toBe(1);
+        expect(runtime.curUsd).toBe(0);
+        expect(runtime.curEur).toBe(0);
         expect(runtime.stocksPage).toBe(1);
         expect(runtime.isDownloading).toBe(false);
         expect(runtime.isStockLoading).toBe(false);

@@ -51,6 +51,7 @@ export type RecordsLike = {
         items: StockRecord[];
         add: (_stock: StockRecord, _prepend?: boolean) => void;
         update: (_stock: StockRecord) => void;
+        clearQuotes: () => void;
         remove: (_id: number) => void;
     };
     clean: (_hard?: boolean) => void;
@@ -155,6 +156,7 @@ export function toRecordsPort(records: RecordsLike): RecordsPort {
             },
             add: (stock, prepend) => records.stocks.add(validateStock(stock), prepend),
             update: (stock) => records.stocks.update(validateStock(stock)),
+            clearQuotes: records.stocks.clearQuotes.bind(records.stocks),
             remove: records.stocks.remove.bind(records.stocks)
         },
         clean: records.clean.bind(records),

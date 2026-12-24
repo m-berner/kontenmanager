@@ -18,7 +18,7 @@
 import {log} from "@/domain/utils/utils";
 
 export interface ExternalDataLoaderDeps {
-    runtime: { isExternalDataPending: boolean };
+    runtime: { isExternalDataPending: boolean; areRatesPending: boolean };
     /** `appAdapter.fetchExternalData`: rates, indexes and materials. */
     fetchAll: (_signal: AbortSignal) => Promise<unknown>;
     /** `appAdapter.refreshExchangeRates`: only the rates quotes are converted with. */
@@ -72,8 +72,12 @@ export function createExternalDataLoader(deps: ExternalDataLoaderDeps) {
 
     /** The display currency or the quote service changed. */
     const onRatesOutdated = async (): Promise<void> => {
-        if (runtime.isExternalDataPending) await loadAll();
-        else await rates.run();
+        if (runtime.isExternalDataPending) {
+            await loadAll();
+            return;
+        }
+        runtime.areRatesPending = true;
+        if (await rates.run()) runtime.areRatesPending = false;
     };
 
     /** The selection of exchange rates, indexes or materials changed. */
