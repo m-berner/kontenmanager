@@ -21,10 +21,10 @@ See also: [`/src/app/usecases/README.md`](/src/app/usecases/README.md) §14 (sho
 | DI wiring             | `/src/adapters/ui/plugins/pinia.ts` (`createAppPinia`)                | `adapters.alertAdapter.configureAlertSink(() => useAlertsStore(pinia))` — closes the loop      |
 | Call-site helper      | `/src/adapters/ui/composables/useDialogGuards.ts` (`submitGuard`)     | Turns a thrown usecase error into `feedbackError` automatically for every dialog's OK button   |
 
-## The four kinds of feedback
+## The five kinds of feedback
 
 Every caller reaches the adapter through `useAdapters().alertAdapter`, which exposes
-exactly four methods — never the Pinia store directly (only `AlertOverlay.vue` and
+exactly five methods — never the Pinia store directly (only `AlertOverlay.vue` and
 `pinia.ts`'s wiring import `useAlertsStore`):
 
 | Method             | Default auto-dismiss                          | Typical use                                                        |
@@ -38,8 +38,10 @@ exactly four methods — never the Pinia store directly (only `AlertOverlay.vue`
 `feedbackSuccess` is the newest of the five and is used specifically for the
 create/update dialogs (`AddAccount`/`UpdateAccount`, `AddBooking`/`UpdateBooking`,
 `AddBookingType`/`UpdateBookingType`, `AddStock`/`UpdateStock`); everything that isn't
-"a record was just created or updated" — the delete flows, the versionchange notice,
+"a record was just created or updated" — deleting a booking type, the versionchange notice,
 guard messages like "no selection" — still goes through `feedbackInfo`/`feedbackWarning`.
+Deleting a booking, a stock or an account shows no alert but the undo toast (see §4 of the
+example below).
 `AlertPort`/`AlertSink`'s method names mirror the adapter: `success` / `info` / `warning`
 / `error` / `confirm`.
 
@@ -63,15 +65,16 @@ UI code's job:
   `alertAdapter.feedbackError(errorTitle, err, {data: errorContext})` — every dialog gets
   consistent error reporting for free, without writing its own `try/catch`.
 - A **success** message is not automatic — the calling code adds an explicit
-  `await alertAdapter.feedbackInfo(title, message)` line right after the usecase call
-  succeeds (see `AddAccount.vue`'s `onClickOk`, or `useMenu.ts`'s `deleteBooking` handler).
+  `await alertAdapter.feedbackSuccess(title, message)` line right after the usecase call
+  succeeds (see `AddAccount.vue`'s `onClickOk`), or `feedbackInfo` where no record was created
+  or updated (see `DeleteBookingType.vue`).
 - A **confirmation** (delete, import/export overwrite) is asked *before* the usecase runs,
   via a direct `await alertAdapter.feedbackConfirm(...)` call — not through `submitGuard`
   at all, since confirmation is a gate, not error handling.
 
 ## Rate limiting, queueing, and dismissal
 
-- **Rate limiting** (`alertAdapter.ts`): `info`/`warning`/`error` calls are keyed on
+- **Rate limiting** (`alertAdapter.ts`): `success`/`info`/`warning`/`error` calls are keyed on
   `` `${kind}|${title}|${message}` `` and suppressed if the same key fired within the last
   1500 ms (`ALERT_INFO.RATE_LIMIT_MS`, overridable per call via `options.rateLimitMs`).
   This stops a fast failure loop (e.g. a retried network call) from flooding the user with
