@@ -541,7 +541,7 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
             const newStock = stocks.find((s) => s.cISIN === "DE000BASF111" && s.cAccountNumberID === newAccountId);
             expect(newStock).toBeDefined();
 
-            // Add a ´Buy´ booking against that stock, on this second depot account.
+            // Add a "Buy" booking against that stock, on this second depot account.
             // #addBooking only appears on the Home view's HeaderBar icon set.
             await page.locator("#home").click();
             await closeAllAlerts(page);
