@@ -4,8 +4,8 @@
       "forms": {
         "accountForm": {
           "swiftLabel": "BIC / SWIFT",
-          "searchLabel": "Logo Suche",
-          "withDepotLabel": "Depot Verrechnungskonto",
+          "searchLabel": "Logo-Suche",
+          "withDepotLabel": "Depot-Verrechnungskonto",
           "ibanLabel": "IBAN / Kontonummer",
           "ibanPlaceholder": "z. B. DE67 1234 5678 9123 8531 78",
           "missingLogo": "Kein Logo gefunden",
@@ -23,7 +23,7 @@
           "taxLabel": "Steuer",
           "soliLabel": "Soli",
           "stockLabel": "Unternehmen",
-          "marketPlaceLabel": "Handelsplatz",
+          "marketPlaceLabel": "Marktplatz",
           "transactionTaxLabel": "Transaktionssteuer",
           "sourceTaxLabel": "Quellensteuer"
         },
@@ -82,28 +82,28 @@
         "title": "Bankkonto - alle Daten löschen",
         "messages": {
           "confirm": "Möchten Sie das Konto mit allen dazugehörigen Daten wirklich löschen?",
-          "dbNotConnected": "Keine Datenbank Verbindung",
+          "dbNotConnected": "Keine Datenbankverbindung",
           "success": "Das Konto wurde gelöscht"
         }
       },
       "deleteBookingType": {
         "title": "Buchungstyp löschen",
         "messages": {
-          "dbNotConnected": "Keine Datenbank Verbindung",
+          "dbNotConnected": "Keine Datenbankverbindung",
           "noDelete": "Der Buchungstyp kann nicht gelöscht werden, da ihm Buchungen zugeordnet sind.",
           "noSelection": "Kein Buchungstyp ausgewählt",
-          "roleProtected": "Dieser Buchungstyp wird für Kauf-, Verkauf- oder Dividenden-Buchungen benötigt und kann nicht gelöscht werden. Zum Entfernen die Depot-Option des Kontos deaktivieren.",
+          "roleProtected": "Dieser Buchungstyp wird für Kauf-, Verkaufs- oder Dividenden-Buchungen benötigt und kann nicht gelöscht werden. Zum Entfernen die Depot-Option des Kontos deaktivieren.",
           "success": "Buchungstyp wurde gelöscht"
         }
       },
       "exportDatabase": {
         "title": "Daten exportieren",
-        "largeFileTitle": "Daten Export",
+        "largeFileTitle": "Datenexport",
         "continue": "Daten exportieren",
         "cancel": "Abbrechen",
         "saved": "Ja, gespeichert",
         "notSaved": "Nein",
-        "text": "Eine Sicherungsdatei mit Namen {filename} wird im Herunterladen Verzeichnis des Browsers erstellt.",
+        "text": "Eine Sicherungsdatei mit Namen {filename} wird im Download-Verzeichnis des Browsers erstellt.",
         "messages": {
           "confirmSaved": "Wurde die Sicherungsdatei {filename} gespeichert? Der Browser meldet das auf diesem Gerät nicht.",
           "estimatedSize": "Sicherungsdatei ({size} KB) wurde erstellt",
@@ -143,9 +143,9 @@
         "nameLabel": "Buchungstyp",
         "sumLabel": "Betrag",
         "sum": "Verrechnungskonto",
-        "fees": "Aktienhandel Gebühren",
-        "taxes": "Aktienhandel Steuern",
-        "winLoss": "Aktienhandel Gewinn/Verlust",
+        "fees": "Aktienhandel: Gebühren",
+        "taxes": "Aktienhandel: Steuern",
+        "winLoss": "Aktienhandel: Gewinn/Verlust",
         "itemsPerPageText": "Einträge pro Seite",
         "noDataText": "Bisher keine Buchungen vorhanden",
         "year": "Jahr",
@@ -153,14 +153,14 @@
         "undated": "Ohne Datum"
       },
       "showDividend": {
-        "title": "Dividenden Übersicht",
+        "title": "Dividendenübersicht",
         "yearLabel": "Ex-Tag",
         "sumLabel": "Dividendenauszahlung",
         "itemsPerPageText": "Einträge pro Seite",
         "noDataText": "Bisher keine Dividende erhalten"
       },
       "showWinLoss": {
-        "title": "Gewinn/Verlust Übersicht",
+        "title": "Gewinn/Verlust-Übersicht",
         "dateLabel": "Verkaufsdatum",
         "countLabel": "Anzahl",
         "proceedsLabel": "Verkaufserlös",
@@ -289,7 +289,7 @@
     },
     "isinRules": {
       "required": "ISIN ist erforderlich",
-      "length": "Ungültige ISIN Länge",
+      "length": "Ungültige ISIN-Länge",
       "format": "Ungültige ISIN",
       "country": "Falscher Ländercode",
       "luhn": "Ungültige Prüfsumme (Luhn)",
@@ -303,7 +303,7 @@
     "swiftRules": {
       "required": "SWIFT ist erforderlich",
       "length": "Nur 8 bzw. 11 Zeichen",
-      "format": "Ungültiges SWIFT Format"
+      "format": "Ungültiges SWIFT-Format"
     },
     "isoDateRules": {
       "required": "Datum ist erforderlich",
@@ -322,9 +322,9 @@
       "required": "Anzahl ist erforderlich und muss größer als 0 sein"
     },
     "symbolRules": {
-      "required": "Symbol ist erforderlich",
+      "required": "Kürzel ist erforderlich",
       "length": "Maximal 32 Zeichen",
-      "duplicate": "Symbol wird bereits verwendet"
+      "duplicate": "Kürzel wird bereits verwendet"
     },
     "urlRules": {
       "invalid": "Bitte eine gültige http://- oder https://-Adresse eingeben"
@@ -337,11 +337,11 @@
       "newerDatabaseMessage": "Die gespeicherten Daten stammen von einer neueren Version dieser Erweiterung. Bitte die neueste Version installieren; mit dieser älteren Version können sie nicht geöffnet werden.",
       "olderDatabaseMessage": "Die gespeicherten Daten stammen von einer zu alten Version dieser Erweiterung und können mit dieser Version nicht mehr geöffnet werden. Die Daten wurden nicht verändert.",
       "backupReminderTitle": "Datensicherung",
-      "backupReminderMessage": "Ihre letzte Sicherung ist {days} Tage alt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Daten exportieren“ eine aktuelle Sicherung anlegen.",
-      "backupReminderNever": "Es wurde noch keine Sicherung angelegt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Daten exportieren“ eine Sicherung anlegen. Die Erinnerung kommt wieder, wenn die letzte Sicherung älter als {days} Tage ist.",
+      "backupReminderMessage": "Ihre letzte Sicherung ist {days} Tage alt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Datenbank exportieren“ eine aktuelle Sicherung anlegen.",
+      "backupReminderNever": "Es wurde noch keine Sicherung angelegt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Datenbank exportieren“ eine Sicherung anlegen. Die Erinnerung kommt wieder, wenn die letzte Sicherung älter als {days} Tage ist.",
       "retry": "Erneut versuchen",
       "fetchDegraded": "Marktdaten nicht verfügbar",
-      "fetchDegradedMessage": "Einige Online-Daten konnten nicht geladen werden. Gespeicherte Datensätze sind nicht betroffen; Kurse und Raten können fehlen oder veraltet sein.",
+      "fetchDegradedMessage": "Einige Online-Daten konnten nicht geladen werden. Gespeicherte Datensätze sind nicht betroffen; Kurse und Wechselkurse können fehlen oder veraltet sein.",
       "fxRatesFrom": "Umgerechnet wird mit dem zuletzt geladenen Wechselkurs vom {date}.",
       "fxRatesEcb": "Umgerechnet wird mit dem Referenzkurs der EZB vom {date}.",
       "hostPermissions": "Fehlende Berechtigungen",
@@ -357,10 +357,10 @@
       "connection": {
         "checking": "Verbindung wird geprüft …",
         "online": "Verbunden",
-        "offline": "Keine Verbindung — gespeicherte Datensätze sind nicht betroffen, Kurse und Raten können fehlen"
+        "offline": "Keine Verbindung — gespeicherte Datensätze sind nicht betroffen, Kurse und Wechselkurse können fehlen"
       },
       "iconsAlt": {
-        "logo": "KontenManager Logo"
+        "logo": "KontenManager-Logo"
       }
     },
     "headerBar": {
@@ -439,8 +439,8 @@
         },
         "menuItems": {
           "delete": "Unternehmen löschen",
-          "dividend": "Dividenden Übersicht",
-          "winLoss": "Gewinn/Verlust Übersicht",
+          "dividend": "Dividendenübersicht",
+          "winLoss": "Gewinn/Verlust-Übersicht",
           "update": "Unternehmen aktualisieren",
           "link": "Externen Link öffnen"
         },
@@ -451,7 +451,7 @@
     "footerBar": {
       "help": "Hilfe",
       "privacy": "Datenschutz",
-      "mail": "Email"
+      "mail": "E-Mail"
     },
     "helpContent": {
       "title": "Hilfe",
@@ -465,7 +465,7 @@
           "subTitle": "Erste Schritte",
           "content": [
             "Legen Sie über das Menü in der Kopfleiste ein neues Bankkonto an ('Bankkonto hinzufügen').",
-            "Aktivieren Sie dabei 'Depot Verrechnungskonto', wenn Sie mit diesem Konto auch Aktien verwalten möchten – dadurch werden automatisch die Buchungstypen 'Aktienkauf', 'Aktienverkauf' und 'Dividende' angelegt und die Firmenansicht für das Konto freigeschaltet.",
+            "Aktivieren Sie dabei 'Depot-Verrechnungskonto', wenn Sie mit diesem Konto auch Aktien verwalten möchten – dadurch werden automatisch die Buchungstypen 'Aktienkauf', 'Aktienverkauf' und 'Dividende' angelegt und die Firmenansicht für das Konto freigeschaltet.",
             "Wenn Sie bereits Daten haben, nutzen Sie 'Datenbank importieren', um diese wiederherzustellen, oder 'Datenbank exportieren', um eine Sicherung zu erstellen. Die Sicherung enthält auch Ihre Einstellungen; beim Importieren werden sie übernommen.",
             "Der Kontoauswahlschalter in der Titelleiste ermöglicht es Ihnen, zwischen Ihren Konten zu wechseln, sobald mehrere angelegt wurden."
           ],
@@ -484,7 +484,7 @@
         {
           "subTitle": "Aktien & Portfolio",
           "content": [
-            "Die Firmenansicht bietet eine spezialisierte Tabelle zur Verwaltung Ihrer Aktienpositionen; über das Drei-Punkte-Menü je Zeile bearbeiten oder löschen Sie ein Unternehmen, zeigen die erhaltenen Dividenden oder die Gewinn/Verlust Übersicht an oder öffnen den externen Link.",
+            "Die Firmenansicht bietet eine spezialisierte Tabelle zur Verwaltung Ihrer Aktienpositionen; über das Drei-Punkte-Menü je Zeile bearbeiten oder löschen Sie ein Unternehmen, zeigen die erhaltenen Dividenden oder die Gewinn/Verlust-Übersicht an oder öffnen den externen Link.",
             "Über 'Ausblenden' im Bearbeiten-Dialog entfernen Sie ein Unternehmen aus der Firmenansicht, ohne seine Historie zu löschen; über 'Unternehmen einblenden' in der Kopfleiste holen Sie es zurück.",
             "Die Infoleiste am oberen Rand zeigt Live-Marktdaten, einschließlich Wechselkurse, Indizes und Rohstoffpreise.",
             "In der Firmenansicht zeigt die Titelleiste den Gesamtwert Ihres Portfolios ('Depotkonto') an."
@@ -502,7 +502,7 @@
         },
         {
           "subTitle": "Barrierefreiheit",
-          "content": "Die Benutzeroberfläche ist in erster Linie für Maus- und Touch-Bedienung ausgelegt. Eine Ausnahme ist die Tastenkombination Strg+Alt+R: Sie setzt nach einer Sicherheitsabfrage alle Einstellungen der Erweiterung zurück (Dienste, Börsenplätze, Indizes, Ansicht). Konten, Buchungen und Aktien bleiben erhalten.",
+          "content": "Die Benutzeroberfläche ist in erster Linie für Maus- und Touch-Bedienung ausgelegt. Eine Ausnahme ist die Tastenkombination Strg+Alt+R: Sie setzt nach einer Sicherheitsabfrage alle Einstellungen der Erweiterung zurück (Dienste, Marktplätze, Indizes, Ansicht). Konten, Buchungen und Aktien bleiben erhalten.",
           "icon": ""
         },
         {
@@ -573,7 +573,7 @@
         "paragraphs": [
           {
             "subTitle": "Lokale Daten",
-            "content": "Es werden keine Daten an einen Server gesendet. Die Daten werden in einer IndexedDB Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten und die exportierten Sicherungsdateien sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil oder eine Sicherungsdatei hat, kann sie lesen. Bewahren Sie Sicherungen deshalb an einem geschützten Ort auf.",
+            "content": "Es werden keine Daten an einen Server gesendet. Die Daten werden in einer IndexedDB-Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten und die exportierten Sicherungsdateien sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil oder eine Sicherungsdatei hat, kann sie lesen. Bewahren Sie Sicherungen deshalb an einem geschützten Ort auf.",
             "icon": ""
           },
           {
@@ -583,7 +583,7 @@
           },
           {
             "subTitle": "Internetverbindungen",
-            "content": "Verbindungen werden hergestellt, um Bank-Logos-, Wechselkurs-, Aktienkurs-, Min/Max-, Index-, Rohstoff- und Termindaten (Hauptversammlung, Quartalszahlen) herunterzuladen. Bank-Logos werden über die öffentlichen Favicon-Dienste von Google und DuckDuckGo ermittelt. Die im Kontoformular eingegebene Domain und Ihre IP-Adresse sind daher für diese Anbieter sichtbar.",
+            "content": "Verbindungen werden hergestellt, um Bank-Logo-, Wechselkurs-, Aktienkurs-, Min/Max-, Index-, Rohstoff- und Termindaten (Hauptversammlung, Quartalszahlen) herunterzuladen. Bank-Logos werden über die öffentlichen Favicon-Dienste von Google und DuckDuckGo ermittelt. Die im Kontoformular eingegebene Domain und Ihre IP-Adresse sind daher für diese Anbieter sichtbar.",
             "icon": ""
           }
         ]
