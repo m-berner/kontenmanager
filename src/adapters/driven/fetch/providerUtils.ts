@@ -98,6 +98,9 @@ export function detectCurrency(value: string): string {
     }
     if (value.includes("$")) return "USD";
     if (value.includes("EUR") || value.includes("€")) return "EUR";
+    if (/(?<![A-Z])CHF(?![A-Z])|Schweizer Franken|Swiss Franc/.test(value)) return "CHF";
+    // Case-sensitive: "GBp" is pence, and read as pounds the price would be 100 times too high.
+    if (/(?<![A-Z])GBP(?![A-Z])|£|Britische[sr]? Pfund|Pfund Sterling|Pound Sterling/.test(value)) return "GBP";
     return "";
 }
 

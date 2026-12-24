@@ -7,7 +7,7 @@ Branch `dev-812`, commit `776d9a1`.
 | High     | 2     | 2     |
 | Medium   | 1     | 1     |
 | Low      | 0     | 0     |
-| Question | 1     | open  |
+| Question | 1     | 1     |
 
 ## Scope & method
 
@@ -68,7 +68,7 @@ updated and keep their old quotes, without a message.
 
 **Status**: fixed
 
-## Needs a decision
+## Question, decided
 
 ### Q1. A quote in CHF, GBP or another unrecognized currency is taken as EUR
 
@@ -80,7 +80,8 @@ providers then assume EUR, so a page showing "100,00 CHF" would count as 100 EUR
 currencies could be loaded already. Whether these providers ever show such a price for a stock was not
 checked on their live pages, so this is a suspicion, not a finding.
 
-**Status**: open
+**Status**: decided and changed. CHF and GBP are recognized; without a rate the previous quote stays, with a
+message. Other currencies, and British prices in pence (GBp, GBX), are still taken as EUR.
 
 ## Checked and confirmed correct
 

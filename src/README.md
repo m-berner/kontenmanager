@@ -768,7 +768,7 @@ The **locale still owns formatting** — separators, grouping, symbol placement 
 `1.234,56 €`.
 
 `CURRENCIES.SUPPORTED` is `["EUR", "USD"]` and deliberately short: conversion needs a live rate, and only those two are
-fetched at start. A quote in a third currency (`providerUtils` resolves CAD/AUD/NZD/HKD/SGD correctly) is converted with
+fetched at start. A quote in a third currency (`providerUtils` resolves CAD/AUD/NZD/HKD/SGD/CHF/GBP) is converted with
 a rate fetched per load; if that rate is missing, the stock keeps its previous prices and a message names it. Widen the list only together with the rate-fetching
 side.
 

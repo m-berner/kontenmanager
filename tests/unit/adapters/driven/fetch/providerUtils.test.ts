@@ -88,6 +88,23 @@ describe("adapters/driven/fetch/providerUtils", () => {
             expect(detectCurrency("NZ$ 5,00")).toBe("NZD");
         });
 
+        // Unrecognized, they were taken as EUR by the providers.
+        it.each([
+            ["100,00 CHF", "CHF"],
+            ["100,00CHF", "CHF"],
+            ["Schweizer Franken", "CHF"],
+            ["80,00 GBP", "GBP"],
+            ["£80.00", "GBP"],
+            ["Britisches Pfund", "GBP"]
+        ])("reads %s as %s", (text, code) => {
+            expect(detectCurrency(text)).toBe(code);
+        });
+
+        it("does not read a pence price as pounds", () => {
+            expect(detectCurrency("8.000,00 GBp")).toBe("");
+            expect(detectCurrency("8.000,00 GBX")).toBe("");
+        });
+
         it("still reads US$ as USD although it contains S$", () => {
             expect(detectCurrency("US$ 10,00")).toBe("USD");
         });
