@@ -252,7 +252,8 @@
       "title": "Network",
       "messages": {
         "fetchFailed": "Failed to receive data: {names}",
-        "rateMissing": "Quotes not updated because the exchange rate is missing: {names}"
+        "rateMissing": "Quotes not updated because the exchange rate is missing: {names}",
+        "currencyAssumed": "Currency of the quote not recognized (e.g. pence). The quote was taken as euros and may be wrong: {names}"
       }
     }
   },

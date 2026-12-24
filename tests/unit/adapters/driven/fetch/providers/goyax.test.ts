@@ -43,8 +43,28 @@ describe("goyaxFetcher", () => {
         const result = await goyaxFetcher([{key: 1, value: "https://example.com/quote"}]);
 
         expect(result).toEqual([
-            {id: 1, isin: "", rate: "12.50", min: "10.00", max: "20.00", cur: "EUR"}
+            {id: 1, isin: "", rate: "12.50", min: "10.00", max: "20.00", cur: "EUR", isCurrencyAssumed: true}
         ]);
+    });
+
+    it.each([
+        {badge: "EUR", expected: {cur: "EUR", isCurrencyAssumed: undefined}},
+        {badge: "USD", expected: {cur: "USD", isCurrencyAssumed: undefined}},
+        {badge: "GBp", expected: {cur: "EUR", isCurrencyAssumed: true}}
+    ])("reads the currency $badge off the page header when the price row has none", async ({badge, expected}) => {
+        mockHtmlResponse(`
+            <p class="instrument-details">
+                <span aria-label="Währung" class="badge">Währung: <span>${badge}</span></span>
+            </p>
+            <div id="instrument-ueberblick">
+                <div></div>
+                <div><ul><li><span>Kurs (23.12.2026)</span><span>189,70</span></li></ul></div>
+            </div>
+        `);
+
+        const [quote] = await goyaxFetcher([{key: 1, value: "https://example.com/quote"}]);
+
+        expect(quote).toMatchObject({rate: "189.70", ...expected});
     });
 
     // `\b52\b` also matched a VALUE token: a day-range row after the real
@@ -119,7 +139,7 @@ describe("goyaxFetcher", () => {
         const result = await goyaxFetcher([{key: 2, value: "https://example.com/quote"}]);
 
         expect(result).toEqual([
-            {id: 2, isin: "", rate: "33.30", min: "22.00", max: "77.00", cur: "EUR"}
+            {id: 2, isin: "", rate: "33.30", min: "22.00", max: "77.00", cur: "EUR", isCurrencyAssumed: true}
         ]);
     });
 

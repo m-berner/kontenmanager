@@ -69,6 +69,19 @@ describe("wstreetFetcher", () => {
         ]);
     });
 
+    it("takes a pence price as euros and marks the currency as assumed", async () => {
+        stubFetch(
+            JSON.stringify({result: [{link: "/aktien/shell-aktie"}]}),
+            `<div class="alpha"><table><tbody>
+                <tr><td>0</td><td>1</td><td>2</td><td>2.500,00 GBp</td></tr>
+            </tbody></table></div>`
+        );
+
+        const [quote] = await wstreetFetcher([{key: 1, value: SEARCH_URL}]);
+
+        expect(quote).toMatchObject({rate: "2500.00", cur: "EUR", isCurrencyAssumed: true});
+    });
+
     it("rejects when the search response is not valid JSON", async () => {
         stubFetch("not JSON");
 

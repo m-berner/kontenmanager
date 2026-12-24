@@ -40,7 +40,7 @@ export async function wstreetFetcher(
                 {signal: options?.signal}
             );
             const doc = await parseHTML(html);
-            const {rate, min, max, currency} = extractWStreetStockData(doc);
+            const {rate, min, max, currency, isCurrencyAssumed} = extractWStreetStockData(doc);
 
             if (rate === DEFAULT_VALUE) {
                 throw new Error(`wstreet: failed to parse rate for ${urlObj.value}`);
@@ -52,7 +52,8 @@ export async function wstreetFetcher(
                 rate: normalizeNumber(rate, "de"),
                 min: normalizeNumber(min, "de"),
                 max: normalizeNumber(max, "de"),
-                cur: currency
+                cur: currency,
+                isCurrencyAssumed
             };
         })
     );
@@ -104,7 +105,7 @@ function extractWStreetStockData(doc: Document): FetchResult {
     const ROOT_SELECTOR_HIGH_LOW = "div.omega table > tbody";
 
     try {
-        const result = {rate: DEFAULT_VALUE, min: DEFAULT_VALUE, max: DEFAULT_VALUE, currency: ""};
+        const result: FetchResult = {rate: DEFAULT_VALUE, min: DEFAULT_VALUE, max: DEFAULT_VALUE, currency: ""};
 
         // Primary: fixed-index extraction from the scoped quote selector - the
         // rate row's position within div.alpha's own table is stable across
@@ -190,6 +191,7 @@ function extractWStreetStockData(doc: Document): FetchResult {
         // states it as a rule: never `""` for "no marker found".
         if (result.currency === "") {
             result.currency = DEFAULT_CURRENCY;
+            result.isCurrencyAssumed = true;
         }
 
         return result;

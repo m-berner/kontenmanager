@@ -306,6 +306,8 @@ export function useOnlineStockData(t: TFunction) {
 
         /** Companies whose quote has no exchange rate to convert it with. */
         const unconvertible: string[] = [];
+        /** Companies whose quote names no currency the app knows and is therefore taken as euros. */
+        const assumedEuro: string[] = [];
 
         // `quotableStocks`, not `pageStocks` — see the note at the filter: `i`
         // indexes `minRateMaxResponse.data`, which was built from this array.
@@ -337,6 +339,7 @@ export function useOnlineStockData(t: TFunction) {
                     stockToUpdate.mMin = toNumber(data.min, {locale: "en"}) / divisor;
                     stockToUpdate.mValue = toNumber(data.rate, {locale: "en"}) / divisor;
                     stockToUpdate.mMax = toNumber(data.max, {locale: "en"}) / divisor;
+                    if (data.isCurrencyAssumed) assumedEuro.push(stock.cCompany);
                 }
                 // mChange is deliberately NOT written here. It is derived,
                 // not fetched: `portfolio.active` — the getter CompanyContent
@@ -410,6 +413,14 @@ export function useOnlineStockData(t: TFunction) {
             await alertAdapter.feedbackInfo(
                 t("composables.useOnlineStockData.title"),
                 t("composables.useOnlineStockData.messages.rateMissing", {names: unconvertible.join(", ")}),
+                {duration: null}
+            );
+        }
+
+        if (assumedEuro.length > 0) {
+            await alertAdapter.feedbackInfo(
+                t("composables.useOnlineStockData.title"),
+                t("composables.useOnlineStockData.messages.currencyAssumed", {names: assumedEuro.join(", ")}),
                 {duration: null}
             );
         }

@@ -10,10 +10,9 @@ import {normalizeNumber} from "@/domain/utils/utils";
 
 import {fetchTextWithCacheFollowRedirect, parseHTML} from "@/adapters/driven/fetch/httpClient";
 import {
-    DEFAULT_CURRENCY,
     DEFAULT_CURRENCY_SYMBOL,
     DEFAULT_VALUE,
-    detectCurrency
+    resolveQuoteCurrency
 } from "@/adapters/driven/fetch/providerUtils";
 
 /** Base URL used to resolve relative tagesschau.de navigation paths. */
@@ -112,7 +111,8 @@ export async function ardFetcher(
                 rate: normalizeNumber(stockData.rate, "de"),
                 min: normalizeNumber(stockData.min, "de"),
                 max: normalizeNumber(stockData.max, "de"),
-                cur: stockData.currency
+                cur: stockData.currency,
+                isCurrencyAssumed: stockData.isCurrencyAssumed
             };
         })
     );
@@ -189,11 +189,8 @@ function extractArdStockData(doc: Document): FetchResult | null {
     };
 
     // tagesschau.de lists non-EUR instruments too, so the currency is read off the page. EUR when no
-    // marker is present: "" would make useOnlineStockData infer USD from a "US" ISIN prefix and
+    // known marker is present: "" would make useOnlineStockData infer USD from a "US" ISIN prefix and
     // wrongly divide an EUR-quoted price by the USD rate.
-    const currencyOf = (raw: string | null): string =>
-        (raw ? detectCurrency(raw) : "") || DEFAULT_CURRENCY;
-
     const rawRateByLabel = findRawValueByLabel(["Kurs"]);
     const rawMinByLabel = findRawValueByLabel(["52 Wochen-Tief"]);
     const rawMaxByLabel = findRawValueByLabel(["52 Wochen-Hoch"]);
@@ -203,7 +200,7 @@ function extractArdStockData(doc: Document): FetchResult | null {
             rate: stripCurrency(rawRateByLabel),
             min: rawMinByLabel !== null ? stripCurrency(rawMinByLabel) : DEFAULT_VALUE,
             max: rawMaxByLabel !== null ? stripCurrency(rawMaxByLabel) : DEFAULT_VALUE,
-            currency: currencyOf(rawRateByLabel)
+            ...resolveQuoteCurrency(rawRateByLabel)
         };
     }
 
@@ -213,7 +210,7 @@ function extractArdStockData(doc: Document): FetchResult | null {
             rate: cleanCell(rows[0], 1),
             min: cleanCell(rows[6], 1),
             max: cleanCell(rows[7], 1),
-            currency: currencyOf(rawCell(rows[0], 1))
+            ...resolveQuoteCurrency(rawCell(rows[0], 1))
         };
     }
 

@@ -141,8 +141,10 @@ refresh, or this full sweep):
    (through the HTTP cache, keyed by the full pair, so an account switch never reuses the
    previous account's rate). A missing rate, USD and EUR included, does not fail the load: its
    stocks keep their previous prices, and a message names the companies once the rest is
-   written. An abort during this fetch stops the load
-   before anything is written.
+   written. A quote whose currency the provider page does not name, or names in a form the app
+   does not know (pence, NOK, …), is taken as euros (`resolveQuoteCurrency` sets
+   `isCurrencyAssumed`), and a second message names those companies. An abort during this fetch
+   stops the load before anything is written.
 6. **Write `mMin`/`mValue`/`mMax` in place** onto the stocks store (not `mChange`, which
    `portfolio.active` derives fresh on every read instead — see the comment in
    `useOnlineStockData.ts` for why writing it here would let two independent formulas

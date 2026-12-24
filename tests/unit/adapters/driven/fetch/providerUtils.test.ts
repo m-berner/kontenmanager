@@ -8,7 +8,8 @@ import {describe, expect, it} from "vitest";
 import {
     calculateMidQuote,
     DEFAULT_VALUE,
-    detectCurrency
+    detectCurrency,
+    resolveQuoteCurrency
 } from "@/adapters/driven/fetch/providerUtils";
 
 describe("adapters/driven/fetch/providerUtils", () => {
@@ -103,6 +104,14 @@ describe("adapters/driven/fetch/providerUtils", () => {
         it("does not read a pence price as pounds", () => {
             expect(detectCurrency("8.000,00 GBp")).toBe("");
             expect(detectCurrency("8.000,00 GBX")).toBe("");
+        });
+
+        it("resolveQuoteCurrency marks the euro default as assumed, but not a stated currency", () => {
+            for (const source of ["8.000,00 GBp", "8.000,00 GBX", "150,00 NOK", "12,50", ""]) {
+                expect(resolveQuoteCurrency(source)).toEqual({currency: "EUR", isCurrencyAssumed: true});
+            }
+            expect(resolveQuoteCurrency("12,50 €")).toEqual({currency: "EUR"});
+            expect(resolveQuoteCurrency("12,50 USD")).toEqual({currency: "USD"});
         });
 
         it("still reads US$ as USD although it contains S$", () => {

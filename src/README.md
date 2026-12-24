@@ -772,7 +772,8 @@ The **locale still owns formatting** — separators, grouping, symbol placement 
 
 `CURRENCIES.SUPPORTED` is `["EUR", "USD"]` and deliberately short: conversion needs a live rate, and only those two are
 fetched at start. A quote in a third currency (`providerUtils` resolves CAD/AUD/NZD/HKD/SGD/CHF/GBP) is converted with
-a rate fetched per load; if that rate is missing, the stock keeps its previous prices and a message names it. Widen the list only together with the rate-fetching
+a rate fetched per load; if that rate is missing, the stock keeps its previous prices and a message names it. A quote in
+any other currency (pence, NOK, …) is taken as euros, and a message names the stock. Widen the list only together with the rate-fetching
 side.
 
 **Stored booking amounts are never converted.** `cDebit`/`cCredit` and the five tax/fee fields (`cSoli`, `cTax`,

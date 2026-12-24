@@ -171,6 +171,7 @@ describe("ardFetcher", () => {
         // Returning "" would make useOnlineStockData infer USD from a "US" ISIN
         // and wrongly divide an EUR-quoted price by the USD rate.
         expect(result.cur).toBe("EUR");
+        expect(result.isCurrencyAssumed).toBe(true);
     });
 
     it("falls back to fixed row indices when no labeled rows are found", async () => {

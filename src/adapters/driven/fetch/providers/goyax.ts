@@ -9,7 +9,7 @@ import type {FetchResult, NumberStringPair, StockMarketData} from "@/domain/type
 import {log, normalizeNumber} from "@/domain/utils/utils";
 
 import {fetchTextWithCacheFollowRedirect, parseHTML} from "@/adapters/driven/fetch/httpClient";
-import {DEFAULT_CURRENCY, DEFAULT_VALUE, detectCurrency} from "@/adapters/driven/fetch/providerUtils";
+import {DEFAULT_VALUE, detectCurrency, resolveQuoteCurrency} from "@/adapters/driven/fetch/providerUtils";
 
 export async function goyaxFetcher(
     urls: NumberStringPair[],
@@ -23,7 +23,7 @@ export async function goyaxFetcher(
                 {signal: options?.signal}
             );
             const doc = await parseHTML(html);
-            const {rate, min, max, currency} = extractGoyaxStockData(doc);
+            const {rate, min, max, currency, isCurrencyAssumed} = extractGoyaxStockData(doc);
 
             if (rate === DEFAULT_VALUE) {
                 throw new Error(`goyax: failed to parse rate for ${urlObj.value}`);
@@ -38,8 +38,9 @@ export async function goyaxFetcher(
                 // The currency extractGoyaxRate detected, not a hardcoded EUR: a
                 // truthy `cur` decides the FX divisor in useOnlineStockData, so a
                 // wrong one leaves a USD quote unconverted. `withCurrency` falls
-                // back to EUR when the page carries no marker.
-                cur: currency
+                // back to EUR when the page names no known currency.
+                cur: currency,
+                isCurrencyAssumed
             };
         })
     );
@@ -180,11 +181,15 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
  * present (the common German-market case). The currency matters: a truthy
  * `cur` decides useOnlineStockData's FX divisor.
  */
-function extractGoyaxRate(doc: Document): { rate: string; currency: string } {
+function extractGoyaxRate(doc: Document): Pick<FetchResult, "rate" | "currency" | "isCurrencyAssumed"> {
     const OVERVIEW_SELECTOR = "div#instrument-ueberblick > div";
+    // The price rows usually carry no currency; the badge in the page header names it.
+    const HEADER_CURRENCY_SELECTOR = ".instrument-details [aria-label='Währung']";
     const withCurrency = (rate: string, source: string) => ({
         rate,
-        currency: detectCurrency(source) || DEFAULT_CURRENCY
+        ...resolveQuoteCurrency(
+            detectCurrency(source) || (doc.querySelector(HEADER_CURRENCY_SELECTOR)?.textContent ?? "")
+        )
     });
 
     try {
@@ -243,13 +248,14 @@ function extractGoyaxRate(doc: Document): { rate: string; currency: string } {
 }
 
 function extractGoyaxStockData(doc: Document): FetchResult {
-    const {rate, currency} = extractGoyaxRate(doc);
+    const {rate, currency, isCurrencyAssumed} = extractGoyaxRate(doc);
     const {min, max} = extractGoyaxMinMax(doc);
 
     return {
         rate,
         min,
         max,
-        currency
+        currency,
+        isCurrencyAssumed
     };
 }

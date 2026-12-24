@@ -411,6 +411,35 @@ describe("useOnlineStockData", () => {
         );
     });
 
+    it("loadOnlineData names the companies whose quote was taken as euros for want of a known currency", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 10;
+        stocks.items = [
+            createSampleStock({cID: 1, cISIN: "GB123", cCompany: "Pence Ltd", mValue: 0}),
+            createSampleStock({cID: 2, cISIN: "DE123", cCompany: "Euro AG", mValue: 0})
+        ];
+        fetchMinRateMaxData.mockResolvedValue({
+            data: [
+                {id: 1, isin: "", min: "2400", rate: "2500", max: "2600", cur: "EUR", isCurrencyAssumed: true},
+                {id: 2, isin: "", min: "90", rate: "100", max: "110", cur: "EUR"}
+            ],
+            failedIsins: []
+        });
+        fetchDateData.mockResolvedValue([]);
+
+        await useOnlineStockData(t).loadOnlineData(1);
+
+        expect(stocks.items.map((s) => s.mValue)).toEqual([2500, 100]);
+        expect(feedbackInfo).toHaveBeenCalledTimes(1);
+        expect(feedbackInfo).toHaveBeenCalledWith(
+            "composables.useOnlineStockData.title",
+            'composables.useOnlineStockData.messages.currencyAssumed {"names":"Pence Ltd"}',
+            {duration: null}
+        );
+    });
+
     // fetchExchangesData returns [] on abort instead of throwing, so an abort
     // during the extra rate fetch used to write the GBP quote unconverted
     // over the converted value already shown.

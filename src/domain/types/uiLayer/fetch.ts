@@ -125,6 +125,8 @@ export interface FetchResult {
     max: string;
     /** Currency of the quote. */
     currency: string;
+    /** Set when the page names no currency the app knows and `currency` is only the default. */
+    isCurrencyAssumed?: true;
 }
 
 /**
@@ -201,6 +203,8 @@ export interface StockMarketData {
     max: string;
     /** Currency code. */
     cur: string;
+    /** Set when the provider names no currency the app knows and `cur` is only the default. */
+    isCurrencyAssumed?: true;
 }
 
 /**

@@ -4,6 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
+import type {FetchResult} from "@/domain/types";
 import {log, toNumber} from "@/domain/utils/utils";
 
 /**
@@ -102,6 +103,19 @@ export function detectCurrency(value: string): string {
     // Case-sensitive: "GBp" is pence, and read as pounds the price would be 100 times too high.
     if (/(?<![A-Z])GBP(?![A-Z])|£|Britische[sr]? Pfund|Pfund Sterling|Pound Sterling/.test(value)) return "GBP";
     return "";
+}
+
+/**
+ * The currency of a quote, for a provider that reads it off the page.
+ *
+ * Falls back to DEFAULT_CURRENCY when `source` names none the app knows (pence, "NOK", or nothing
+ * at all), and says so in `isCurrencyAssumed`, so the user can be told that the price may be wrong.
+ *
+ * @param source - Raw text that carries the currency marker.
+ */
+export function resolveQuoteCurrency(source: string): Pick<FetchResult, "currency" | "isCurrencyAssumed"> {
+    const currency = detectCurrency(source);
+    return currency ? {currency} : {currency: DEFAULT_CURRENCY, isCurrencyAssumed: true};
 }
 
 /**
