@@ -15,6 +15,7 @@ import {
     isinRules,
     isoDateRules,
     nameRules,
+    normalizeSymbol,
     oneOfTwo,
     required,
     stockRules,
@@ -406,6 +407,16 @@ describe("validationAdapter", () => {
             expect(rules[3]("AAPL")).toBe("duplicate");
         });
 
+        it.each([
+            ["BRK B", " brk b ", "duplicate"],
+            ["BRKB", "BRK B", true],
+            ["BRK B", "BRKB", true]
+        ])("compares inner spaces like the unique index: stored %s, typed %s", (stored, typed, expected) => {
+            const rules = symbolRules(MSG, (symbol) => symbol === stored);
+
+            expect(rules[3](typed)).toBe(expected);
+        });
+
         it("uppercases before delegating, matching how mapStockFormToDb persists the symbol", () => {
             const isDuplicate = vi.fn().mockReturnValue(false);
             const rules = symbolRules(MSG, isDuplicate);
@@ -439,6 +450,12 @@ describe("validationAdapter", () => {
             const swift = swiftRules(["required", "length", "format"]);
             expect(run(swift, "BAD")).not.toBe(true);
             expect(run(acceptUnchanged(swift, () => "BAD"), " BAD ")).toBe(true);
+        });
+
+        it("counts a removed inner space as a change when normalized as a symbol", () => {
+            const rules = acceptUnchanged([() => "checked"], () => "BRK B", normalizeSymbol);
+            expect(run(rules, "BRKB")).toBe("checked");
+            expect(run(rules, " brk b ")).toBe(true);
         });
 
         it("still checks a changed value in full", () => {

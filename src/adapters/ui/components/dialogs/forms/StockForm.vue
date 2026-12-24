@@ -17,7 +17,7 @@ import {useCompactLayout} from "@/adapters/ui/composables/useCompactLayout";
 import {useStockForm} from "@/adapters/ui/composables/useForms";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
-import {acceptUnchanged, isinRules, required, symbolRules, urlRules} from "@/adapters/ui/validationAdapter";
+import {acceptUnchanged, isinRules, normalizeSymbol, required, symbolRules, urlRules} from "@/adapters/ui/validationAdapter";
 
 const props = defineProps<StockFormProps>();
 
@@ -64,7 +64,7 @@ const isinRulesFor = () => {
 const symbolRulesFor = () => {
   const rules = symbolRules(SYMBOL_RULES, (symbol) =>
       records.stocks.isDuplicateSymbol(symbol, props.isUpdate ? stockFormData.id : undefined));
-  return props.isUpdate ? acceptUnchanged(rules, () => storedStock()?.cSymbol) : rules;
+  return props.isUpdate ? acceptUnchanged(rules, () => storedStock()?.cSymbol, normalizeSymbol) : rules;
 };
 
 let isinUpdateSeq = 0;

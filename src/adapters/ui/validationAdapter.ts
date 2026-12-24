@@ -38,6 +38,17 @@ export function cleanString(value: unknown): string | null {
 }
 
 /**
+ * Normalizes a stock symbol the way `mapStockFormToDb` stores it: trimmed and uppercased, spaces
+ * inside it ("BRK B") kept.
+ *
+ * @param value - The value to normalize.
+ * @returns Normalized symbol, or null if input is not a string.
+ */
+export function normalizeSymbol(value: unknown): string | null {
+    return typeof value === "string" ? value.trim().toUpperCase() : null;
+}
+
+/**
  * Rule that ensures only one of two fields can have a value greater than zero,
  * or that a single field is not negative. Used for Credit/Debit validation.
  *
@@ -139,8 +150,8 @@ export function nameRules(msgArray: readonly string[]): ValidationRuleType[] {
  * autofills this field. Digit starts (1COV, 2GB) are real too.
  *
  * The duplicate check mirrors the per-account unique index `stocks_uk4`, so a
- * clash shows on the field instead of as a ConstraintError on save. Uppercased
- * before comparing, like `mapStockFormToDb` stores it.
+ * clash shows on the field instead of as a ConstraintError on save. Compared in
+ * the stored form (`normalizeSymbol`).
  *
  * @param msgArray - [required, length, mustBeginWithLetter, duplicate].
  * @param isDuplicate - Predicate resolving whether the symbol is already taken.
@@ -158,8 +169,8 @@ export function symbolRules(
 
     if (isDuplicate) {
         rules.push(createRule((v) => {
-            const cleaned = cleanString(v);
-            return !cleaned || !isDuplicate(cleaned.toUpperCase());
+            const symbol = normalizeSymbol(v);
+            return !symbol || !isDuplicate(symbol);
         }, msgArray[3]));
     }
 
@@ -338,20 +349,22 @@ export function urlRules(message: string): ValidationRuleType[] {
  * For the update path of fields whose stored value may legitimately fail the add-time rules: import
  * and the repositories accept a stock with no ISIN or symbol, and `cSwift` is stored without a format
  * check. Such a record must stay editable without inventing a value. Any *changed* value is still
- * checked in full. Compared after `cleanString`, so a stored `undefined` (an omitted key) and a blank
+ * checked in full. Compared after `normalize`, so a stored `undefined` (an omitted key) and a blank
  * field are the same value.
  *
  * Use on the update path only; the add path has no stored value.
  *
  * @param rules - The add-time rules.
  * @param getStored - The record's stored value (`undefined` = blank).
+ * @param normalize - How the field is stored; removes all whitespace by default.
  */
 export function acceptUnchanged(
     rules: ValidationRuleType[],
-    getStored: () => string | undefined
+    getStored: () => string | undefined,
+    normalize: (_value: unknown) => string | null = cleanString
 ): ValidationRuleType[] {
     const isUnchanged = (v: unknown): boolean =>
-        (cleanString(v) ?? "") === (cleanString(getStored()) ?? "");
+        (normalize(v) ?? "") === (normalize(getStored()) ?? "");
     return rules.map((rule) => (v: unknown) => isUnchanged(v) || rule(v));
 }
 

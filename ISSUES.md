@@ -6,7 +6,7 @@ Branch `dev-812`, commit `ebd9c9a`, manifest version 2026.812, database schema 3
 |----------|-------|-------|
 | High     | 1     | 1     |
 | Medium   | 0     | 0     |
-| Low      | 1     | 0     |
+| Low      | 1     | 1     |
 | Question | 1     | open  |
 
 ## Scope & method
@@ -83,7 +83,7 @@ only trimmed and uppercased, so it keeps inner spaces, and so does the unique in
 **Suggested fix**: Compare what gets stored: trim and uppercase, but keep inner spaces. Alternatively,
 remove inner spaces when saving too; existing records would then need a look.
 
-**Status**: not yet fixed
+**Status**: fixed. The rule and `acceptUnchanged` now compare the symbol as it is stored.
 
 ## Needs a decision
 
