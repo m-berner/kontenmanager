@@ -57,12 +57,16 @@ export default async function setup(): Promise<void> {
     if (process.env.LIVE_FORCE !== "1") {
         const wait = minutesToWait(await readLastRun(), now);
         if (wait > 0) {
-            throw new Error(
+            // Not thrown: Vitest would print it as an "Unhandled Error" with a code
+            // excerpt, which looks like a crash. The exit code still says "not run".
+            // eslint-disable-next-line no-console -- the message is this guard's output
+            console.error(
                 `Nothing is broken: test:live was not started, because its last run was less than ` +
                 `30 minutes ago. Try again in ${wait} minute(s). Repeated runs can make the sites' bot ` +
                 "protection block this connection, the installed extension included. " +
                 "Set LIVE_FORCE=1 to run anyway."
             );
+            process.exit(1);
         }
     }
     await mkdir(dirname(STAMP_FILE), {recursive: true});
