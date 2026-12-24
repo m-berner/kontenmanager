@@ -314,7 +314,7 @@
     "headerBar": {
       "infoTitle": "INFO",
       "home": "Home",
-      "company": "Stock company",
+      "company": "Stock companies",
       "updateQuote": "Update quotes",
       "addBookingType": "Add booking type",
       "deleteBookingType": "Remove booking type",
@@ -450,7 +450,7 @@
         },
         {
           "subTitle": "Accessibility",
-          "content": "The interface is primarily designed for mouse and touch interaction. One exception is the Ctrl+Alt+R shortcut: after a confirmation prompt, it resets all of the extension's settings (services, exchanges, indexes, view). Accounts, bookings and stocks are kept.",
+          "content": "The interface is primarily designed for mouse and touch interaction. One exception is the Ctrl+Alt+R shortcut: after a confirmation prompt, it resets all of the extension's settings (services, stock exchanges, indexes, view). Accounts, bookings and stocks are kept.",
           "icon": ""
         },
         {
