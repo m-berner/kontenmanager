@@ -79,10 +79,10 @@ list before writing anything.
   `vi.stubGlobal("browser", { storage: { local: { get, set } }, runtime: {...}, i18n: {...}, ... })`
   (see `tests/unit/adapters/ui/components/dialogs/ImportDatabase.test.ts`). Vuetify's `useTheme` is
   already globally mocked in `vitest-setup.js` — don't re-mock it per file.
-- **Dialog/component tests in this repo test logic, not full DOM rendering** — see the
-  `ImportDatabase.test.ts` pattern (`describe("... Logic Test")`): validate the data
-  transformations and guard conditions a component's script relies on, rather than mounting the
-  full Vuetify tree. Reserve full mount/interaction testing for Playwright.
+- **Dialog/component tests mount the real component** with real Vuetify and i18n, through
+  `mountWithApp` from `@test/mount` (the file must start with `vi.unmock("vuetify")`) — see
+  `accountDialogs.test.ts`. The older `... Logic Test` files (e.g. `ImportDatabase.test.ts`) only
+  touch the stores behind a dialog and leave the component itself uncovered.
 - **Respect `tests/unit/architecture.test.ts`**: it enforces that UI code doesn't import
   `@/adapters/driven/*` directly (except `types`), that only `entrypoints/`/`driven/`/`container.ts`
   import the DI container, and that `app/usecases/**` never imports `vue`/`pinia`/stores. If a new
@@ -218,7 +218,10 @@ await page.waitForFunction(
 
 ### Update Playbook (Step-by-Step)
 
-1. **Inventory testable source files.** Run the "missing unit test" PowerShell snippet below
+1. **Inventory testable source files.** Run `npm run test:coverage` first and rank the files by
+   uncovered statements (HTML report in `test-results/coverage/`): it also shows components and
+   entrypoints that no test loads, and files whose test covers little. Then, as a cross-check, run
+   the "missing unit test" PowerShell snippet below
    against `src/domain`, `src/app/usecases`, `src/adapters/ui/stores`,
    `src/adapters/ui/composables`, `src/adapters/driven`. Triage each hit against "What NOT to
    Test" before adding it to your work list.
@@ -300,11 +303,10 @@ foreach ($id in $ids) {
 }
 ```
 
-Optional deeper pass — line/branch coverage (requires installing a coverage provider first; not
-currently a project dependency, so this is opt-in, not part of the default playbook):
+Line/branch coverage, the primary method (`@vitest/coverage-v8` is a project dependency). When
+coverage has risen, raise the thresholds in `vite.config.js` to just below the new values:
 ```powershell
-npm install --no-save @vitest/coverage-v8
-npx vitest run --coverage
+npm run test:coverage
 ```
 
 ---
@@ -340,6 +342,5 @@ npx vitest run --coverage
 ### Maintenance
 - Re-run this skill whenever a new file lands under a logic-bearing `src/` directory, or a new
   `HeaderBar` action / dialog / view ships without an accompanying e2e assertion.
-- If `@vitest/coverage-v8` (or `-istanbul`) becomes an actual project dependency later, prefer it
-  over the structural mirroring snippet above for finding *low-coverage* existing files, not just
-  *missing* ones — update this skill to make the coverage pass the primary method at that point.
+- A passing new test proves little until it has failed once: break the source line it is about,
+  check that the test fails, and restore the line.
