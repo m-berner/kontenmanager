@@ -316,7 +316,7 @@ function normalizedError(error: string | Error | unknown): string {
     } else if (Array.isArray(error)) {
         messages = [...error];
     } else {
-        messages = ["Unknown error"];
+        messages = [ERROR_DEFINITIONS.UNKNOWN_ERROR.MSG];
     }
     return messages.join("\n");
 }

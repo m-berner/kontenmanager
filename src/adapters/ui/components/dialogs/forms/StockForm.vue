@@ -99,7 +99,7 @@ const onUpdateIsin = async () => {
     stockFormData.company = "";
     stockFormData.symbol = "";
     await alertAdapter.feedbackError(
-        "StockForm ISIN update",
+        t("components.dialogs.forms.stockForm.companyDataErrorTitle"),
         appError(
             ERROR_DEFINITIONS.STOCK_FORM.CODE,
             ERROR_CATEGORY.VALIDATION,

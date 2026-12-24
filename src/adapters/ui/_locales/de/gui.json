@@ -35,7 +35,8 @@
           "firstPageLabel": "Erste Seite",
           "meetingDayLabel": "Hauptversammlung",
           "quarterDayLabel": "Quartalszahlen",
-          "urlLabel": "URL"
+          "urlLabel": "URL",
+          "companyDataErrorTitle": "Unternehmensdaten konnten nicht abgerufen werden"
         },
         "baseDialogForm": {
           "errorTitle": "Dialogfehler",

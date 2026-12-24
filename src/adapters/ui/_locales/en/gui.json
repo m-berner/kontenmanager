@@ -35,7 +35,8 @@
           "firstPageLabel": "First page",
           "meetingDayLabel": "Annual General Meeting",
           "quarterDayLabel": "Quarterly figures",
-          "urlLabel": "URL"
+          "urlLabel": "URL",
+          "companyDataErrorTitle": "Company data could not be retrieved"
         },
         "baseDialogForm": {
           "errorTitle": "Dialog error",

@@ -152,7 +152,9 @@ describe("AddStock (mounted with real Vuetify)", () => {
 
             await typeInto(wrapper, L.isinLabel, APPLE);
 
-            expect(adapters.alertAdapter.feedbackError).toHaveBeenCalledTimes(1);
+            expect(adapters.alertAdapter.feedbackError).toHaveBeenCalledExactlyOnceWith(
+                L.companyDataErrorTitle, expect.anything(), expect.anything()
+            );
             expect(value(L.companyLabel)).toBe("");
             wrapper.unmount();
         });
