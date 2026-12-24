@@ -69,7 +69,7 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
         }
     });
 
-    test("updateAccount: edits the active account's ´SWIFT´ code", async ({page}) => {
+    test("updateAccount: edits the active account's SWIFT code", async ({page}) => {
         const repoRoot = process.cwd();
         const server = await startStaticServer(getBuildDir());
         try {
