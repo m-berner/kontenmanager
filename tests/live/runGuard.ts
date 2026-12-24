@@ -6,7 +6,7 @@
 
 /**
  * Refuses `npm run test:live` when the last run started less than 30 minutes
- * ago (L4 in ISSUES.md).
+ * ago.
  *
  * On 2026-12-20 about six runs within minutes made wallstreet-online's bot
  * protection (Myra) challenge the whole connection, and the installed
@@ -58,9 +58,10 @@ export default async function setup(): Promise<void> {
         const wait = minutesToWait(await readLastRun(), now);
         if (wait > 0) {
             throw new Error(
-                `test:live ran less than 30 minutes ago; wait ${wait} more minute(s). ` +
-                "Repeated runs make the sites' bot protection block this IP, the installed " +
-                "extension included (ISSUES.md L4). Set LIVE_FORCE=1 to run anyway."
+                `Nothing is broken: test:live was not started, because its last run was less than ` +
+                `30 minutes ago. Try again in ${wait} minute(s). Repeated runs can make the sites' bot ` +
+                "protection block this connection, the installed extension included. " +
+                "Set LIVE_FORCE=1 to run anyway."
             );
         }
     }
