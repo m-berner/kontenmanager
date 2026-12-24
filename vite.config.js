@@ -196,22 +196,22 @@ export default defineConfig(({ mode }) => {
         // text summary printed by the run is that mixed total; the thresholds
         // below are what is enforced.
         thresholds: {
-          // .ts measured 2026-12-23 (I9): 89.5% statements, 84.4% branches,
-          // 92.0% functions, 90.3% lines.
+          // .ts measured 2026-12-24: 93.6% statements, 87.1% branches,
+          // 95.8% functions, 94.6% lines.
           "src/**/*.ts": {
-            statements: 88.5,
-            branches: 83.5,
-            functions: 91,
-            lines: 89.5
+            statements: 92.5,
+            branches: 86,
+            functions: 94.5,
+            lines: 93.5
           },
           // Components. Separate and lower: many are not mounted in unit tests.
-          // Measured 2026-12-23 (I9): 41.9% statements, 40.6% branches, 38.9%
-          // functions, 42.9% lines.
+          // Measured 2026-12-24: 78.3% statements, 72.5% branches, 70.6%
+          // functions, 79.6% lines.
           "src/**/*.vue": {
-            statements: 41,
-            branches: 39.5,
-            functions: 38,
-            lines: 42
+            statements: 77,
+            branches: 71,
+            functions: 69,
+            lines: 78.5
           }
         }
       }

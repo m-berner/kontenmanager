@@ -6,6 +6,8 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {createBrowserAdapter} from "@/adapters/driven/browserAdapter";
+import {ERROR_CATEGORY} from "@/domain/constants";
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 
 describe("browserAdapter.writeBufferToFile", () => {
     let onChangedListeners: Array<(_change: { id: number; state?: { current: string } }) => void>;
@@ -232,5 +234,125 @@ describe("browserAdapter host permissions", () => {
     it("returns false when the request is rejected", async () => {
         request.mockRejectedValue(new Error("not from a user gesture"));
         await expect(createBrowserAdapter().requestHostPermissions([ECB])).resolves.toBe(false);
+    });
+});
+
+describe("browserAdapter texts and notifications", () => {
+    let getMessage: ReturnType<typeof vi.fn>;
+    let create: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        getMessage = vi.fn().mockReturnValue("");
+        create = vi.fn().mockResolvedValue("id");
+        (globalThis as unknown as { browser: unknown }).browser = {
+            i18n: {getMessage},
+            runtime: {getURL: (path: string) => path},
+            notifications: {create}
+        };
+    });
+
+    afterEach(() => {
+        delete (globalThis as unknown as { browser?: unknown }).browser;
+        vi.restoreAllMocks();
+    });
+
+    it.each([
+        ["the text", {xx_a: "Text", xx_error_code: "Fallback"}, "Text"],
+        ["the general error text for an unknown name", {xx_error_code: "Fallback"}, "Fallback"],
+        ["the name when there is no text at all", {}, "xx_a"]
+    ])("getMessage returns %s", (_name, texts: Record<string, string>, expected) => {
+        getMessage.mockImplementation((key: string) => texts[key] ?? "");
+        expect(createBrowserAdapter().getMessage("xx_a")).toBe(expected);
+    });
+
+    it.each([
+        ["de", "de-DE"], ["de-AT", "de-DE"], ["en-GB", "en-US"], ["fr", "en-US"], ["zh-Hans-CN", "en-US"]
+    ])("getUserLocale maps %s to %s", (language, expected) => {
+        vi.spyOn(navigator, "languages", "get").mockReturnValue([language]);
+        expect(createBrowserAdapter().getUserLocale()).toBe(expected);
+    });
+
+    it.each([
+        ["a text", "saved", "Mod\nsaved"],
+        ["several lines", ["one", "two"], "Mod\none\ntwo"],
+        ["an Error", new TypeError("bad"), "Mod\nTypeError\nbad"],
+        ["anything else", 42, "Mod\nUnknown user message"]
+    ])("notifies with %s", async (_name, input, message) => {
+        await createBrowserAdapter().showSystemNotification("Mod", input);
+        expect(create).toHaveBeenCalledWith(expect.objectContaining({title: "KontenManager", message}));
+    });
+
+    it("looks up the text of an app error by its message name", async () => {
+        getMessage.mockImplementation((key: string) => (key === "xx_no_active_account" ? "No account" : ""));
+        const err = appError("xx_no_active_account", ERROR_CATEGORY.VALIDATION, true);
+
+        await createBrowserAdapter().showSystemNotification("Mod", err);
+
+        expect(create.mock.calls[0][0].message).toBe(`Mod: ${ERROR_CATEGORY.VALIDATION}\nNo account`);
+    });
+
+    // A "#" code is not a message name; asking for it makes Firefox log a warning.
+    it("does not look up a # code, but shows the error's own message", async () => {
+        const err = appError(ERROR_DEFINITIONS.USE_BROWSER.C.CODE, ERROR_CATEGORY.BROWSER_API, true);
+        getMessage.mockClear();
+
+        await createBrowserAdapter().showSystemNotification("Mod", err);
+
+        expect(getMessage).not.toHaveBeenCalled();
+        expect(create.mock.calls[0][0].message).toBe(`Mod: ${ERROR_CATEGORY.BROWSER_API}\n${err.message}`);
+    });
+
+    it("does not fail when the notification does", async () => {
+        create.mockRejectedValue(new Error("denied"));
+        await expect(createBrowserAdapter().showSystemNotification("Mod", "x")).resolves.toBeUndefined();
+    });
+});
+
+describe("browserAdapter tabs and windows", () => {
+    const APP_URL = "moz-extension://id/adapters/ui/entrypoints/app.html";
+    const api = {
+        tabs: {create: vi.fn(), getCurrent: vi.fn(), query: vi.fn(), remove: vi.fn(), update: vi.fn()},
+        windows: {update: vi.fn()},
+        runtime: {getURL: (path: string) => `moz-extension://id/${path}`, openOptionsPage: vi.fn()}
+    };
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        (globalThis as unknown as { browser: unknown }).browser = api;
+    });
+
+    afterEach(() => {
+        delete (globalThis as unknown as { browser?: unknown }).browser;
+    });
+
+    it("opens, finds and focuses the app's own page", async () => {
+        const adapter = createBrowserAdapter();
+        await adapter.tabsCreate();
+        await adapter.tabsQuery();
+        await adapter.tabsUpdate(4);
+        await adapter.windowsUpdate(2);
+
+        expect(api.tabs.create).toHaveBeenCalledWith({url: APP_URL, active: true});
+        expect(api.tabs.query).toHaveBeenCalledWith({url: APP_URL});
+        expect(api.tabs.update).toHaveBeenCalledWith(4, {active: true});
+        expect(api.windows.update).toHaveBeenCalledWith(2, {focused: true});
+    });
+
+    type Adapter = ReturnType<typeof createBrowserAdapter>;
+    it.each([
+        ["tabsCreate", api.tabs.create, (a: Adapter) => a.tabsCreate(), "C"],
+        ["tabsQuery", api.tabs.query, (a: Adapter) => a.tabsQuery(), "D"],
+        ["windowsUpdate", api.windows.update, (a: Adapter) => a.windowsUpdate(1), "E"],
+        ["tabsUpdate", api.tabs.update, (a: Adapter) => a.tabsUpdate(1), "F"],
+        ["openOptionsPage", api.runtime.openOptionsPage, (a: Adapter) => a.openOptionsPage(), "G"],
+        ["removeTab", api.tabs.remove, (a: Adapter) => a.removeTab(1), "K"],
+        ["tabsGetCurrent", api.tabs.getCurrent, (a: Adapter) => a.tabsGetCurrent(), "L"]
+    ] as const)("%s turns a browser failure into its own app error", async (_name, call, run, key) => {
+        call.mockRejectedValue(new Error("browser said no"));
+
+        await expect(run(createBrowserAdapter())).rejects.toMatchObject({
+            code: ERROR_DEFINITIONS.USE_BROWSER[key].CODE,
+            category: ERROR_CATEGORY.BROWSER_API
+        });
     });
 });
