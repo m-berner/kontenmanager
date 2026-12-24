@@ -21,6 +21,7 @@ Key features include:
 - **State Management:** [Pinia](https://pinia.vuejs.org/)
 - **Build Tool:** [Vite](https://vitejs.dev/)
 - **Database:** [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API) (via DI-provided `databaseAdapter`)
+- **Testing:** [Vitest](https://vitest.dev/) (unit), [Playwright](https://playwright.dev/) (E2E)
 - **Package Manager:** [npm](https://www.npmjs.com/) (v11.12.0, pinned via `packageManager` in `package.json`)
 
 ## Requirements
@@ -81,7 +82,8 @@ Load the `kontenmanager@gmx.de/` folder (under `EXTENSIONS_DIR`) as a temporary 
 Run every fast check in one go — ESLint, i18n lint, type-check, unit tests (stops at the first
 failure). E2E tests are deliberately not included. CI runs the same checks, with the unit tests under
 `npm run test:coverage` so the coverage thresholds in `vite.config.js` are enforced, plus a production
-build linted with `addons-linter` and the E2E suite as a separate job:
+build linted with `addons-linter` and tested in a real Firefox (`npm run test:extension`), and the E2E suite as a
+separate job:
 
 ```powershell
 npm run check
@@ -121,7 +123,7 @@ The project follows a hexagonal (ports & adapters) architecture. Dependencies po
     - [`plugins/`](src/adapters/ui/plugins/README.md): Vue plugin configurations (Vuetify, i18n, Router, Pinia).
     - [`entrypoints/`](src/adapters/ui/entrypoints/README.md): HTML/TS entry points for the extension (App, Background, Options).
     - `_locales/`: Translations (`messages.json` for WebExtension i18n, `gui.json` for Vue i18n).
-  - [**`adapters/driven/`**](src/adapters/driven/README.md): Infrastructure adapters — [`database/`](src/adapters/driven/database/README.md) (IndexedDB), `fetch/` (market data providers), plus browser, storage, alert, favicon, app, and task adapters.
+  - [**`adapters/driven/`**](src/adapters/driven/README.md): Infrastructure adapters — [`database/`](src/adapters/driven/database/README.md) (IndexedDB), `fetch/` (market data providers), plus browser, storage, alert, favicon, import/export, app, and task adapters.
   - `adapters/container.ts` / `containerBackground.ts`: Composition roots — the only files allowed to import concrete adapter implementations.
 - `build/`: Raw Vite build output (JS bundles, manifest, `_locales/`, assets) at a fixed,
   in-repo path (`BUILD_DIR`, default `build`). This is the stable location every other build
@@ -163,8 +165,7 @@ The project follows a hexagonal (ports & adapters) architecture. Dependencies po
 ## Development Workflow
 
 1. Make changes in `src/`.
-2. Run tests locally to validate logic:
-   - Unit tests focus on domain utilities and Pinia stores.
+2. Run `npm run check` to validate the change (lint, i18n lint, type-check, unit tests).
 3. Build the extension with `npm run build:dev` (or `npm run build:prod`).
 4. Reload the temporary addon in Firefox and verify behavior in the Browser Console.
 
@@ -179,7 +180,7 @@ Firefox WebExtension (Manifest V3) using a hexagonal (ports & adapters) architec
 - **UI adapters**: `src/adapters/ui/` — Vue 3 components, Pinia stores, composables
 - **Driven adapters**: `src/adapters/driven/` — IndexedDB, fetch, browser APIs
 
-Three isolated JS contexts: **app** (popup), **background** (service worker), **options page**.
+Three isolated JS contexts: **app** (its own tab), **background** (event page), **options page**.
 
 ### Critical Conventions
 
@@ -296,9 +297,10 @@ cost basis to the wrong lots.
 
 ## Tests
 
-The project uses [Vitest](https://vitest.dev/) for unit testing, focusing on domain logic and store state.
+The project uses [Vitest](https://vitest.dev/) for unit tests of every layer and [Playwright](https://playwright.dev/) for
+E2E tests. See [tests/README.md](tests/README.md) for the layout, the helpers and the opt-in suites.
 
-To run the tests:
+To run the unit tests:
 
 ```powershell
 npm run test:unit

@@ -98,8 +98,8 @@ Holds the one pending "undo" of the last deletion (booking, company or account).
 - `alerts.ts`: useAlertsStore
 - `bookings.ts`: useBookingsStore
 - `bookingTypes.ts`: useBookingTypesStore
-- `deps.ts`: attachStoreDeps, getSettingsStoreDeps, StoreTranslate, attachStoreTranslate,
-  getStoreTranslate
+- `deps.ts`: attachStoreDeps, getSettingsStoreDeps, SettingsStoreDeps, StoreTranslate, attachStoreTranslate,
+  getStoreTranslate, resetStoreTranslateWarningForTests
 - `portfolio.ts`: usePortfolioStore
 - `recordsHub.ts`: useRecordsStore
 - `runtime.ts`: useRuntimeStore

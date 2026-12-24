@@ -201,7 +201,7 @@ sequenceDiagram
         end
         alt above LARGE_FILE_THRESHOLD_KB
             UC->>EC: confirmLargeFile(size)
-            EC->>U: confirmation prompt (declined → cancelled, nothing written)
+            EC->>U: confirmation prompt (declined → canceled, nothing written)
         else
             UC->>EC: notifyEstimatedSize(size)
         end

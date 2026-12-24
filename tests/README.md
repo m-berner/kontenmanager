@@ -33,10 +33,12 @@ Unit tests are located in `tests/unit/**.test.ts` and follow the hexagonal archi
 tests/unit/
 ├── adapters/
 │   ├── ui/
-│   │   ├── components/dialogs/   – Vue dialog component tests
+│   │   ├── components/           – Vue component and dialog tests
 │   │   ├── composables/          – composable tests
 │   │   ├── entrypoints/          – entrypoint helper tests (e.g. singleTabGuard)
-│   │   └── stores/               – Pinia store tests
+│   │   ├── plugins/              – Vue plugin tests
+│   │   ├── stores/               – Pinia store tests
+│   │   └── views/                – view tests
 │   └── driven/
 │       ├── database/             – database adapter tests (batch, repositories)
 │       └── fetch/                – fetch/provider adapter tests (HTTP cache, provider utils)

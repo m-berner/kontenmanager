@@ -32,7 +32,7 @@ Guidelines:
 
 ### Files
 
-- `container.ts`: Adapters, AdaptersOverrides, createAdapters
+- `container.ts`: Adapters, AdaptersInternal, AdaptersOverrides, createAdapters
 - `containerBackground.ts`: BackgroundAdapters, BackgroundAdaptersOverrides, createBackgroundAdapters
 - `context.ts`: provideAdapters, useAdapters
 

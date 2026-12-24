@@ -15,8 +15,7 @@ WebExtension `_locales` structure.
 ## Role and Responsibilities
 
 - **User Interface Text**: Store all labels, button texts, tooltips, and headings (primarily in `gui.json`).
-- **Messages**: Store user-facing messages, often with placeholders (primarily in `messages.json`).
-- **Error Messages**: Provide human-readable descriptions for application error codes.
+- **Error Messages**: Provide human-readable descriptions for application error codes (`messages.json`).
 - **Notification Messages**: Store strings used for browser notifications.
 
 ## Maintenance and Linting
@@ -30,17 +29,22 @@ The project includes custom scripts to ensure translation quality:
 
 1. **Key Naming**: Use descriptive, hierarchical keys (e.g., `components.dialogs.addAccount.title`).
 2. **Consistency**: Ensure that a key added to one language is also added to all other supported languages.
-3. **Placeholders**: Use standard WebExtension placeholders for dynamic content (e.g., `$1`, `$2`) in `messages.json`.
-   For `gui.json`, use `vue-i18n` style placeholders (e.g., `{name}`).
-4. **Descriptions**: Provide descriptions for keys in `messages.json` to help translators understand the context.
+3. **Placeholders**: In `gui.json`, use `vue-i18n` style placeholders (e.g., `{name}`). `messages.json` uses none: an
+   entry is a plain `message`.
 
 ## Usage in Code
 
 ### In Vue Components (via `vue-i18n` and `gui.json`)
 
 ```vue
+<script lang="ts" setup>
+import {useI18n} from "vue-i18n";
+
+const {t} = useI18n();
+</script>
+
 <template>
-  <v-btn>{{ $t('button_save') }}</v-btn>
+  <v-btn>{{ t("views.headerBar.addStock") }}</v-btn>
 </template>
 ```
 

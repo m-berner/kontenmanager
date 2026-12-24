@@ -142,7 +142,7 @@ src/
 │   │   ├── components/         ← reusable Vue components and dialog components
 │   │   ├── stores/             ← Pinia stores (settings, runtime, records, …)
 │   │   ├── composables/        ← Vue composables (useOnlineStockData, useExportDialog, useImportDialog, …)
-│   │   ├── plugins/            ← Vue plugins (pinia, router, i18n, vuetify, components)
+│   │   ├── plugins/            ← Vue plugins (pinia, router, i18n, vuetify, themeSync, …)
 │   │   ├── _locales/           ← i18n translation files (de, en)
 │   │   └── validationAdapter.ts ← Vuetify form validation rules (ISIN / IBAN / BIC checks, …)
 │   │
@@ -150,7 +150,7 @@ src/
 │   │
 │   └── driven/                 ← driven by the application (infrastructure layer)
 │       ├── alertAdapter.ts     ← alert / feedback adapter
-│       ├── appAdapter.ts       ← 3-phase app initialization adapter
+│       ├── appAdapter.ts       ← app initialization (storage, database) and market data
 │       ├── browserAdapter.ts   ← browser API wrapper (tabs, windows, downloads, …)
 │       ├── faviconAdapter.ts   ← favicon caching
 │       ├── fetchAdapter.ts     ← market-data HTTP adapter (multi-provider + cache)
@@ -181,7 +181,9 @@ src/
 
 tests/
 ├── unit/                       ← Vitest unit & integration tests
-└── e2e/                        ← Playwright end-to-end tests
+├── e2e/                        ← Playwright end-to-end tests
+├── extension/                  ← test of the packaged .xpi in a real Firefox
+└── live/                       ← opt-in scraper checks against the real websites
 ```
 
 ---
@@ -230,8 +232,8 @@ root.
 
 | Context        | Entry point                             | HTML shell        | Purpose                                          |
 |----------------|-----------------------------------------|-------------------|--------------------------------------------------|
-| **App**        | `adapters/ui/entrypoints/app.ts`        | `app.html`        | Main popup / full-screen app tab                 |
-| **Background** | `adapters/ui/entrypoints/background.ts` | `background.html` | Service worker: lifecycle events + toolbar click |
+| **App**        | `adapters/ui/entrypoints/app.ts`        | `app.html`        | The app, in its own browser tab                  |
+| **Background** | `adapters/ui/entrypoints/background.ts` | `background.html` | Event page: lifecycle events + toolbar click     |
 | **Options**    | `adapters/ui/entrypoints/options.ts`    | `options.html`    | Extension settings page                          |
 
 Contexts cannot share JavaScript objects; they communicate via
@@ -323,7 +325,7 @@ adapters/ui/entrypoints/background.ts
 └─ browserAdapter.actionOnClicked(onClick)
         └─ tabsQuery() to find existing app tabs
                ├─ none found  → tabsCreate()  (opens a new tab)
-               └─ found       → windowsUpdate() + tabsUpdate()  (focus the first tab)
+               └─ found       → windowsUpdate() + tabsUpdate()  (focus the tab with the lowest id)
                                  + removeTab() for any duplicate tabs
 ```
 
@@ -352,7 +354,7 @@ adapters/ui/entrypoints/options.ts
         └─ OptionsIndex.vue
 ```
 
-The options page skips the full three-phase bootstrap: no database connection, no records loading. Only settings are
+The options page skips the app's startup phases: no database connection, no records loading. Only settings are
 initialized so the preference tabs can read and persist values.
 
 ---
@@ -373,8 +375,8 @@ const adapters = createAdapters(overrides)
 
 `overrides` accepts test doubles for any adapter, enabling unit tests without real IndexedDB or network calls.
 
-`container.ts` is the **only** file allowed to import concrete adapter implementations. Everything else receives
-adapters through the mechanisms below.
+`container.ts` and its background counterpart `containerBackground.ts` are the **only** files allowed to import concrete
+adapter implementations. Everything else receives adapters through the mechanisms below.
 
 #### 8.2 Vue provide / inject (for components and composables)
 
@@ -440,6 +442,7 @@ adapters.alertAdapter.configureAlertSink(() => useAlertsStore(pinia))
 | `portfolio`    | derived (computed)      | Active + passive stock lists; sumDepot calculation                    |
 | `accounting`   | derived (computed)      | Per-account sums, gains, and yields                                   |
 | `alerts`       | memory                  | Queue of pending alert messages for the AlertOverlay                  |
+| `undo`         | memory                  | The one pending undo of the last deletion                             |
 
 #### Settings auto-persistence
 
@@ -490,10 +493,11 @@ A future schema change needs its migration written anew.
 
 ```
 database/
-├── databaseAdapter.ts      ← public API: connect(), disconnect(), getAccountRecords(),
+├── databaseAdapter.ts      ← public API: connect(), disconnect(), getAccountRecords(), …
 ├── connectionManager.ts    ← opens / upgrades / closes the IDBDatabase
 ├── migrator.ts             ← creates stores/indexes; refuses a database older than the minimum
 ├── transactionManager.ts   ← wraps IDB transactions with Promise API
+├── persistentStorage.ts    ← asks the browser not to evict the database
 ├── batchOperations.ts      ← atomic multi-step write operations
 ├── healthChecker.ts        ← integrity checks and repair routines
 └── repositories/
@@ -671,6 +675,8 @@ watch(() => settings.service, async () => {
 | `INDEXES`            | `["dax", "dow"]`         | Displayed market indexes                      |
 | `MATERIALS`          | `["au", "brent"]`        | Displayed commodity prices                    |
 | `MARKETS`            | `["Frankfurt", "XETRA"]` | Displayed markets                             |
+| `LAST_EXPORT`        | `0`                      | Time of the last export (epoch ms), for the backup reminder |
+| `LAST_FX_RATES`      | `{}`                     | Last fetched base exchange rates (see §12.1)  |
 | `DEBUG_LOGS`         | `false`                  | Runtime override for `log()`'s production gate (Options page "Diagnostics" tab) |
 
 `storageAdapter.installStorageLocal()` writes all defaults on first install (or after an extension update that adds new
@@ -810,16 +816,17 @@ Alerts are the mechanism for all user-facing feedback (success, info, warning, c
 ```
 alertAdapter.feedbackSuccess(title, message, options?)
         │
-        └─ alertsSink()              ← configured once in plugins/pinia.ts
-                │                      returns useAlertsStore(pinia)
-                └─ alertsStore.push(alertEntry)
+        └─ alert sink                ← configured once in plugins/pinia.ts
+                │                      (configureAlertSink), returns useAlertsStore(pinia)
+                └─ alerts store: success(title, message, duration) → queue
                         │
                         └─ AlertOverlay.vue
-                               polls alertsStore and renders v-alert / v-dialog
+                               renders the store's current alert (v-alert)
+                               or confirmation (v-dialog) reactively
 ```
 
 `alertAdapter` rate-limits duplicate messages (1.5 s window) to prevent flooding the user when an error is repeated in a
-fast loop.
+fast loop. Confirmations are never suppressed.
 
 `feedbackConfirm` returns a `Promise<boolean>` that resolves when the user clicks OK or Cancel, enabling
 `await alertAdapter.feedbackConfirm(…)` idiom in use cases.
@@ -865,8 +872,9 @@ Use cases depend on **port interfaces** (`ports.ts`), not on stores directly.
 ```typescript
 // ports.ts
 export interface RecordsPort {
-    accounts: { items: AccountDb[]; add(): Promise<void>; }
-    stocks: { add(): Promise<void>; }
+    accounts: RecordsAccountsPort;   // items, add, update, remove
+    stocks: RecordsStocksPort;
+    // bookings, bookingTypes, clean, init
 }
 
 // portAdapters.ts
@@ -874,7 +882,7 @@ export function toRecordsPort(records: RecordsLike): RecordsPort {
 }
 
 // use site (a dialog composable)
-await addStockUsecase({records: toRecordsPort(records),}, payload)
+await addStockUsecase({records: toRecordsPort(records), /* … */}, payload)
 ```
 
 This keeps use cases testable without Pinia: pass any object that satisfies the port interface.
@@ -895,7 +903,7 @@ its dialog open for the next entry; this is commented at the use case and covere
 
 #### PersistDeps — shared use-case dependency bundle
 
-Five use cases (accounts, bookings, bookingTypes, stocks, backup) all need the same three ports. Rather than repeating
+Most use cases that write accounts, bookings, booking types or stocks need the same three ports. Rather than repeating
 the inline type, `ports.ts` exports:
 
 ```typescript
@@ -913,7 +921,8 @@ the right `.items` arrays and methods satisfies it. This keeps the app layer fre
 
 #### Single composition root
 
-`container.ts` is the **only** file that imports concrete adapter implementations. This is enforced by the architecture
+`container.ts` (with `containerBackground.ts` for the background) is the **only** place that imports concrete adapter
+implementations. This is enforced by the architecture
 test. All other files receive adapters via `useAdapters()` or the Pinia DI symbol.
 
 ---

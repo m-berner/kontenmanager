@@ -171,7 +171,7 @@ App Context Bootstrap (app.ts → AppIndex.vue)
     │       └─ restores all pagination settings
     │
     ├─ PHASE 2 — Database
-    │   ├─ databaseAdapter.connect()    [opens/upgrades IndexedDB v30]
+    │   ├─ databaseAdapter.connect()    [opens/upgrades IndexedDB v31]
     │   │   └─ migrator.setupDatabase() on upgrade: creates stores/indexes;
     │   │      refuses a database older than MIN_SUPPORTED_VERSION (no Retry)
     │   ├─ databaseAdapter.getAccountRecords(activeAccountId)
@@ -215,7 +215,7 @@ App Context Bootstrap (app.ts → AppIndex.vue)
 > Duplicate and referential checks sit in `domain/validation/duplicates.ts` and
 > `domain/validation/referentialIntegrity.ts`, and are called from the use cases.
 >
-> Repositories expose `save` / `remove` / `findById` / `findAll` / `findBy` / `deleteBy` / `count` / `countBy`
+> Repositories expose `save` / `delete` / `findById` / `findAll` / `findBy` / `deleteBy` / `count` / `countBy`
 > (`baseRepository.ts`). `save()` both inserts and updates — there is no separate `create`/`update` pair.
 
 #### 2.1 Add Account
@@ -225,7 +225,7 @@ App Context Bootstrap (app.ts → AppIndex.vue)
 **User actions:**
 
 1. Clicks the **Add Account** button in HeaderBar
-2. Fills in: IBAN, BIC, bank name, (optional) logo URL
+2. Fills in: BIC, IBAN, currency, whether the account has a depot, (optional) logo URL
 3. Clicks **Save**
 
 **Processing:**
@@ -236,16 +236,15 @@ HeaderBar button click
         └─ DialogPort.vue renders <AddAccount> dialog
 
 User submits form
-    └─ useDialogGuards.submitGuard({formRef, onValid})
+    └─ useDialogGuards.submitGuard({formRef, operation})
         ├─ form.validate()   [Vuetify field rules from validationAdapter.ts:
         │                     ibanRules (checksum + duplicate check via
         │                     records.accounts.isDuplicate → domain/validation/
-        │                     duplicates.ts's isDuplicateAccountIban), swiftRules,
-        │                     nameRules, urlRules — the duplicate/checksum check
+        │                     duplicates.ts's isDuplicateAccountIban), swiftRules — the duplicate/checksum check
         │                     runs ONLY here, on add; see §2.2, it is dropped
         │                     entirely on update]
         │   └─ fail-closed: invalid, or no formRef and no explicit "no form" flag
-        │      → returns without running onValid
+        │      → returns without running operation
         │
         └─ [validation passes]
             └─ addAccountUsecase(deps, payload)
@@ -256,6 +255,8 @@ User submits form
                 │   └─ inserts Buy / Sell / Dividend types, each stamped with its
                 │      explicit cRole (see §4 — roles, not ids, drive portfolio logic)
                 ├─ accountsStore.add(newAccount)          [updates UI state]
+                ├─ recordsStore.clean(false), then add the created types and the
+                │  "no stock" placeholder   [the previous account's records leave the stores]
                 ├─ setActiveAccountIdPersisted(newAccountId)   [portAdapters.ts]
                 │   └─ storageAdapter.setStorage(ACTIVE_ACCOUNT_ID, id)
                 └─ runtimeStore.resetTeleport()
@@ -275,7 +276,7 @@ User submits form
 
 **User actions:**
 
-1. Opens account action menu → clicks **Edit**
+1. Clicks **Edit bank account** in HeaderBar
 2. Modifies fields
 3. Clicks **Save**
 
@@ -314,13 +315,14 @@ the first match of a role is ever resolved (§4).
 
 **User actions:**
 
-1. Opens account action menu → clicks **Delete**
+1. Clicks **Remove bank account** in HeaderBar
 2. Confirms deletion in the confirmation dialog
 
 **Processing:**
 
 ```
 deleteActiveAccountUsecase(deps, input)
+    ├─ databaseAdapter.getAccountRecords(accountId)      [snapshot for the undo]
     ├─ databaseAdapter.deleteAccountRecords(accountId)   [removes account + its bookings,
     │                                                      booking types, stocks from IndexedDB]
     ├─ recordsStore.accounts.remove(accountId)
@@ -339,7 +341,7 @@ rather than being blocked.
 
 **What the user sees:**
 
-- Account disappears from the dropdown
+- Account disappears from the dropdown; a toast offers **Undo** for 10 seconds
 - Extension automatically switches to the next available account, or, if none remain, to an empty state with no active
   account
 
@@ -404,7 +406,7 @@ knows the pre-switch account, and a failed switch must also revert the **record 
 
 ```
 AddBooking dialog submit
-    └─ useDialogGuards.submitGuard({formRef, onValid})
+    └─ useDialogGuards.submitGuard({formRef, operation})
         ├─ form.validate()   [isoDateRules, amountRules, countRules, nameRules]
         │
         └─ addBookingUsecase(deps, payload)
@@ -479,6 +481,8 @@ removeBookingUsecase(deps, {bookingId})
     └─ runtimeStore.clearStocksPages()
 ```
 
+A toast then offers **Undo** for 10 seconds ([`docs/undo-delete.md`](docs/undo-delete.md)).
+
 ---
 
 #### 3.4 Search Bookings
@@ -551,7 +555,7 @@ Buy/Sell/Dividend types seeded automatically (§2.1, §2.2).
 
 **User actions:**
 
-1. HeaderBar → **Manage Booking Types** → **Add**
+1. HeaderBar → **Add booking type**
 2. Enters a label name
 3. Clicks **Save**
 
@@ -584,19 +588,18 @@ addBookingTypeUsecase(deps, {bookingTypeData, isDuplicateName})
 *Detailed walkthroughs: [`docs/edit-booking-type.md`](docs/edit-booking-type.md) ·
 [`docs/delete-booking-type.md`](docs/delete-booking-type.md)*
 
-Update follows the same pattern as add — IndexedDB first, then the Pinia store — with one extra guard:
+Update follows the same pattern as add — IndexedDB first, then the Pinia store — with extra guards on the role:
 
 ```
 updateBookingTypeUsecase(deps, {bookingType, isDuplicateName})
     ├─ isDuplicateName(cName, cID)                       → {status: "duplicate"}, nothing written
-    ├─ if cRole !== "other":
-    │   └─ repositories.bookingTypes.findByAccount(accountId)
-    │       └─ another type already holds this role?    → {status: "roleConflict"} (nothing written)
+    ├─ repositories.bookingTypes.findByAccount(accountId)
+    │   ├─ cRole not "other", and another type holds it → {status: "roleConflict"}, nothing written
+    │   └─ cRole differs from the stored one            → {status: "roleProtected"}, nothing written
     ├─ repositories.bookingTypes.save(bookingType)        [IndexedDB write]
     ├─ bookingTypesStore.update(bookingType)            [reactive update]
+    ├─ runtimeStore.resetTeleport()
     └─ runtimeStore.clearStocksPages()
-        └─ a changed role re-partitions which bookings count toward holdings,
-           which can move a stock onto a different page
 ```
 
 A `buy` / `sell` / `dividend` role must stay unique per account: only the first match is ever resolved, so
@@ -607,7 +610,7 @@ The role check reads from the repository rather than `records.bookingTypes.items
 the **active** account's types; filtering it by account id would look account-agnostic while being correct only
 when that account happens to be active.
 
-Delete checks for any bookings still referencing the type before allowing removal.
+Delete refuses a type that bookings still reference (`not_allowed`) and a Buy/Sell/Dividend type (`roleProtected`).
 
 Both dialogs are reached from the header bar, which gates them on
 `records.hasActiveAccount` **before** the "this account has no booking types" check. Booking types are account-scoped,
@@ -627,16 +630,16 @@ active, and the only one of the two the user can act on.
 **User actions:**
 
 1. On CompanyContent → HeaderBar **Add Stock**
-2. Enters: ISIN, (optional) stock exchange, company name, URL
+2. Enters: ISIN, company name, symbol
 3. Clicks **Save**
 
 **Processing:**
 
 ```
 AddStock dialog submit
-    └─ useDialogGuards.submitGuard({formRef, onValid})
+    └─ useDialogGuards.submitGuard({formRef, operation})
         ├─ form.validate()   [isinRules/symbolRules — checksum AND the duplicate-within-
-        │  account check (via records.stocks.isDuplicate), urlRules — the usecase itself
+        │  account check (via records.stocks.isDuplicate) — the usecase itself
         │  has no duplicate check of its own; the uk3/uk4 unique indexes are the backstop]
         │
         └─ addStockUsecase(deps, payload)
@@ -646,7 +649,8 @@ AddStock dialog submit
             │   domain validateStock(), dropping the RAM-only m* fields]
             ├─ stocksStore.add(newStock)                  [merges INDEXED_DB.STORE.STOCK_MEMORY defaults]
             │   └─ mValue, mMin, mMax set to 0 (placeholders for online data)
-            └─ runtimeStore.resetTeleport()
+            ├─ runtimeStore.resetTeleport()
+            └─ runtimeStore.clearStocksPages()
         │
         └─ post-save, OUTSIDE the add's error path:
             refreshOnlineData(res.page, {stockIds: [res.id]})   [res.page = the viewed page; it
@@ -676,13 +680,14 @@ the table.
 **User actions:**
 
 1. Row action menu → **Edit**
-2. Modifies details (name, URL, exchange, etc.)
+2. Modifies details (ISIN, name, symbol, dates, URL, etc.)
 3. Clicks **Save**
 
 **Processing:**
 
 ```
 updateStockUsecase(deps, payload)
+    ├─ if cISIN changed: reset the meeting/quarter dates and cAskDates (unless edited too)
     ├─ stockRepository.save(stock)              [IndexedDB update]
     ├─ stocksStore.update(stock)                 [reactive update; drops mMin/mValue/mMax
     │                                              when cISIN changed — the quote belonged
@@ -708,12 +713,18 @@ updateStockUsecase(deps, payload)
 **Processing:**
 
 ```
-deleteStockUsecase(deps, stockId)
-    ├─ stockRepository.remove(stockId)     [IndexedDB delete]
-    ├─ stocksStore.remove(stockId)          [reactive update]
+removeStockUsecase(deps, {stockId, canDelete})
+    ├─ canDelete(stockId)                     [bookings on the stock →
+    │      {status: "not_allowed"}, nothing written]
+    ├─ stockRepository.findById(stockId)      [snapshot for the undo]
+    ├─ stockRepository.delete(stockId)        [IndexedDB delete]
+    ├─ stocksStore.remove(stockId)            [reactive update]
     │   └─ portfolioStore derived values recalculate
-    └─ runtimeStore.resetTeleport()
+    ├─ runtimeStore.resetTeleport()
+    └─ runtimeStore.clearStocksPages()
 ```
+
+A toast then offers **Undo** for 10 seconds ([`docs/undo-delete.md`](docs/undo-delete.md)).
 
 ---
 
@@ -752,7 +763,7 @@ selected record except `cFadeOut`.
 **Processing:**
 
 ```
-CompanyContent.vue onMounted / page change
+CompanyContent.vue onBeforeMount / page change
     └─ useOnlineStockData.loadOnlineData(page, {stockIds})
         │   (mount/divisor sweep: every default-order page with holdings, passing
         │    only stocks not loaded within 1 min — runtimeStore.isStockFresh(id);
@@ -949,10 +960,9 @@ The TitleBar shows a live depot value computed reactively:
 ```
 portfolioStore.sumDepot (computed)
     └─ For each active stock:
-        ├─ Retrieve FIFO-based investment total from bookings
-        │   └─ domain/logic.ts: calculateInvestByStockId(bookings, stockId, bookingTypes)
-        ├─ Add mValue * quantity  (current market value)
-        └─ Sum across all stocks
+        ├─ Skip it below PORTFOLIO.MINIMUM_THRESHOLD (0.1 shares)
+        └─ Add mPortfolio * mValue  (holding × current market value)
+    [domain/logic.ts: calculateTotalDepotValue]
 ```
 
 The `sumDepot` value updates automatically whenever `mValue` changes (i.e. after a market data fetch) or when bookings
@@ -993,26 +1003,30 @@ row sums every sale with a known cost.
 **User actions:**
 
 1. HeaderBar → **Export Database**
-2. Clicks **Download**
+2. Confirms with **OK**
 
 **Processing:**
 
 ```
 ExportDatabase dialog
     └─ useExportDialog.run()   [returns {filename, dialogText, run}]
-        └─ exportDatabaseUsecase(deps)
-            ├─ Serialize all stores to JSON:
+        └─ exportDatabaseUsecase(deps, input)
+            ├─ databaseAdapter.getAllRecords()   [all accounts, one transaction]
+            ├─ Refuse (throw) with no account, dangling references, or an oversold sale
+            ├─ Serialize the records to JSON:
             │   { sm: { cVersion, cDBVersion: 31, cEngine: "indexeddb" },
             │     accounts: [...], stocks: [...], bookings: [...], bookingTypes: [...],
             │     settings: {...} }   [pickBackupSettings]
-            ├─ estimateSizeKb(data); if > 10,000 KB, ask user to confirm
+            ├─ verifyExportIntegrity(data)       [a file that fails it is not written]
+            ├─ estimateSizeKb(data); above the import's size limit → throw; if > 10,000 KB, ask user to confirm
             │   (confirmLargeFile) before proceeding, else just notify the size
             └─ browserAdapter.writeBufferToFile(data, filename)
                 filename = `${isoDate}_${INDEXED_DB.CURRENT_VERSION}_${INDEXED_DB.NAME}.json`
                 (createExportFilename, in exportHelpers.ts)
+                ├─ browser.downloads.download(...)   [on Android: a download link; the user is
+                │  asked whether the file was saved, confirmWritten]
                 └─ resolves false when the user cancels Firefox's "Save as" dialog
                    ("Always ask where to save files") → {cancelled: true}, no error
-                └─ browser.downloads.download(objectURL)
 ```
 
 **What the user sees:**
@@ -1116,7 +1130,7 @@ Settings are managed in the **Options page** (accessible via the extension setti
 
 #### 10.1 Theme Change
 
-**User actions:** Options page → **Appearance** tab → select theme
+**User actions:** Options page → **Themes** tab → select theme
 
 **Processing:**
 
@@ -1135,7 +1149,7 @@ context and applies the new theme there too.
 
 #### 10.2 Data Provider Change
 
-**User actions:** Options page → **Market Data** tab → select provider
+**User actions:** Options page → **Services** tab → select provider
 
 **Processing:**
 
@@ -1175,21 +1189,22 @@ resolved divisors for exactly that.
 
 #### 10.3 Pagination Settings
 
-**User actions:** Options page → **Display** tab → adjust rows per page
+**User actions:** choose the rows per page in a table's footer (no options-page setting)
 
 **Processing:**
 
 ```
 settingsStore.setBookingsPerPage(n)  /  setStocksPerPage(n)
     └─ storageAdapter.setStorage(BOOKINGS_PER_PAGE / STOCKS_PER_PAGE, n)
-        └─ v-data-table itemsPerPage binding updates reactively
+        └─ v-data-table's items-per-page binding updates reactively
 ```
 
 ---
 
 #### 10.4 Market Preferences (Exchanges, Indexes, Commodities)
 
-**User actions:** Options page → **Market Data** tab → toggle items
+**User actions:** Options page → **Stock exchanges**, **Indexes**, **Commodities** or
+**Exchange rates** tab → edit the list or toggle items
 
 **Processing:**
 
@@ -1213,17 +1228,17 @@ existed until 2026-12). See `/src/README.md`'s "Fetch Adapter & Online Data" sec
 
 #### 11.1 Home View ↔ Company View
 
-**User actions:** Click **Home** or **Portfolio** button in HeaderBar
+**User actions:** Click **Home** or **Stock companies** button in HeaderBar
 
 **Processing:**
 
 ```
-HeaderBar navigation click
-    └─ router.push("/")  or  router.push("/company")
+HeaderBar navigation click (router links)
+    └─ route "/"  or  "/company"
         └─ Vue Router replaces named view components:
             ├─ default: HomeContent.vue  ↔  CompanyContent.vue
-            ├─ TitleBar, HeaderBar, InfoBar, FooterBar: persist across routes
-            └─ CompanyContent.vue onMounted triggers online data load (6.1)
+            ├─ TitleBar, HeaderBar, FooterBar: on every route; InfoBar: only on /company
+            └─ CompanyContent.vue onBeforeMount triggers online data load (6.1)
 ```
 
 ---
@@ -1251,7 +1266,7 @@ The background script runs in a separate, lightweight context with minimal depen
 ```
 browser.runtime.onInstalled fires (reason: "install")
     └─ storageAdapter.installStorageLocal()
-        └─ browser.storage.local.set(ALL_DEFAULTS)
+        └─ browser.storage.local.set(missing BROWSER_STORAGE defaults)
             ├─ SKIN: "ocean"
             ├─ SERVICE: "wstreet"
             ├─ ACTIVE_ACCOUNT_ID: -1
@@ -1263,17 +1278,19 @@ browser.runtime.onInstalled fires (reason: "install")
 ```
 browser.runtime.onInstalled fires (reason: "update")
     └─ storageAdapter.installStorageLocal()
-        └─ Merges new default keys without overwriting existing user settings
+        ├─ Adds missing default keys without overwriting existing user settings
+        ├─ Resets a stored provider that no longer exists to the default
+        └─ Deletes RETIRED_STORAGE_KEYS
 ```
 
 #### 12.3 Toolbar Icon Click
 
 ```
 browser.action.onClicked
-    └─ browser.tabs.query({ url: "*://*kontenmanager*" })
+    └─ browser.tabs.query({ url: runtime.getURL(<app.html>) })
         ├─ No existing tab  → browser.tabs.create({ url: "app.html" })
         └─ Existing tab(s):
-            ├─ Focus the first match
+            ├─ Focus the one with the lowest tab id (pickSurvivor)
             └─ Close any duplicate tabs
 ```
 
@@ -1298,7 +1315,7 @@ each workflow to its covering spec/test so regressions surface where the behavio
 | 2.4 Switch Account                   | `dialog-actions.spec.ts`                       | `switchAccount: adds a second account and switches back to the original via the TitleBar select`                                                       |
 | 3.1 Add Booking                      | `dialog-actions.spec.ts`                       | `addBooking: creates a new booking against the fixture's BUY type and AAPL stock`                                                                      |
 | 3.2 Update Booking                   | `dialog-actions.spec.ts`                       | `updateBooking: edits the existing booking's remark via the row menu`                                                                                  |
-| 3.3 Delete Booking                   | `dialog-actions.spec.ts`                       | `deleteBooking: removes the booking via the row menu (no confirmation step)`                                                                           |
+| 3.3 Delete Booking                   | `dialog-actions.spec.ts`                       | `deleteBooking: removes the booking via the row menu after confirmation`                                                                               |
 | 3.4 Search Bookings                  | `dialog-actions.spec.ts`                       | `searchBookings: filters the bookings table in-memory`                                                                                                 |
 | 4.1 Add Booking Type                 | `dialog-actions.spec.ts`                       | `addBookingType: creates a new booking type`                                                                                                           |
 | 4.2 Update Booking Type              | `dialog-actions.spec.ts`                       | `updateBookingType: renames the existing booking type`                                                                                                 |
@@ -1324,8 +1341,9 @@ each workflow to its covering spec/test so regressions surface where the behavio
 | 11.3 Keyboard Shortcuts              | `dialog-actions.spec.ts`                       | `keyboardShortcut: Ctrl+Alt+R resets browser.storage.local without touching IndexedDB data`                                                            |
 | 12. Background Script Lifecycle      | `background-smoke.spec.ts`                     | `background smoke (firefox): registers listeners and initializes storage defaults` (install, update, toolbar click/focus/dedupe)                       |
 
-Additionally, `dialog-actions.spec.ts` covers `fadeInStock` (guard-clause branch: info alert when no passive stocks
-exist), which is not otherwise documented above as a standalone workflow.
+Additionally, `dialog-actions.spec.ts` covers 5.4 `fadeInStock` (guard-clause branch: info alert when no passive stocks
+exist), undoing an account or booking deletion, declining a deletion, `openLink` without a URL, a booking on a second
+depot account, and opening the options page.
 
 The one remaining gap — 10.3 Pagination Settings (the `v-data-table` items-per-page footer control on the Home/ Company
 tables) and 6.1's fully-online automatic-load path — are currently only covered, if at all, by unit tests under
@@ -1376,7 +1394,7 @@ CompanyContent / HeaderBar refresh trigger
 corrected two stale v28 references) | Merged into this README from `src/WORKFLOWS.md`: 2026-08-13 |
 Updated: 2026-09-05 (schema v30 / collapsed tax-fee Credit-Debit pairs; §9 Data Import rewritten
 to match the current confirm/rollback flow; §10.2 Data Provider Change covers the FX-refresh fix) |
-KontenManager v30*
+Updated: 2026-12-24 (compared with the code)*
 
 ## Directory Structure
 

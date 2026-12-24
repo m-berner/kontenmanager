@@ -36,7 +36,7 @@ convention the code did not follow.
   `src/adapters/driven/faviconAdapter.ts`.
 - `useUrl.ts`: Reactive URL parsing interface. Delegates parsing logic to `src/domain/utils/url.ts`.
 - `useOnlineStockData.ts`: Online market-data loading for the portfolio view (fetching min/rate/max and date data,
-  writing results back to the stocks store, cache invalidation on provider changes). Takes the caller's `t` as a
+  writing results back to the stocks store; `AppIndex.vue` owns cache invalidation). Takes the caller's `t` as a
   parameter (`useOnlineStockData(t)`) instead of calling `useI18n()`, since it is also invoked from the plain
   composable `useHeaderBarActions(t)`, outside a component's `setup()`.
 
@@ -52,7 +52,7 @@ convention the code did not follow.
   custom-key-filter that makes the booking-type and company columns searchable by their displayed names, the
   Debit/Credit columns searchable by their locale-formatted text rather than the raw number, and
   the Datum column searchable by its locale-formatted short date (plus the raw ISO year, still).
-  All four keys share one function (a Vuetify `filterMode="union"` quirk requires every registered
+  These five keys share one function (a Vuetify `filterMode="union"` quirk requires every registered
   `customKeyFilter` to agree, not an independent OR across each — see the file's own doc comment).
   Not a `use*` composable — it holds no reactive state; it lives here because it is a plain module
   rather than a `.vue` screen, and because being importable is what lets it be tested against
@@ -88,6 +88,11 @@ convention the code did not follow.
 - `useConnectionStatus.ts`: `TitleBar`'s connectivity indicator — the probe, its stale-answer guard, and the
   browser's `online`/`offline` events; exposes the state with its icon, color and label. Extracted for the
   same reason.
+- `externalDataLoader.ts`: `createExternalDataLoader`, which loads exchange rates and market data after the app is
+  shown, and again when the currency, provider or selection changes. Extracted for the same reason.
+- `marketDataTopUp.ts`: `fetchMissingMarketData`, which fetches the info-bar values that are selected on the options
+  page but have no value yet.
+- `companyViewGuard.ts`: `watchCompanyViewGuard`, which leaves the company view when the active account has no depot.
 - `useHostPermissions.ts`: `AppIndex`'s banner for manifest host permissions the browser has not granted
   (Firefox does not grant one an update adds), and the request that grants them from the banner's button.
 
@@ -137,7 +142,7 @@ convention the code did not follow.
 - `useHeaderBarActions.ts`: useHeaderBarActions
 - `useImportDialog.ts`: useImportDatabaseDialogController
 - `useKeyboardShortcuts.ts`: useKeyboardShortcuts
-- `useMenu.ts`: useMenuHighlight, useMenuAction
+- `useMenu.ts`: useMenuHighlight, useMenuAction, RowMenuActionType
 - `useOnlineStockData.ts`: useOnlineStockData
 - `useUrl.ts`: useUrl
 

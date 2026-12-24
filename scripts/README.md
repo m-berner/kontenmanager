@@ -39,9 +39,9 @@ This directory contains various utility scripts for development, maintenance, an
     anything fails too. So there is no silent blind spot: every key is checked or documented.
 
 README updates across the project are no longer script-generated; follow the `update-documentation`
-skill (`skills/update-documentation.md`) instead. Likewise, finding and fixing hardcoded GUI
+skill (`.claude/skills/update-documentation/SKILL.md`) instead. Likewise, finding and fixing hardcoded GUI
 strings is no longer script-driven; follow the `fix-hardcoded-gui-strings` skill
-(`skills/fix-hardcoded-gui-strings.md`) instead.
+(`.claude/skills/fix-hardcoded-gui-strings/SKILL.md`) instead.
 
 ## Running Scripts
 

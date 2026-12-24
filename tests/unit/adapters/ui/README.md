@@ -17,6 +17,7 @@ forms).
 
 ### Files
 
+- `iconButtonNames.test.ts`
 - `validation.test.ts`
 - `validationAdapter.test.ts`
 

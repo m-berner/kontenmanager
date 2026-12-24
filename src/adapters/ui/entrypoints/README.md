@@ -10,7 +10,7 @@ The mission of the entrypoints layer is to:
 
 - **Application Bootstrapping**: Initialize Vue instances, mount plugins (Pinia, Vuetify, Router, i18n), and attach
   global error handlers.
-- **Context Management**: Define the distinct environments in which the extension runs (Popup/App, Background, Options).
+- **Context Management**: Define the distinct environments in which the extension runs (App, Background, Options).
 - **DI Wiring**: Create the adapter container per context and provide it via Vue DI (`provideAdapters`).
 - **Lifecycle Orchestration**: Register listeners for extension-specific events (e.g., installation, clicking the
   extension icon).
@@ -30,5 +30,6 @@ The mission of the entrypoints layer is to:
 - `errorHandling.ts`: installUnhandledRejectionLogger, installVueGlobalHandlers
 - `options.html`
 - `options.ts`
-- `singleTabGuard.ts`: acquireAppLock, ensureSingleAppTab, pickSurvivor, reloadWhenRestoredFromCache
+- `singleTabGuard.ts`: acquireAppLock, ensureSingleAppTab, pickSurvivor, reloadWhenRestoredFromCache,
+  SingleTabGuardAdapter
 

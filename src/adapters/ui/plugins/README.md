@@ -44,8 +44,8 @@ imported directly).
 
 Configures [Vue Router](https://router.vuejs.org/) using hash history (ideal for WebExtensions).
 
-- **Routes**: Maps URLs to screen components (Home, Company details, Privacy).
-- **Named Views**: Utilizes named views to manage layout components like `TitleBar`, `HeaderBar`, and `FooterBar`.
+- **Routes**: Maps URLs to screen components (Home, Company, Privacy, Help).
+- **Named Views**: Utilizes named views to manage layout components like `TitleBar`, `HeaderBar`, `InfoBar`, and `FooterBar`.
 
 ### 🌗 Theme Sync (`themeSync.ts`)
 

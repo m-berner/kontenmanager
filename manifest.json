@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KontenManager",
-  "version": "2026.811",
+  "version": "2026.812",
   "default_locale": "de",
   "author": "Martin Berner",
   "icons": {

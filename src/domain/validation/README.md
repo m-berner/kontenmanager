@@ -19,8 +19,7 @@ consistency across the application.
 - `duplicates.ts`: Specialized logic for detecting duplicate entries in the database.
 - `referentialIntegrity.ts`: Cross-entity foreign-key survey — reports the **ids** of bookings, stocks, and
   booking types pointing at a non-existent account, booking type, or stock. Ids rather than counts because its
-  consumers differ: import lists the offending records, while export and the database health check only need
-  `.length`. `cStockID` is checked only when truthy — `0` is the "no stock" sentinel every non-depot booking
+  consumers differ: the export names the offending records, while the database health check mostly needs their number. `cStockID` is checked only when truthy — `0` is the "no stock" sentinel every non-depot booking
   carries, not a dangling reference.
 
 ## Usage
@@ -35,7 +34,8 @@ feedback or by repositories to block invalid data.
 - `duplicates.ts`: isDuplicateAccountIban, isDuplicateStockIsin, isDuplicateStockSymbol,
   isDuplicateBookingTypeName
 - `messages.ts`: createIbanMessages, createSwiftMessages
-- `referentialIntegrity.ts`: findReferentialIssues, hasReferentialIssues, describeReferentialIssues
+- `referentialIntegrity.ts`: findReferentialIssues, hasReferentialIssues, describeReferentialIssues,
+  ReferentialRecordSet, ReferentialIssues
 - `rules.ts`: validateIBAN, validateISIN, validateSWIFT
 - `validators.ts`: normalizeBookingTypeName, validateAccount, validateBooking, validateBookingType, validateStock
 
