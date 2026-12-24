@@ -57,13 +57,13 @@ describe("InfoBar", () => {
         expect(items().map(([, figure]) => figure)).toEqual(["1.083", "24,123", "$4,000.00 / $2,000.00"]);
     });
 
-    it("shows the dollar figure, not infinity, for an unusable exchange rate", async () => {
+    it("shows only the dollar figure without an exchange rate", async () => {
         const runtime = useRuntimeStore();
         runtime.curUsd = 0;
         runtime.infoMaterials = new Map([[SETTINGS.MATERIALS.au, 4000]]);
         await flushPromises();
 
-        expect(items()[2][1]).toBe("$4,000.00 / $4,000.00");
+        expect(items()[2][1]).toBe("$4,000.00");
     });
 
     it("leaves out stored names the app does not know", async () => {

@@ -30,11 +30,10 @@ const settings = useSettingsStore();
 const {short} = useCompactLayout();
 
 const materialValues = computed(() => {
-  const result = new Map<string, { usd: number; local: number }>();
+  const result = new Map<string, { usd: number; local?: number }>();
 
-  // `curUsd` is 0 while there is no exchange rate, which would render every material price as
-  // "Infinity", so fall back to 1: the unconverted USD figure.
-  const rate = curUsd.value > 0 ? curUsd.value : 1;
+  // `curUsd` is 0 while there is no exchange rate: then only the dollar figure is shown.
+  const rate = curUsd.value;
 
   for (const item of settings.materials) {
     const code = SETTINGS.MATERIALS[item] ?? "";
@@ -47,11 +46,16 @@ const materialValues = computed(() => {
     // to 0 and displaying "$0.00 / 0,00 €" as a real commodity price.
     if (usdValue === undefined) continue;
 
-    result.set(item, {usd: usdValue, local: usdValue / rate});
+    result.set(item, {usd: usdValue, local: rate > 0 ? usdValue / rate : undefined});
   }
 
   return result;
 });
+
+const materialText = ({usd, local}: { usd: number; local?: number }): string => {
+  const dollars = n(usd, "currencyUSD");
+  return local === undefined ? dollars : `${dollars} / ${n(local, "currency")}`;
+};
 
 log("VIEWS InfoBar: setup");
 </script>
@@ -91,11 +95,7 @@ log("VIEWS InfoBar: setup");
         </v-list-item-title>
         <v-list-item-subtitle>
           <template v-if="materialValues.get(item)">
-            {{
-              n(materialValues.get(item)!.usd, "currencyUSD") +
-              " / " +
-              n(materialValues.get(item)!.local, "currency")
-            }}
+            {{ materialText(materialValues.get(item)!) }}
           </template>
         </v-list-item-subtitle>
       </v-list-item>
