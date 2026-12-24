@@ -395,10 +395,9 @@ export const CURRENCIES = {
      * `appAdapter.fetchExternalData` fetches exactly two —
      * `${accountCurrency}USD` and `${accountCurrency}EUR` — which is what
      * `useOnlineStockData`'s divisor chain can consume. Offering a third
-     * currency in the account form would produce prices that silently pass
-     * through unconverted (`divisor = 1`), which is the failure
-     * `providerUtils`'s `DOLLAR_CURRENCIES` already documents for scraped
-     * CAD/AUD/HKD quotes. Widen this only together with the rate-fetching side.
+     * currency in the account form would make every USD and EUR quote depend
+     * on such a rate, and without one they are shown unconverted
+     * (`divisor = 1`). Widen this only together with the rate-fetching side.
      */
     SUPPORTED: ["EUR", "USD"] as const
 } as const;

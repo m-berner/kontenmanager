@@ -108,8 +108,8 @@ export function detectCurrency(value: string): string {
  * read as USD and converted with the USD rate.
  *
  * Returning the true ISO code lets useOnlineStockData's divisor chain use that
- * currency's own rate, or 1 when it has none — unconverted, but never wrongly
- * converted. A truthy `cur` also suppresses the ISIN-prefix USD inference for
+ * currency's own rate, or keep the previous prices when there is none, but never
+ * convert wrongly. A truthy `cur` also suppresses the ISIN-prefix USD inference for
  * a non-US-domiciled stock.
  *
  * Order within the list matters too: "CA$" contains "A$", so CAD must be tested

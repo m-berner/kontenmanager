@@ -97,8 +97,8 @@ export function useOnlineStockData(t: TFunction) {
      * `fetchExchangesData` goes through the HTTP cache, which already owns
      * freshness, and keying by the full pair means an account switch can never
      * reuse a rate computed for the previous account's currency. A pair that
-     * fails stays absent, so its quotes fall back to 1 (unconverted) instead
-     * of failing the whole load.
+     * fails stays absent instead of failing the whole load; the caller then
+     * keeps the previous prices of its stocks.
      */
     async function fetchOtherDivisors(
         targetCur: string,
@@ -128,7 +128,7 @@ export function useOnlineStockData(t: TFunction) {
         const missing = needed.filter((cur) => !divisors.has(cur));
         if (missing.length > 0) {
             log(
-                "COMPOSABLES useOnlineStockData: no rate for these quote currencies, shown unconverted",
+                "COMPOSABLES useOnlineStockData: no rate for these quote currencies, prices not updated",
                 {targetCur, missing},
                 "warn"
             );
@@ -297,6 +297,9 @@ export function useOnlineStockData(t: TFunction) {
             throw err;
         }
 
+        /** Companies whose quote has no exchange rate to convert it with. */
+        const unconvertible: string[] = [];
+
         // `quotableStocks`, not `pageStocks` — see the note at the filter: `i`
         // indexes `minRateMaxResponse.data`, which was built from this array.
         quotableStocks.forEach((stock, i) => {
@@ -311,22 +314,29 @@ export function useOnlineStockData(t: TFunction) {
             if (data) {
                 const stockCur = quoteCurrencyOf(stock, data.cur);
 
-                const rawDivisor =
+                const rawDivisor: number | undefined =
                     !stockCur || stockCur === targetCur
                         ? 1
                         : stockCur === CURRENCIES.USD
                             ? runtime.curUsd
                             : stockCur === CURRENCIES.EUR
                                 ? runtime.curEur
-                                : otherDivisors.get(stockCur) ?? 1;
-                const divisor = rawDivisor > 0 ? rawDivisor : 1;
+                                : otherDivisors.get(stockCur);
 
-                // Pinned to "en": every provider already normalizes to a dot decimal, so re-detecting
-                // the format here could only misread it (e.g. a leftover "33.30 / 33,40" taken as
-                // German is 3330).
-                stockToUpdate.mMin = toNumber(data.min, {locale: "en"}) / divisor;
-                stockToUpdate.mValue = toNumber(data.rate, {locale: "en"}) / divisor;
-                stockToUpdate.mMax = toNumber(data.max, {locale: "en"}) / divisor;
+                if (rawDivisor === undefined) {
+                    // 150 HKD must not show, and count in the depot total, as 150 EUR: the previous
+                    // prices stay, and the message below names the company.
+                    unconvertible.push(stock.cCompany);
+                } else {
+                    const divisor = rawDivisor > 0 ? rawDivisor : 1;
+
+                    // Pinned to "en": every provider already normalizes to a dot decimal, so
+                    // re-detecting the format here could only misread it (e.g. a leftover
+                    // "33.30 / 33,40" taken as German is 3330).
+                    stockToUpdate.mMin = toNumber(data.min, {locale: "en"}) / divisor;
+                    stockToUpdate.mValue = toNumber(data.rate, {locale: "en"}) / divisor;
+                    stockToUpdate.mMax = toNumber(data.max, {locale: "en"}) / divisor;
+                }
                 // mChange is deliberately NOT written here. It is derived,
                 // not fetched: `portfolio.active` — the getter CompanyContent
                 // actually renders — recomputes it on every evaluation from
@@ -394,6 +404,14 @@ export function useOnlineStockData(t: TFunction) {
         runtime.markStocksLoaded(
             quotableStocks.filter(owns).map((s) => s.cID as number)
         );
+
+        if (unconvertible.length > 0) {
+            await alertAdapter.feedbackInfo(
+                t("composables.useOnlineStockData.title"),
+                t("composables.useOnlineStockData.messages.rateMissing", {names: unconvertible.join(", ")}),
+                {duration: null}
+            );
+        }
     }
 
     async function refreshOnlineData(

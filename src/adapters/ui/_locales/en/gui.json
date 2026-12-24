@@ -251,7 +251,8 @@
     "useOnlineStockData": {
       "title": "Network",
       "messages": {
-        "fetchFailed": "Failed to receive data: {names}"
+        "fetchFailed": "Failed to receive data: {names}",
+        "rateMissing": "Quotes not updated because the exchange rate is missing: {names}"
       }
     }
   },

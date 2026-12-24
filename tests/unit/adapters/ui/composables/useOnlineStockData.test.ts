@@ -17,6 +17,7 @@ const fetchMinRateMaxData = vi.fn();
 const fetchDateData = vi.fn();
 const fetchExchangesData = vi.fn().mockResolvedValue([]);
 const getStorage = vi.fn().mockResolvedValue({});
+const feedbackInfo = vi.fn();
 const stocksUpdateDates = vi.fn().mockResolvedValue(true);
 
 vi.mock("@/adapters/context", () => ({
@@ -24,7 +25,7 @@ vi.mock("@/adapters/context", () => ({
         fetchAdapter: {fetchMinRateMaxData, fetchDateData, fetchExchangesData, clearCache: vi.fn()},
         storageAdapter: () => ({getStorage}),
         browserAdapter: {getUserLocale: () => "de-DE"},
-        alertAdapter: {feedbackInfo: vi.fn(), feedbackError: vi.fn()},
+        alertAdapter: {feedbackInfo, feedbackError: vi.fn()},
         repositories: {stocks: {updateDates: stocksUpdateDates}}
     })
 }));
@@ -303,7 +304,7 @@ describe("useOnlineStockData", () => {
         stocks.items = [
             createSampleStock({cID: 1, cISIN: "CA123", mValue: 0}),
             createSampleStock({cID: 2, cISIN: "GB123", mValue: 0}),
-            createSampleStock({cID: 3, cISIN: "XX123", mValue: 0})
+            createSampleStock({cID: 3, cISIN: "XX123", cCompany: "Nordic", mMin: 5, mValue: 6, mMax: 7})
         ];
 
         fetchMinRateMaxData.mockResolvedValue({
@@ -315,7 +316,7 @@ describe("useOnlineStockData", () => {
             failedIsins: []
         });
         fetchDateData.mockResolvedValue([]);
-        // NOK is not quoted: it stays unconverted rather than failing the load.
+        // NOK is not quoted: 70 NOK must not show as 70 EUR, nor fail the load.
         fetchExchangesData.mockResolvedValueOnce([{key: "EURCAD", value: 1.5}, {key: "EURGBP", value: 0.8}]);
 
         const {loadOnlineData} = useOnlineStockData(t);
@@ -325,7 +326,13 @@ describe("useOnlineStockData", () => {
         const byId = (id: number) => stocks.items.find((s) => s.cID === id);
         expect(byId(1)?.mValue).toBeCloseTo(100, 5);
         expect(byId(2)?.mValue).toBeCloseTo(100, 5);
-        expect(byId(3)?.mValue).toBe(70);
+        expect(byId(3)).toMatchObject({mMin: 5, mValue: 6, mMax: 7});
+        expect(feedbackInfo).toHaveBeenCalledTimes(1);
+        expect(feedbackInfo).toHaveBeenCalledWith(
+            "composables.useOnlineStockData.title",
+            'composables.useOnlineStockData.messages.rateMissing {"names":"Nordic"}',
+            {duration: null}
+        );
     });
 
     // fetchExchangesData returns [] on abort instead of throwing, so an abort

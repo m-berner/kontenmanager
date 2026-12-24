@@ -251,7 +251,8 @@
     "useOnlineStockData": {
       "title": "Netzwerk",
       "messages": {
-        "fetchFailed": "Daten konnten nicht empfangen werden: {names}"
+        "fetchFailed": "Daten konnten nicht empfangen werden: {names}",
+        "rateMissing": "Kurse nicht aktualisiert, weil der Wechselkurs fehlt: {names}"
       }
     }
   },

@@ -7,7 +7,7 @@ Branch `dev-812`, commit `ebd9c9a`, manifest version 2026.812, database schema 3
 | High     | 1     | 1     |
 | Medium   | 0     | 0     |
 | Low      | 1     | 1     |
-| Question | 1     | open  |
+| Question | 1     | 1     |
 
 ## Scope & method
 
@@ -85,7 +85,7 @@ remove inner spaces when saving too; existing records would then need a look.
 
 **Status**: fixed. The rule and `acceptUnchanged` now compare the symbol as it is stored.
 
-## Needs a decision
+## Question, decided
 
 ### Q1. Quotes in other currencies are shown unconverted when their exchange rate cannot be loaded
 
@@ -99,7 +99,10 @@ The comment at line 100 describes this fallback as intended, so it is not counte
 figure is wrong and the user is not told. Options: keep it, show a message naming the companies, or
 leave the previous quote in place.
 
-**Status**: open, for the user to decide
+**Status**: decided and changed. The previous quote stays, and a message names the companies. On the
+first load there is no previous quote, so such a holding counts as 0 in the depot total until the rate
+can be loaded. If the account's currency was changed just before, the previous quote is still in the old
+currency until then.
 
 ## Checked and confirmed correct
 

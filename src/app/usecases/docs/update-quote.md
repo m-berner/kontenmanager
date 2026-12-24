@@ -138,8 +138,9 @@ refresh, or this full sweep):
    quote is divided by `runtime.curUsd`/`curEur`; for any other quote currency (GBP, CHF,
    …) `fetchOtherDivisors` fetches the rate per load via `fetchAdapter.fetchExchangesData`
    (through the HTTP cache, keyed by the full pair, so an account switch never reuses the
-   previous account's rate). A pair that fails stays absent and its quotes are shown
-   unconverted rather than failing the load; an abort during this fetch stops the load
+   previous account's rate). A pair that fails does not fail the load: its
+   stocks keep their previous prices, and a message names the companies once the rest is
+   written. An abort during this fetch stops the load
    before anything is written.
 6. **Write `mMin`/`mValue`/`mMax` in place** onto the stocks store (not `mChange`, which
    `portfolio.active` derives fresh on every read instead — see the comment in
@@ -184,7 +185,7 @@ sequenceDiagram
         OD->>OD: claim still current? (per stock)
         OD->>RT: wait while isExternalDataPending (first exchange-rate load)
         OD->>FA: fetchExchangesData(pairs) — quote currencies other than USD/EUR/account's
-        FA-->>OD: divisors (a failed pair stays unconverted)
+        FA-->>OD: divisors (a failed pair is absent, its stocks keep their prices)
         OD->>St: write mMin/mValue/mMax in place (converted)
         OD->>Repo: stocks.updateDates(id, isin, dates) per stock
         OD->>RT: markStocksLoaded(ownedIds)

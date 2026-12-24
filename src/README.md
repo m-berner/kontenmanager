@@ -719,8 +719,8 @@ the new symbol — so the label was right and the number was wrong.
 the conversion target and the printed symbol cannot drift apart. Three details are load-bearing:
 
 - **Both** divisors reset to `1` on every resolve, not just the self-pair. A failed fetch must not leave the previous
-  currency's rate converting; `1` shows the quote unconverted, the fallback `useOnlineStockData` and `InfoBar` already
-  use.
+  currency's rate converting; `1` shows the quote unconverted. (Quotes in a currency other than USD/EUR have no
+  such fallback: without a rate, `useOnlineStockData` keeps the previous prices and names the companies.)
 - A pair fx-rate.net did not deliver falls back, in this order, to:
   1. the **ECB's daily euro reference rates** (`providers/ecb.ts`: one XML file, rates per 1 EUR, other pairs
      derived through EUR). Requested only after an fx-rate.net failure, and awaited *before* the divisor write, so
@@ -768,8 +768,8 @@ The **locale still owns formatting** — separators, grouping, symbol placement 
 `1.234,56 €`.
 
 `CURRENCIES.SUPPORTED` is `["EUR", "USD"]` and deliberately short: conversion needs a live rate, and only those two are
-fetched. A quote scraped in a third currency (`providerUtils` resolves CAD/AUD/NZD/HKD/SGD correctly) falls through
-with `divisor = 1`, i.e. unconverted — honest, but not converted. Widen the list only together with the rate-fetching
+fetched at start. A quote in a third currency (`providerUtils` resolves CAD/AUD/NZD/HKD/SGD correctly) is converted with
+a rate fetched per load; if that rate is missing, the stock keeps its previous prices and a message names it. Widen the list only together with the rate-fetching
 side.
 
 **Stored booking amounts are never converted.** `cDebit`/`cCredit` and the five tax/fee fields (`cSoli`, `cTax`,
