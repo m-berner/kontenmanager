@@ -179,6 +179,7 @@ sequenceDiagram
     FM-->>UB: BookingDb (with cID)
     UB->>UC: updateBookingUsecase({booking})
     UC->>UC: guard: valid date
+    UC->>Repo: bookingTypes.findById + stocks.findById (references exist)
     UC->>Repo: bookings.findById + findByStock (oversell guard)
     UC->>Repo: bookings.save(booking)
     Repo->>Repo: validateBooking(data)

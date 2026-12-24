@@ -95,7 +95,8 @@ the precondition at the moment it actually matters.
 
 `/src/app/usecases/accounts.ts`'s `deleteActiveAccountUsecase`:
 
-1. **Cascading delete**: `databaseAdapter.deleteAccountRecords(accountToDelete)` removes
+1. **Snapshot, then cascading delete**: `databaseAdapter.getAccountRecords(accountToDelete)` first
+   reads everything the undo needs (see [Undo a Deletion](undo-delete.md) §1). Then `databaseAdapter.deleteAccountRecords(accountToDelete)` removes
    the account **and every booking, booking type, and stock that references it** from
    IndexedDB in one call — there is no separate cleanup step for orphaned child records.
 2. `records.accounts.remove(accountToDelete)`.
@@ -145,6 +146,7 @@ sequenceDiagram
     DG->>DA: operation()
     DA->>DA: re-check hasActiveAccount
     DA->>UC: deleteActiveAccountUsecase({initMessages})
+    UC->>DB: getAccountRecords(accountId) — snapshot for the undo
     UC->>DB: deleteAccountRecords(accountId) — cascades bookings/types/stocks
     UC->>PA: accounts.remove(accountId)
     PA->>AccSt: remove(accountId)

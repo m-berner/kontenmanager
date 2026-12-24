@@ -129,7 +129,9 @@ refresh, or this full sweep):
    then write back only the stocks whose claim is still this call's — a newer call may
    have superseded some of them while the request was in flight, including during the
    failed-ISIN alert's own `await`.
-5. **Convert currency**: `resolveDisplayCurrency(accounts.items, settings.activeAccountId,
+5. **Convert currency**, once the first exchange-rate load has ended (`exchangeRatesSettled`;
+   right after the start the rates may still be missing, and a USD price would be shown as if
+   it were EUR): `resolveDisplayCurrency(accounts.items, settings.activeAccountId,
    settings.currency)` resolves the **active account's** currency as the conversion
    target — never derived from the browser's locale, since a user's UI language says
    nothing about what currency their holdings are actually denominated in. A USD or EUR
@@ -180,6 +182,7 @@ sequenceDiagram
         OD->>Prov: fetchMinRateMaxData + fetchDateData
         Prov-->>OD: quotes + dates
         OD->>OD: claim still current? (per stock)
+        OD->>RT: wait while isExternalDataPending (first exchange-rate load)
         OD->>FA: fetchExchangesData(pairs) — quote currencies other than USD/EUR/account's
         FA-->>OD: divisors (a failed pair stays unconverted)
         OD->>St: write mMin/mValue/mMax in place (converted)

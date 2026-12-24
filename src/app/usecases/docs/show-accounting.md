@@ -13,7 +13,7 @@ by `domain/logic.ts`'s pure aggregation functions.
 | Action wiring          | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                       | Guards on `records.bookings.items.length` — "no bookings yet" is the actual precondition, not an active account |
 | Dialog registration    | `/src/adapters/ui/plugins/components.ts`                                                    | Maps `"showAccounting"` to `ShowAccounting.vue`, opened with `dialogOk: false`                                  |
 | Dialog component       | `/src/adapters/ui/components/dialogs/ShowAccounting.vue`                                    | Year selector + a paginated table with pinned summary rows; all computation is local `computed()`s              |
-| Aggregation (per type) | `/src/adapters/ui/stores/accounting.ts` (`sumBookingsPerType`, `sumBookingsPerTypeAndYear`) | Thin store wrappers over `domain/logic.ts`                                                                      |
+| Aggregation (per type) | `/src/adapters/ui/stores/accounting.ts` (`sumBookingsPerType`, `sumBookingsPerTypeAndYear`) | Thin wrappers over the bookings store's getters                                                                  |
 | Aggregation (domain)   | `/src/domain/logic.ts` (`aggregateBookingsPerType`, `resolveAccountingTotal`)               | Pure functions: per-type sums, and the Sum-row/Taxes-Fees visibility rule                                       |
 | Trading gain/loss      | `/src/adapters/ui/stores/bookings.ts` (`realizedWinLoss`) → `/src/domain/logic.ts` (`calculateRealizedWinLoss`) | FIFO realized gain/loss of every sale, all stocks, attributed to the sale's year                |
 | Fee/tax totals         | `/src/adapters/ui/stores/bookings.ts` (`sumFees`, `sumTaxes`, `sumAllFees`, `sumAllTaxes`)  | Read directly off each booking's own signed fee/tax fields, not off type labels                                 |
@@ -155,7 +155,8 @@ sequenceDiagram
     SA->>BookSt: bookedYears, hasUndatedBookings — build year selector
     U->>SA: pick a year (or "All Years")
     SA->>AccSt: sumBookingsPerType() / sumBookingsPerTypeAndYear(year)
-    AccSt->>Logic: aggregateBookingsPerType(bookings, bookingTypes, year?)
+    AccSt->>BookSt: same getter, with bookingTypes.items
+    BookSt->>Logic: aggregateBookingsPerType(bookings, bookingTypes, year?)
     Logic-->>SA: per-type sums
     SA->>BookSt: sumFees/sumTaxes(year) or sumAllFees/sumAllTaxes()
     SA->>Logic: resolveAccountingTotal(finalSum, taxes, fees)

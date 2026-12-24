@@ -312,6 +312,7 @@ sequenceDiagram
     FM-->>AB: BookingDb payload
     AB->>UC: addBookingUsecase({bookingData})
     UC->>UC: guard: active account, valid date
+    UC->>Repo: bookingTypes.findById + stocks.findById (references exist)
     UC->>Repo: bookings.findByStock + bookingTypes.findByAccount (oversell guard)
     UC->>Repo: bookings.save(bookingData)
     Repo->>Repo: validateBooking(data)

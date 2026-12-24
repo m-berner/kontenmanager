@@ -278,6 +278,10 @@ sequenceDiagram
     ID->>IC: runImport()
     IC->>UC: importDatabaseUsecase({fileBlob, callbacks...})
     UC->>IE: readJsonFile + validateBackup
+    alt invalid backup
+        UC->>IC: onInvalidBackup()
+        IC->>U: error alert, nothing written
+    end
     UC->>UC: findOversoldStocks(normalized = normalizeModernBackup(backup))
     alt oversold sale in backup
         UC->>IC: onOversoldStocks(companies)
@@ -289,7 +293,7 @@ sequenceDiagram
     end
     UC->>IC: confirmProceed(counts, existingCounts)
     IC->>U: confirmation prompt
-    UC->>IC: prepareRollback() — getAllRecords() snapshot
+    UC->>IC: prepareRollback() — withdraws a pending undo, getAllRecords() snapshot
     UC->>UC: setActiveAccountIdPersisted(activeId)
     UC->>Plan: buildModernImportPlan({backup, activeId, normalized})
     UC->>DB: atomicImport(descriptors) — clear + re-add all 4 stores

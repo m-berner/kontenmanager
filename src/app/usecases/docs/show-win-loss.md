@@ -1,6 +1,6 @@
 # Show Win/Loss — File-by-File Walkthrough
 
-This document traces what happens when a user opens the win/loss overview for a stock from
+This document traces what happens when a user opens the gain/loss overview for a stock from
 its row menu on the Company view. It is the sibling of [Show Dividend](show-dividend.md) and
 follows the same read-only dialog mechanism; its only non-trivial part is the FIFO lot
 matching that attributes a purchase cost to each sale.
@@ -9,7 +9,7 @@ matching that attributes a purchase cost to each sale.
 
 | Layer                | File                                                          | Role                                                                                        |
 |----------------------|---------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| Entry point          | `/src/adapters/ui/components/DotMenu.vue` (row action menu)   | Renders the **Win/loss overview** row action (`createCompanyMenuItems`, id `show-win-loss`) |
+| Entry point          | `/src/adapters/ui/components/DotMenu.vue` (row action menu)   | Renders the **Gain/loss overview** row action (`createCompanyMenuItems`, id `show-win-loss`) |
 | Action wiring        | `/src/adapters/ui/composables/useMenu.ts` (`useMenuAction`)   | Dispatches `showWinLoss`, opens the dialog with `runtime.activeId` set to the clicked row   |
 | Dialog registration  | `/src/adapters/ui/plugins/components.ts`                      | Maps `"showWinLoss"` to `ShowWinLoss.vue`, opened with `dialogOk: false`                    |
 | Dialog component     | `/src/adapters/ui/components/dialogs/ShowWinLoss.vue`         | Paginated table of one stock's sales plus a total row; no form, no `onClickOk`              |
@@ -75,7 +75,7 @@ sequenceDiagram
     participant BookSt as bookings store
     participant Logic as domain/logic.ts
 
-    U->>DM: click row → Win/loss overview
+    U->>DM: click row → Gain/loss overview
     DM->>UM: executeAction("showWinLoss", recordId)
     UM->>RT: activeId = recordId
     UM->>RT: setTeleport(showWinLoss, dialogOk=false)

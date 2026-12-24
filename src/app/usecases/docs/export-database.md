@@ -188,7 +188,7 @@ sequenceDiagram
     ED->>DG: submitGuard({skipValidation: true, operation})
     DG->>ED: operation()
     ED->>EC: run()
-    EC->>UC: exportDatabaseUsecase({filename, notifyEstimatedSize, confirmLargeFile})
+    EC->>UC: exportDatabaseUsecase({filename, settings, callbacks...})
     UC->>DB: getAllRecords() — one transaction
     UC->>UC: findExportConsistencyIssues(...) + findOversoldStocks(...)
     alt inconsistent, empty, or oversold
@@ -196,16 +196,23 @@ sequenceDiagram
     else consistent
         UC->>IE: stringifyDatabase(...) + verifyExportIntegrity(...)
         UC->>UC: estimateSizeKb(...)
+        opt above MAX_EXPORT_SIZE_KB
+            UC-->>ED: throws, nothing written
+        end
         alt above LARGE_FILE_THRESHOLD_KB
             UC->>EC: confirmLargeFile(size)
-            EC->>U: confirmation prompt
+            EC->>U: confirmation prompt (declined → cancelled, nothing written)
         else
             UC->>EC: notifyEstimatedSize(size)
         end
         UC->>FS: writeBufferToFile(exportData, filename)
-        FS-->>UC: true, or false if the "Save as" dialog was canceled
+        FS-->>UC: true, false (download canceled) or "unconfirmed" (Android)
+        opt "unconfirmed"
+            UC->>EC: confirmWritten(filename)
+            EC->>U: "Was the file saved?" prompt
+        end
         UC->>UC: resetTeleport()
-        UC-->>ED: {estimatedSizeKb, cancelled: !written}
+        UC-->>EC: {estimatedSizeKb, cancelled: !written}
         opt not cancelled
             EC->>ED: recordExport() → settings.setLastExport(now) (failure only logged)
         end

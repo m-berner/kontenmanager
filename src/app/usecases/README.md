@@ -966,7 +966,7 @@ are added/removed.
 
 **User actions:**
 
-1. Row action menu on a stock → **Win/loss overview**
+1. Row action menu on a stock → **Gain/loss overview**
 
 **Processing:**
 

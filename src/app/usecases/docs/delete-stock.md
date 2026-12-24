@@ -106,11 +106,12 @@ export async function removeStockUsecase(deps, input: {stockId: number; canDelet
     if (!input.canDelete(input.stockId)) {
         return {status: "not_allowed"};
     }
+    const stored = await deps.repositories.stocks.findById(input.stockId);
     await deps.repositories.stocks.delete(input.stockId);
     deps.records.stocks.remove(input.stockId);
     deps.runtime.resetTeleport();
     deps.runtime.clearStocksPages();
-    return {status: "deleted"};
+    return {status: "deleted", deleted: stored};
 }
 ```
 
@@ -156,6 +157,7 @@ sequenceDiagram
             UC-->>UM: {status: "not_allowed"}
             UM->>U: "cannot delete" info toast
         else still unreferenced
+            UC->>Repo: stocks.findById(stockId) — kept for the undo
             UC->>Repo: stocks.delete(stockId)
             Repo->>DB: delete(record)
             UC->>PA: stocks.remove(stockId)
