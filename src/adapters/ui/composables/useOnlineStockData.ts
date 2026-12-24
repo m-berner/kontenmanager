@@ -72,9 +72,7 @@ export function useOnlineStockData(t: TFunction) {
      *
      * `stockIds` (when supplied) wins over the positional slice. The slice assumes the table renders
      * `portfolio.active` in its own order, but `cCompany` and `mPortfolio` are sortable and Vuetify
-     * paginates its OWN sorted view. Callers that know what is rendered pass those ids; callers that
-     * sweep every page (refreshAllOnlineData) use the slice, which is correct for them because they
-     * cover the whole list either way.
+     * paginates its OWN sorted view. Callers that know which stocks they want pass their ids.
      */
     function resolvePageStocks(page: number, stockIds?: number[]): StockItem[] {
         if (stockIds && stockIds.length > 0) {
@@ -237,7 +235,10 @@ export function useOnlineStockData(t: TFunction) {
 
         // Every stock superseded by a newer call (or cleared): nothing to
         // write, and nothing to report — the newer call reports for itself.
-        if (!quotableStocks.some(owns)) return;
+        if (!quotableStocks.some(owns)) {
+            await reloadCleared(page, quotableStocks, options?.signal);
+            return;
+        }
 
         // Only the failures among stocks this call still owns: a superseded
         // stock's failure belongs to the newer call, which reports its own.
@@ -412,6 +413,27 @@ export function useOnlineStockData(t: TFunction) {
                 {duration: null}
             );
         }
+
+        await reloadCleared(page, quotableStocks, options?.signal);
+    }
+
+    /**
+     * Loads those of `requested` again whose claim `clearStocksPages` removed during their load. Its
+     * callers (a stock edit, another page size, new rates) only mean "outdated": they start no load, so
+     * a discarded quote would stay missing, and out of the depot total. A stock a newer load claimed is
+     * left to that load, and one no longer shown is dropped.
+     */
+    async function reloadCleared(
+        page: number,
+        requested: StockItem[],
+        signal?: AbortSignal
+    ): Promise<void> {
+        if (signal?.aborted) return;
+        const shown = new Set(portfolio.active.map((s) => s.cID));
+        const cleared = requested
+            .map((s) => s.cID as number)
+            .filter((id) => shown.has(id) && !runtime.isStockClaimed(id));
+        if (cleared.length > 0) await loadOnlineData(page, {signal, stockIds: cleared});
     }
 
     async function refreshOnlineData(
@@ -425,11 +447,16 @@ export function useOnlineStockData(t: TFunction) {
     }
 
     async function refreshAllOnlineData(options?: { signal?: AbortSignal }): Promise<void> {
-        const totalPages = Math.ceil(portfolio.active.length / settings.stocksPerPage);
+        // Both fixed at the start: another page size or order during the run would skip stocks.
+        const perPage = settings.stocksPerPage;
+        const stockIds = portfolio.active.map((s) => s.cID as number);
         runtime.clearStocksPages();
-        for (let page = 1; page <= totalPages; page++) {
+        for (let first = 0; first < stockIds.length; first += perPage) {
             if (options?.signal?.aborted) break;
-            await loadOnlineData(page, options);
+            await loadOnlineData(first / perPage + 1, {
+                ...options,
+                stockIds: stockIds.slice(first, first + perPage)
+            });
         }
     }
 

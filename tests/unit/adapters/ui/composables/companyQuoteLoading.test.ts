@@ -104,4 +104,53 @@ describe("company view quote loading", () => {
         expect(stocks.items.map((s) => s.mValue)).toEqual([150, 150, 150]);
         expect(useRuntimeStore().isDownloading).toBe(false);
     });
+
+    // An edited stock or another page size clears every claim, but starts no load.
+    it("gives every holding a quote when the claims are cleared during the sweep", async () => {
+        const stocks = useStocksStore();
+        const runtime = useRuntimeStore();
+        const settings = useSettingsStore();
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 2;
+        stocks.items = [1, 2, 3].map(holding);
+        const loader = createCompanyQuoteLoader({
+            runtime,
+            getActiveItems: () => stocks.items.map((s) => ({...s, mPortfolio: 10})),
+            getStocksPerPage: () => 2,
+            ...useOnlineStockData((key) => key),
+            reportError: async (err) => {
+                throw err;
+            }
+        });
+
+        const sweep = loader.sweepHoldingPages();
+        runtime.clearStocksPages();
+        while (pending.length > 0) {
+            pending.splice(0).forEach((settle) => settle());
+            await flush();
+        }
+        await sweep;
+
+        expect(stocks.items.map((s) => s.mValue)).toEqual([150, 150, 150]);
+        expect(fetchMinRateMaxData).toHaveBeenCalledTimes(4); // two pages, each once again
+    });
+
+    it("updates every stock although the page size changes meanwhile", async () => {
+        const stocks = useStocksStore();
+        const settings = useSettingsStore();
+        settings.activeAccountId = 1;
+        settings.stocksPerPage = 2;
+        stocks.items = [1, 2, 3, 4].map(holding);
+
+        const update = useOnlineStockData((key) => key)
+            .refreshAllOnlineData({signal: new AbortController().signal});
+        settings.stocksPerPage = 1;
+        while (pending.length > 0) {
+            pending.splice(0).forEach((settle) => settle());
+            await flush();
+        }
+        await update;
+
+        expect(stocks.items.map((s) => s.mValue)).toEqual([150, 150, 150, 150]);
+    });
 });

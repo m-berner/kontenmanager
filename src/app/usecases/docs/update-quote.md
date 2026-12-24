@@ -92,11 +92,15 @@ entry that predates the click.
 
 ```ts
 async function refreshAllOnlineData(options?: {signal?: AbortSignal}): Promise<void> {
-    const totalPages = Math.ceil(portfolio.active.length / settings.stocksPerPage);
+    const perPage = settings.stocksPerPage;
+    const stockIds = portfolio.active.map((s) => s.cID as number);
     runtime.clearStocksPages();
-    for (let page = 1; page <= totalPages; page++) {
+    for (let first = 0; first < stockIds.length; first += perPage) {
         if (options?.signal?.aborted) break;
-        await loadOnlineData(page, options);
+        await loadOnlineData(first / perPage + 1, {
+            ...options,
+            stockIds: stockIds.slice(first, first + perPage)
+        });
     }
 }
 ```
@@ -113,10 +117,8 @@ than continuing to fetch pages nobody will see.
 Each page's fetch, inside `loadOnlineData`, is identical regardless of caller (automatic mount-time load, per-page force
 refresh, or this full sweep):
 
-1. **Resolve which stocks to fetch** — `resolvePageStocks`, using a positional slice of
-   `portfolio.active` here (this sweep covers every page anyway, so the slice's
-   sort-order fragility documented in [Add Stock](add-stock.md) §6 doesn't matter for
-   this particular caller).
+1. **Resolve which stocks to fetch** — `resolvePageStocks`, by the ids passed in. This sweep
+   fixes its ids at the start, so another page size or sort order during the run skips nothing.
 2. **Per-stock claim** (`runtime.claimStocks(ids)`), taken *before* any `await`, so a
    newer call covering one of these stocks — from this sweep or a different caller —
    invalidates this call's write-back for that stock rather than racing it. Keyed by
@@ -156,6 +158,8 @@ refresh, or this full sweep):
 8. `runtime.markStocksLoaded(ids)` marks the stocks this call still owns fresh (none if
    their claims moved on during step 7, e.g. an account switch), regardless of whether
    every individual fetch within it succeeded.
+9. **Load cleared stocks again** (`reloadCleared`): `clearStocksPages()` during the load, e.g.
+   from a stock edit, discards its quotes but starts no new load.
 
 ## Sequence diagram
 

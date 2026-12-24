@@ -101,6 +101,10 @@ matters on a manual `cFadeOut` edit through `UpdateStock.vue`: the fade-out flag
 paging input, so un-fading a stock can move it (and every other stock) to a different
 page.
 
+After the success message the dialog calls `refreshStockQuote` for this stock, as
+[Add Stock](add-stock.md) §6 does: the table loads only the rows it shows, and a held stock
+on another page would be missing from the depot total.
+
 ## Sequence diagram
 
 ```mermaid

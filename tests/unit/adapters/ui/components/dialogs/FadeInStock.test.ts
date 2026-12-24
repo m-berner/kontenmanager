@@ -15,8 +15,14 @@ import {VSelect} from "vuetify/components";
 import en from "@/adapters/ui/_locales/en/gui.json";
 import FadeInStock from "@/adapters/ui/components/dialogs/FadeInStock.vue";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
+import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {createTestAdapters, mountWithApp, pickInSelect} from "@test/mount";
 import {createRepositoriesPortMock, makeStockDb} from "@test/usecases";
+
+const refreshOnlineData = vi.hoisted(() => vi.fn());
+vi.mock("@/adapters/ui/composables/useOnlineStockData", () => ({
+    useOnlineStockData: () => ({refreshOnlineData})
+}));
 
 const L = en.components.dialogs.fadeInStock;
 
@@ -40,6 +46,7 @@ async function setup() {
 
 afterEach(() => {
     document.body.innerHTML = "";
+    refreshOnlineData.mockReset();
 });
 
 describe("FadeInStock", () => {
@@ -57,6 +64,10 @@ describe("FadeInStock", () => {
 
         expect(save.mock.calls[0][0]).toMatchObject({cID: 2, cCompany: "Alpha", cFadeOut: 0});
         expect(hidden()).toEqual([1]);
+        // The table loads only the rows it shows; the company may land on another page.
+        expect(refreshOnlineData).toHaveBeenCalledTimes(1);
+        expect(refreshOnlineData.mock.calls[0][1]).toEqual({stockIds: [2]});
+        expect(useRuntimeStore().isDownloading).toBe(false);
         wrapper.unmount();
     });
 
@@ -69,6 +80,7 @@ describe("FadeInStock", () => {
         await ok();
 
         expect(hidden()).toEqual([1, 2]);
+        expect(refreshOnlineData).not.toHaveBeenCalled();
         expect(alerts.feedbackError).toHaveBeenCalledTimes(1);
         wrapper.unmount();
     });

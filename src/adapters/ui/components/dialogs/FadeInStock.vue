@@ -15,12 +15,15 @@ import type {StockItem} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
+import {refreshStockQuote} from "@/adapters/ui/composables/stockQuoteRefresh";
 import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
+import {useOnlineStockData} from "@/adapters/ui/composables/useOnlineStockData";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 
 const {t} = useI18n();
 const {isLoading, submitGuard} = useDialogGuards(t);
+const {refreshOnlineData} = useOnlineStockData(t);
 const runtime = useRuntimeStore();
 const records = useRecordsStore();
 const {databaseAdapter, browserAdapter, alertAdapter, repositories} = useAdapters();
@@ -64,6 +67,15 @@ const onClickOk = async (): Promise<void> => {
           {stock}
       );
       await alertAdapter.feedbackInfo(t("components.dialogs.fadeInStock.title"), browserAdapter.getMessage("xx_db_fade_in"));
+
+      // The table loads only the rows it shows. A held stock that lands on another page would stay
+      // without a quote, and out of the depot total.
+      await refreshStockQuote(
+          {runtime, refreshOnlineData},
+          runtime.stocksPage,
+          stock.cID as number,
+          "COMPONENTS DIALOGS FadeInStock"
+      );
     }
   });
 };

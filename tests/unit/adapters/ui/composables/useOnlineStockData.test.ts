@@ -188,9 +188,10 @@ describe("useOnlineStockData", () => {
         fetchDateData.mockResolvedValue([
             {key: 1, value: {gm: 1738944000000, qf: 1738944000000}}
         ]);
-        // An account switch (clearStocksPages) lands while the dates are persisted.
+        // An account switch lands while the dates are persisted.
         stocksUpdateDates.mockImplementationOnce(async () => {
             runtime.clearStocksPages();
+            stocks.items = [createSampleStock({cID: 2, cISIN: "US456", mValue: 0})];
             return true;
         });
 
@@ -198,6 +199,7 @@ describe("useOnlineStockData", () => {
         await loadOnlineData(1);
 
         expect(runtime.loadedStocksAt.has(1)).toBe(false);
+        expect(fetchMinRateMaxData).toHaveBeenCalledTimes(1);
     });
 
     it("still marks the stock loaded when persisting fetched dates fails", async () => {
