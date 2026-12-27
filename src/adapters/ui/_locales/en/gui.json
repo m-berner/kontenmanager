@@ -292,7 +292,7 @@
       "backupReminderNever": "No backup has been made yet. All data lives only in this browser profile — please create one with “Export database”. You will be reminded again when the last backup is older than {days} days.",
       "retry": "Try again",
       "fetchDegraded": "Market data unavailable",
-      "fetchDegradedMessage": "Some online data could not be loaded. Stored records are unaffected; quotes and rates may be missing or out of date.",
+      "fetchDegradedMessage": "Some online data could not be loaded. Stored records are unaffected; quotes and exchange rates may be missing or out of date.",
       "fxRatesFrom": "Conversions use the last loaded exchange rate, from {date}.",
       "fxRatesEcb": "Conversions use the ECB reference rate from {date}.",
       "hostPermissions": "Missing permissions",
@@ -308,7 +308,7 @@
       "connection": {
         "checking": "Checking connection…",
         "online": "Connected",
-        "offline": "No connection — stored records are unaffected, quotes and rates may be missing"
+        "offline": "No connection — stored records are unaffected, quotes and exchange rates may be missing"
       },
       "iconsAlt": {
         "logo": "KontenManager logo"
