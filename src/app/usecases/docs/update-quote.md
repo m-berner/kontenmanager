@@ -180,6 +180,7 @@ sequenceDiagram
     actor U as User
     participant HB as HeaderBar.vue
     participant UA as useHeaderBarActions.ts
+    participant AP as appAdapter
     participant FA as fetchAdapter
     participant OD as useOnlineStockData.ts
     participant Prov as market-data provider
@@ -192,8 +193,15 @@ sequenceDiagram
     UA->>UA: abort prior controller, create new one
     UA->>RT: beginStockLoading() + beginDownload()
     UA->>FA: clearCache()
-    UA->>FA: fetchExchangesData(base pairs) — via appAdapter.updateExchangeRates
-    FA-->>UA: current USD/EUR rates, written to the runtime store
+    opt no other load of the exchange rates running
+        UA->>AP: updateExchangeRates(stores, signal)
+        AP->>FA: fetchExchangesData(base pairs)
+        FA-->>AP: current USD/EUR rates (a failed pair keeps the rate in use)
+        opt no rate in use and a pair failed
+            AP->>FA: fetchEcbExchangeRates(missing pairs) — then a recent saved rate
+        end
+        AP->>RT: curUsd / curEur
+    end
     UA->>OD: refreshAllOnlineData({signal})
     OD->>RT: clearStocksPages()
     loop each page, until aborted
@@ -207,6 +215,7 @@ sequenceDiagram
         OD->>St: write mMin/mValue/mMax in place (converted)
         OD->>Repo: stocks.updateDates(id, isin, dates) per stock
         OD->>RT: markStocksLoaded(ownedIds)
+        OD->>OD: reloadCleared(...) — stocks whose claim was cleared meanwhile
     end
     UA->>RT: endStockLoading() + endDownload()
     UA->>U: table repaints with fresh quotes (or a superseded-refresh no-op)

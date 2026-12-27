@@ -176,12 +176,11 @@ sequenceDiagram
     UC->>PA: stocks.update(stock)
     PA->>St: update(stock) — drops the quote fields if cISIN changed
     UC->>RT: resetTeleport() + clearStocksPages()
-    US->>U: success toast
+    US->>U: success toast — dialog closes
     US->>QR: refreshQuoteIfIsinChanged(deps, {previousIsin, nextIsin, stockId, page})
     opt cISIN changed
         QR->>QR: refreshStockQuote → refreshOnlineData(stocksPage, {stockIds: [cID]})
     end
-    US->>U: dialog closes
 ```
 
 ## Related documents

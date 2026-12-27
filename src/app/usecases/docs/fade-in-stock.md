@@ -120,6 +120,7 @@ sequenceDiagram
     participant PA as toRecordsPort
     participant St as stocks store
     participant RT as runtime store
+    participant QR as stockQuoteRefresh.ts
 
     U->>HB: click "Fade In Stock"
     HB->>HB: records.stocks.passive.length === 0 ?
@@ -139,6 +140,8 @@ sequenceDiagram
     PA->>St: update(stock)
     UC->>RT: resetTeleport() + clearStocksPages()
     FI->>U: success toast — dialog closes
+    FI->>QR: refreshStockQuote(deps, stocksPage, cID, logContext)
+    QR->>QR: refreshOnlineData(page, {stockIds: [cID]}) — a failure is only logged
 ```
 
 ## Related documents
