@@ -446,7 +446,7 @@
           "subTitle": "Settings & Personalization",
           "content": [
             "Under 'Settings', choose one of six color themes (including Light, Dark, Ocean) and pick which service supplies quote and market data.",
-            "Further tabs manage the default currency for new accounts, plus the lists of stock exchanges, indexes, commodities, and exchange rates shown in the Info Bar.",
+            "Further tabs manage the default currency for new accounts, the stock exchanges for the booking form, and the lists of indexes, commodities, and exchange rates shown in the Info Bar.",
             "Configuration is stored locally in your browser and reloaded automatically when you open the extension."
           ],
           "icon": ""
@@ -524,7 +524,7 @@
         "paragraphs": [
           {
             "subTitle": "Local data",
-            "content": "No data is sent to a server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage. The data and exported backup files are not encrypted: anyone with access to your browser profile or a backup file can read them. Keep backups in a protected place.",
+            "content": "Your accounts and bookings are not sent to any server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage. The data and exported backup files are not encrypted: anyone with access to your browser profile or a backup file can read them. Keep backups in a protected place.",
             "icon": ""
           },
           {

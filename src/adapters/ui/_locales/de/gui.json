@@ -498,7 +498,7 @@
           "subTitle": "Einstellungen & Personalisierung",
           "content": [
             "Unter 'Einstellungen' wählen Sie eines von sechs Farbschemata (u. a. Hell, Dunkel, Ozean) und legen fest, welcher Dienst Kurs- und Marktdaten liefert.",
-            "Weitere Reiter verwalten die Standardwährung neuer Konten sowie die Listen für Marktplätze, Indizes, Rohstoffe und Wechselkurse, die in der Infoleiste erscheinen.",
+            "Weitere Reiter verwalten die Standardwährung neuer Konten, die Marktplätze für das Buchungsformular sowie die Listen für Indizes, Rohstoffe und Wechselkurse, die in der Infoleiste erscheinen.",
             "Die Konfiguration wird lokal in Ihrem Browser gespeichert und beim Öffnen der Erweiterung automatisch geladen."
           ],
           "icon": ""
@@ -576,7 +576,7 @@
         "paragraphs": [
           {
             "subTitle": "Lokale Daten",
-            "content": "Es werden keine Daten an einen Server gesendet. Die Daten werden in einer IndexedDB-Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten und die exportierten Sicherungsdateien sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil oder eine Sicherungsdatei hat, kann sie lesen. Bewahren Sie Sicherungen deshalb an einem geschützten Ort auf.",
+            "content": "Ihre Konten und Buchungen werden an keinen Server gesendet. Die Daten werden in einer IndexedDB-Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten und die exportierten Sicherungsdateien sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil oder eine Sicherungsdatei hat, kann sie lesen. Bewahren Sie Sicherungen deshalb an einem geschützten Ort auf.",
             "icon": ""
           },
           {
