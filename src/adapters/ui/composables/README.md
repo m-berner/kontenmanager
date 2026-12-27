@@ -59,18 +59,21 @@ convention the code did not follow.
   Vuetify's real filter.
 - `currencyParsing.ts`: Pure locale-aware parsing (`parseCurrency`, `getSeparators`) behind
   `CurrencyInput.vue`'s text field, extracted for the same reason as `bookingSearch.ts` — a
-  `<script setup>` block isn't importable, and this had no test coverage otherwise.
+  `<script setup>` block isn't importable, and this had no test coverage otherwise. An amount typed with the
+  other locale's separators (`12,50` in an English UI) is recognized where it cannot be grouping; `12,345`
+  stays ambiguous and follows the locale.
 - `holdingSweep.ts`: `planHoldingSweep`, the page/stock selection behind `CompanyContent`'s holding sweep —
   every default-order page with a holding, minus stocks whose quotes are still fresh (per stock, not per
   page number, since the table's sorted pages share numbers but not stocks). Extracted for the same reason
   as `currencyParsing.ts`.
 - `companyQuoteLoader.ts`: `createCompanyQuoteLoader`, the quote-loading orchestration behind `CompanyContent` —
-  the holding sweep (built on `planHoldingSweep`), the visible-rows fetch, the FX-divisor refresh, and the two
-  abort controllers that keep a page change from canceling the sweep. Dependencies are injected; the component
-  keeps only the Vue wiring (divisor `watch`, lifecycle hooks, page clamp). Extracted so it can be tested.
-- `stockQuoteRefresh.ts`: `refreshStockQuote`, the post-save quote refresh shared by `AddStock` and
-  `UpdateStock` (both loading flags, never throws), and `refreshQuoteIfIsinChanged`, `UpdateStock`'s refresh
-  after an ISIN correction. Extracted so it can be tested and so the two dialogs cannot drift apart.
+  the holding sweep (built on `planHoldingSweep`), the visible-rows fetch, the refresh after a rate or provider change, and the two
+  abort controllers that keep a page change from canceling the sweep. A visible-rows fetch also catches up on
+  holdings that an aborted one left without a quote. Dependencies are injected; the component
+  keeps only the Vue wiring (rate and provider `watch`, lifecycle hooks, page clamp). Extracted so it can be tested.
+- `stockQuoteRefresh.ts`: `refreshStockQuote`, the post-save quote refresh shared by `AddStock`,
+  `UpdateStock` and `FadeInStock` (both loading flags, never throws), and `refreshQuoteIfIsinChanged`, `UpdateStock`'s refresh
+  after an ISIN correction. Extracted so it can be tested and so the dialogs cannot drift apart.
 - `accountingRows.ts`: `buildAccountingRows`, `accountingYearIds`, `isAllYears` — the rows of `ShowAccounting`:
   which booking types are paginated, which are pinned below on every page (Buy, Sell, Fees, Taxes, Sum,
   Win/Loss), and how each is styled. Pure; extracted so it can be tested (W14).
@@ -89,9 +92,10 @@ convention the code did not follow.
   browser's `online`/`offline` events; exposes the state with its icon, color and label. Extracted for the
   same reason.
 - `externalDataLoader.ts`: `createExternalDataLoader`, which loads exchange rates and market data after the app is
-  shown, and again when the currency, provider or selection changes. Extracted for the same reason.
+  shown, and again when the currency, provider or selection changes. Sets `runtime.areRatesPending` while the rates
+  are fetched again, which quotes wait for. Extracted for the same reason.
 - `marketDataTopUp.ts`: `fetchMissingMarketData`, which fetches the info-bar values that are selected on the options
-  page but have no value yet.
+  page but have no value yet. Fetches nothing while the quote service is deactivated.
 - `companyViewGuard.ts`: `watchCompanyViewGuard`, which leaves the company view when the active account has no depot.
 - `useHostPermissions.ts`: `AppIndex`'s banner for manifest host permissions the browser has not granted
   (Firefox does not grant one an update adds), and the request that grants them from the banner's button.

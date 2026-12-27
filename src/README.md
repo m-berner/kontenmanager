@@ -611,16 +611,20 @@ useOnlineStockData.loadOnlineData(page, {stockIds?})
 │     fetchAdapter.fetchDateData(isinDatesNeeded)
 │   ])
 │
+├─ Wait until no exchange-rate load is running
 ├─ Apply currency conversion
 │     resolveDisplayCurrency(accounts, activeAccountId, settings.currency)
 │       → the ACTIVE ACCOUNT's cCurrency (NOT the UI locale)
-│     stockCur vs targetCur → divisor from runtime.curUsd / runtime.curEur
+│     stockCur vs targetCur → divisor from runtime.curUsd / runtime.curEur,
+│       or a rate fetched for any other quote currency
+│     no rate → the stock keeps its previous prices, and a message names it
 │
 ├─ Write mMin, mValue, mMax back into stocks.items (in place), only for stocks
 │     this call still owns (runtime.isStockClaimCurrent)
 │     (mChange is NOT written here — portfolio.active derives it)
 ├─ Write updated meeting / quarter dates back into stocks.items
-└─ runtime.markStocksLoaded(ownedIds)
+├─ runtime.markStocksLoaded(ownedIds)
+└─ Load stocks again whose claim clearStocksPages() removed meanwhile
 ```
 
 `useOnlineStockData` exposes three functions:
@@ -628,7 +632,7 @@ useOnlineStockData.loadOnlineData(page, {stockIds?})
 - `loadOnlineData(page, {stockIds?})` — loads one page's stocks (or the given ids); it never skips fresh ones itself —
   only `CompanyContent`'s holding sweep consults freshness, per stock.
 - `refreshOnlineData(page, {stockIds?})` — the same load, named for callers that force a reload.
-- `refreshAllOnlineData()` — reloads all pages that have holdings.
+- `refreshAllOnlineData()` — reloads every active stock, page by page.
 
 Cache invalidation watchers run **once** in `AppIndex.vue` (not per call site — it is the app shell, so its watchers
 live for the whole session, where a route component's exist only while that route is mounted):

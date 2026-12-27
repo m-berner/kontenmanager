@@ -300,7 +300,10 @@ updateAccountUsecase(deps, payload)
     ├─ accountsStore.update(accountId, data)        [reactive UI update]
     ├─ bookingTypesStore.add(created types)         [only if the edited account is
     │                                                the active one, per settings]
-    └─ runtimeStore.resetTeleport()
+    ├─ stocksStore.clearQuotes()                    [active account only, if cCurrency changed:
+    │                                                the loaded prices are in the old currency]
+    ├─ runtimeStore.resetTeleport()
+    └─ runtimeStore.clearStocksPages()              [quotes are converted into cCurrency]
 ```
 
 Turning `withDepot` off deletes nothing, so the seeding step skips roles that already exist. Toggling the
@@ -372,7 +375,7 @@ so the new id is applied OPTIMISTICALLY before the handler runs
         ├─ runtime.clearStocksPages()
         └─ displayCurrency watcher (only if the new account's cCurrency differs)
             └─ appAdapter.refreshExchangeRates(...)   [re-fetches the FX pairs; clears the
-                                                       stocks pages with the reset to 1, and
+                                                       stocks pages with the reset, and
                                                        again only if the result moved a divisor]
 ```
 
@@ -746,6 +749,9 @@ updateStockUsecase(deps, {stock: {...selected, cFadeOut: 0}})
     ├─ stocksStore.update(stock)            [reactive update]
     ├─ runtimeStore.resetTeleport()
     └─ runtimeStore.clearStocksPages()      [fade-out is a paging input]
+│
+└─ after the success message, OUTSIDE the update's error path:
+    refreshOnlineData(runtime.stocksPage, {stockIds: [cID]})   [same isolation as 5.1]
 ```
 
 Introduces no usecase of its own — it is a single-field call into the same
@@ -775,7 +781,7 @@ CompanyContent.vue onBeforeMount / page change
         │
         ├─ Promise.all([
         │   fetchAdapter.fetchMinRateMaxData(isinList)
-        │   │   ├─ httpClient.get(providerURL)   [with retry & response caching]
+        │   │   ├─ httpClient fetch of the provider page   [with retry & response caching]
         │   │   └─ parse HTML/JSON for mMin, mValue, mMax per ISIN
         │   │
         │   fetchAdapter.fetchDateData(isinDatesNeeded, {signal})
@@ -783,7 +789,10 @@ CompanyContent.vue onBeforeMount / page change
         │          → meeting / quarterly report dates (whichever provider is active; skipped for `none`)
         │ ])
         │
-        ├─ Currency conversion (EUR ↔ USD, target = active account's cCurrency)
+        ├─ Wait until no exchange-rate load is running
+        ├─ Currency conversion (target = active account's cCurrency; USD/EUR rates from the
+        │   runtime store, any other quote currency's rate fetched per load)
+        │   └─ no rate: the stock keeps its previous prices, and a message names it
         ├─ Write mMin / mValue / mMax in place onto stocksStore.items
         │   ├─ Vue reactivity propagates to table cells
         │   └─ mChange is deliberately NOT written — portfolio.active derives it
@@ -794,14 +803,15 @@ CompanyContent.vue onBeforeMount / page change
         │      is the "don't re-fetch for 7 days" throttle, so store-only writes would
         │      reset it on every reload (failures are logged, not surfaced — prices
         │      already refreshed fine)
-        └─ runtimeStore.markStocksLoaded(ids this call still owns)
-           (none if their claims moved on meanwhile, e.g. an account switch)
+        ├─ runtimeStore.markStocksLoaded(ids this call still owns)
+        │  (none if their claims moved on meanwhile, e.g. an account switch)
+        └─ load stocks again whose claim clearStocksPages() removed meanwhile
 ```
 
 A third trigger besides mount/page-change: `CompanyContent.vue` also watches `runtime.curUsd`/
-`curEur` directly and re-fetches the currently rendered rows (via `refreshOnlineData`, not
+`curEur` and `settings.service` directly and re-fetches the currently rendered rows (via `refreshOnlineData`, not
 `loadOnlineData` — same result, keyed by the rendered row ids rather than a page number) whenever
-those divisors actually change while this view stays mounted. This is what repaints an
+one of them changes while this view stays mounted, then the other holdings. This is what repaints an
 already-displayed quote correctly after a display-currency or provider change (§6.3, §10.2) that
 happens while the user hasn't navigated away — invalidating the freshness cache alone does not
 retroactively fix a value already on screen.
@@ -823,9 +833,10 @@ useHeaderBarActions.onIconClick(ev) → dialogActions.updateQuote()
     ├─ aborts any in-flight refresh (its own AbortController), starts a new one
     ├─ runtime.beginStockLoading() / beginDownload()   [spinner + progress state]
     ├─ fetchAdapter.clearCache()                        [drops cached HTTP responses]
-    ├─ appAdapter.updateExchangeRates(stores, signal)   [current USD/EUR rates; a failed one stays as it is]
+    ├─ appAdapter.updateExchangeRates(stores, signal)   [current USD/EUR rates; a failed one stays as it is;
+    │                                                   skipped while another rate load is running]
     └─ useOnlineStockData.refreshAllOnlineData({signal})
-        └─ [same flow as 6.1 for every page with holdings, cache check always misses]
+        └─ [same flow as 6.1 for every active stock, page by page, regardless of freshness]
 ```
 
 An abort caused by a newer `updateQuote()` is swallowed rather than reported — it isn't a failure. The
@@ -1254,9 +1265,9 @@ Routes `/privacy` and `/help` render static informational content. No data queri
 
 #### 11.3 Keyboard Shortcuts
 
-| Shortcut         | Action                                             |
-|------------------|----------------------------------------------------|
-| `Ctrl + Alt + R` | Reset browser.storage.local to defaults and reload |
+| Shortcut         | Action                                                                                            |
+|------------------|---------------------------------------------------------------------------------------------------|
+| `Ctrl + Alt + R` | On the Home view: after a confirmation, reset the settings to their defaults (`useResetStorage.ts`) |
 
 ---
 

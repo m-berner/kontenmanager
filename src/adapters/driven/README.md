@@ -47,6 +47,8 @@ A functional module handling the application lifecycle and initialization.
 
 - Orchestrates the startup sequence (storage → database → store hydration).
 - Manages the initial fetch of market data (exchanges, indexes, materials).
+- Loads the exchange rates again after a currency or provider change (`refreshExchangeRates`) and before
+  "Update quotes" loads the prices (`updateExchangeRates`).
 
 ### 🌐 `fetchAdapter.ts` (`fetchAdapter`)
 
@@ -62,8 +64,9 @@ Thin orchestrator for all external network requests. Provider-specific scraping 
   `fetchTextWithCacheFollowRedirect` (each with a timeout and exponential backoff), `parseHTML`.
 - **Cache** (`fetch/httpCache.ts`): In-memory TTL cache shared across all providers.
 - **Shared helpers** (`fetch/providerUtils.ts`): Constants (`DEFAULT_VALUE`, `DEFAULT_CURRENCY`,
-  `DEFAULT_CURRENCY_SYMBOL`) and pure helpers (`detectCurrency`, `calculateMidQuote`) used across
-  providers.
+  `DEFAULT_CURRENCY_SYMBOL`) and pure helpers (`detectCurrency`, `resolveQuoteCurrency`,
+  `calculateMidQuote`) used across providers. `resolveQuoteCurrency` takes a quote in an unknown currency as euros
+  and marks it (`isCurrencyAssumed`), so the user is told.
 
 ### 🖼️ `faviconAdapter.ts` (`faviconAdapter`)
 

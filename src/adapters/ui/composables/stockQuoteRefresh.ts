@@ -5,10 +5,10 @@
  */
 
 /**
- * The quote refresh `AddStock` and `UpdateStock` run after a committed save.
+ * The quote refresh `AddStock`, `UpdateStock` and `FadeInStock` run after a committed save.
  *
- * Extracted from the two dialogs so it can be tested (a `<script setup>` block
- * is not importable) and so the two cannot drift apart. See
+ * Extracted from the dialogs so it can be tested (a `<script setup>` block
+ * is not importable) and so they cannot drift apart. See
  * `tests/unit/adapters/ui/composables/stockQuoteRefresh.test.ts`.
  *
  * Not a `use*` composable: it holds no reactive state and calls no Vue API.
