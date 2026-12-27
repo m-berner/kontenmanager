@@ -19,6 +19,7 @@ import {VSelect, VSwitch} from "vuetify/components";
 
 import {BOOKING_TYPE_ROLE} from "@/domain/constants";
 import type {AccountDb} from "@/domain/types";
+import de from "@/adapters/ui/_locales/de/gui.json";
 import en from "@/adapters/ui/_locales/en/gui.json";
 import AddAccount from "@/adapters/ui/components/dialogs/AddAccount.vue";
 import UpdateAccount from "@/adapters/ui/components/dialogs/UpdateAccount.vue";
@@ -84,6 +85,17 @@ describe("AddAccount (mounted with real Vuetify)", () => {
         expect(saveType).not.toHaveBeenCalled();
         expect(useSettingsStore().activeAccountId).toBe(7);
         expect(adapters.alertAdapter.feedbackSuccess).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+    });
+
+    it.each([["en-US", en], ["de-DE", de]])("shows the example entries in the language of the app (%s)", async (locale, texts) => {
+        const {wrapper} = await setup(AddAccount, []);
+        wrapper.vm.$i18n.locale = locale;
+        await wrapper.vm.$nextTick();
+        const form = texts.components.dialogs.forms.accountForm;
+
+        expect(fieldByLabel(wrapper, form.searchLabel).attributes("placeholder")).toBe(form.searchPlaceholder);
+        expect(fieldByLabel(wrapper, IBAN).attributes("placeholder")).toBe(form.ibanPlaceholder);
         wrapper.unmount();
     });
 

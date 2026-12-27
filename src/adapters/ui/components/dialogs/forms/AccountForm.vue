@@ -8,7 +8,7 @@
 import {computed, onBeforeUnmount, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 
-import {COMPONENTS, CURRENCIES} from "@/domain/constants";
+import {CURRENCIES} from "@/domain/constants";
 import type {AccountFormProps} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 import {createIbanMessages, createSwiftMessages} from "@/domain/validation/messages";
@@ -171,7 +171,7 @@ log("COMPONENTS DIALOGS FORMS AccountForm: setup");
   <v-text-field
       v-model="search"
       :label="t('components.dialogs.forms.accountForm.searchLabel')"
-      :placeholder="COMPONENTS.DIALOGS.PLACEHOLDER.ACCOUNT_LOGO_URL"
+      :placeholder="t('components.dialogs.forms.accountForm.searchPlaceholder')"
       variant="outlined"
       @keydown.enter.prevent/>
   <!-- Logo Preview -->

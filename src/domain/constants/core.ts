@@ -377,9 +377,6 @@ export const COMPONENTS = {
              * `isAllYears`/`accountingYearIds` and `getYearTitle` branch on them.
              */
             ALL_YEARS_ID: -2
-        },
-        PLACEHOLDER: {
-            ACCOUNT_LOGO_URL: "z. B. https://www.ing.de"
         }
     }
 } as const;

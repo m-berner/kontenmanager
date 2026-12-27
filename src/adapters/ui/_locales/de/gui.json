@@ -5,6 +5,7 @@
         "accountForm": {
           "swiftLabel": "BIC / SWIFT",
           "searchLabel": "Logo-Suche",
+          "searchPlaceholder": "z. B. https://www.ing.de",
           "withDepotLabel": "Depot-Verrechnungskonto",
           "ibanLabel": "IBAN / Kontonummer",
           "ibanPlaceholder": "z. B. DE67 1234 5678 9123 8531 78",
