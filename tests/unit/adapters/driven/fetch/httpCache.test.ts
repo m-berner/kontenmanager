@@ -5,6 +5,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {CACHE_POLICY} from "@/domain/constants";
 import {clearCache, getCache, getCacheStats, setCache} from "@/adapters/driven/fetch/httpCache";
 
 // The module keeps a single process-wide cache Map, so each test must start
@@ -114,5 +115,22 @@ describe("adapters/driven/fetch/httpCache", () => {
 
         expect(getCacheStats().keys).not.toContain("stale");
         expect(getCache("fresh-99")).toBe("99");
+    });
+
+    // Without the cap, a long session with many stocks would keep every page.
+    it("drops the oldest entries when more fresh ones than the cap are stored", () => {
+        vi.useFakeTimers();
+        const max = CACHE_POLICY.MAX_HTTP_CACHE_ENTRIES;
+
+        for (let i = 0; i < max + 2; i++) {
+            setCache(`fresh-${i}`, String(i));
+            vi.advanceTimersByTime(1);
+        }
+
+        const {size, keys} = getCacheStats();
+        expect(size).toBe(max);
+        expect(keys).not.toContain("fresh-0");
+        expect(keys).not.toContain("fresh-1");
+        expect(keys).toContain("fresh-2");
     });
 });

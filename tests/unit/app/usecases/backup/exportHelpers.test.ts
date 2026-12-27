@@ -8,6 +8,7 @@ import {describe, expect, it} from "vitest";
 import {
     createExportFilename,
     createExportMetadata,
+    describeExportProblems,
     estimateSizeKb,
     findExportConsistencyIssues,
     hasExportConsistencyIssues
@@ -125,6 +126,26 @@ describe("usecases/backup/exportHelpers", () => {
             expect(issues.invalidStocks).toBe(1);
             expect(issues.invalidBookingTypes).toBe(1);
             expect(hasExportConsistencyIssues(issues)).toBe(true);
+        });
+    });
+
+    describe("describeExportProblems", () => {
+        const records = {
+            bookings: [makeBookingDb({cID: 1, cBookDate: "", cDescription: "Fee"})],
+            stocks: [makeStockDb({cID: 1, cCompany: "Apple"})],
+            bookingTypes: [makeBookingTypeDb({cID: 1, cName: "Dividend"})]
+        };
+
+        // The same number names three different records, so the kind must pick the right one.
+        it.each([
+            ["Stock 1 is broken", "Stock 1 (Apple) is broken"],
+            ["Booking type 1 is broken", "Booking type 1 (Dividend) is broken"],
+            ["Booking 1 is broken", "Booking 1 (Fee) is broken"],
+            ["Stock 2 is broken", "Stock 2 is broken"],
+            ["Booking type 2 is broken", "Booking type 2 is broken"],
+            ["Booking 2 is broken", "Booking 2 is broken"]
+        ])("%s -> %s", (problem, described) => {
+            expect(describeExportProblems([problem], records)).toBe(described);
         });
     });
 });

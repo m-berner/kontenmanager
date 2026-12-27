@@ -6,7 +6,7 @@
 
 /** AppIndex shows the local data at once and loads rates and market data behind it (I13). */
 
-import {flushPromises} from "@vue/test-utils";
+import {flushPromises, type VueWrapper} from "@vue/test-utils";
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {defineComponent, h} from "vue";
 import {createMemoryHistory, createRouter} from "vue-router";
@@ -18,10 +18,18 @@ import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 import AppIndex from "@/adapters/ui/views/AppIndex.vue";
+import {ERROR_CATEGORY} from "@/domain/constants";
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {createTestAdapters, mountWithApp} from "@test/mount";
 import {makeAccountDb} from "@test/usecases";
 
-async function setup({service = "wstreet"}: { service?: string } = {}) {
+async function setup({service = "wstreet", initializeApp, lastExport = 0, hasAccount = true, missingHosts = []}: {
+    service?: string;
+    initializeApp?: ReturnType<typeof vi.fn>;
+    lastExport?: number;
+    hasAccount?: boolean;
+    missingHosts?: string[];
+} = {}) {
     const fetchAdapter = {
         clearCache: vi.fn(),
         fetchExchangesData: vi.fn().mockResolvedValue([]),
@@ -30,7 +38,7 @@ async function setup({service = "wstreet"}: { service?: string } = {}) {
     };
     const loads: Array<{ signal: AbortSignal; end: () => void }> = [];
     const appAdapter = {
-        initializeApp: vi.fn().mockResolvedValue({storage: "ok", db: "ok"}),
+        initializeApp: initializeApp ?? vi.fn().mockResolvedValue({storage: "ok", db: "ok"}),
         fetchExternalData: vi.fn((_stores: unknown, signal: AbortSignal) =>
             new Promise<void>((resolve) => loads.push({signal, end: resolve}))),
         refreshExchangeRates: vi.fn().mockResolvedValue(true),
@@ -41,26 +49,29 @@ async function setup({service = "wstreet"}: { service?: string } = {}) {
         routes: [{path: "/", component: defineComponent({render: () => h("p", "my bookings")})}]
     });
     await router.push("/");
+    const requestHostPermissions = vi.fn().mockResolvedValue(true);
+    const adapters = createTestAdapters({
+        appAdapter,
+        fetchAdapter,
+        browserAdapter: {
+            getMessage: (key: string) => key,
+            missingHostPermissions: vi.fn().mockResolvedValue(missingHosts),
+            requestHostPermissions
+        }
+    });
     const wrapper = await mountWithApp(AppIndex, {
-        adapters: createTestAdapters({
-            appAdapter,
-            fetchAdapter,
-            browserAdapter: {
-                getMessage: (key: string) => key,
-                missingHostPermissions: vi.fn().mockResolvedValue([]),
-                requestHostPermissions: vi.fn()
-            }
-        }),
+        adapters,
         plugins: [router],
         beforeMount: () => {
             const settings = useSettingsStore();
             settings.activeAccountId = 1;
             settings.service = service;
+            settings.lastExport = lastExport;
             settings.indexes = ["dax"];
-            useRecordsStore().accounts.add(makeAccountDb({cID: 1, cCurrency: "EUR"}));
+            if (hasAccount) useRecordsStore().accounts.add(makeAccountDb({cID: 1, cCurrency: "EUR"}));
         }
     });
-    return {wrapper, appAdapter, fetchAdapter, loads};
+    return {wrapper, appAdapter, fetchAdapter, loads, alerts: adapters.alertAdapter, requestHostPermissions};
 }
 
 describe("AppIndex", () => {
@@ -109,6 +120,109 @@ describe("AppIndex", () => {
         await flushPromises();
         expect(appAdapter.refreshExchangeRates).toHaveBeenCalledTimes(1);
         expect(loads).toHaveLength(2);
+        wrapper.unmount();
+    });
+
+    describe("when the start fails", () => {
+        const T = en.views.appIndex;
+        const button = (wrapper: VueWrapper) => wrapper.findAll("button").find((b) => b.text() === T.retry);
+
+        it.each([
+            ["reports an error", () => Promise.resolve({storage: "ok", db: "error"})],
+            ["throws", () => Promise.reject(new Error("no database"))]
+        ])("offers a retry when it %s, and starts on success", async (_name, failure) => {
+            const initializeApp = vi.fn().mockImplementationOnce(failure)
+                .mockResolvedValue({storage: "ok", db: "ok"});
+            const {wrapper, loads} = await setup({initializeApp});
+            expect(wrapper.text()).toContain(T.initFailedMessage);
+            expect(wrapper.text()).not.toContain("my bookings");
+            expect(loads).toHaveLength(0);
+
+            await button(wrapper)!.trigger("click");
+            await flushPromises();
+
+            expect(wrapper.text()).toContain("my bookings");
+            expect(wrapper.text()).not.toContain(T.initFailedMessage);
+            expect(loads).toHaveLength(1);
+            wrapper.unmount();
+        });
+
+        it.each([
+            ["newer", ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE, T.newerDatabaseMessage],
+            ["older", ERROR_DEFINITIONS.SERVICES.DATABASE.OLDER_VERSION.CODE, T.olderDatabaseMessage]
+        ])("explains a %s database and offers no retry, which could not help", async (_name, code, message) => {
+            const initializeApp = vi.fn().mockRejectedValue(appError(code, ERROR_CATEGORY.DATABASE, false));
+            const {wrapper} = await setup({initializeApp});
+
+            expect(wrapper.text()).toContain(message);
+            expect(button(wrapper)).toBeUndefined();
+            wrapper.unmount();
+        });
+    });
+
+    describe("backup reminder", () => {
+        const T = en.views.appIndex;
+        const DAY = 86_400_000;
+
+        it.each([
+            ["none was ever made", 0, T.backupReminderNever.replace("{days}", "30")],
+            ["the last one is 40 days old", Date.now() - 40 * DAY - 1000, T.backupReminderMessage.replace("{days}", "40")]
+        ])("asks for a backup if %s, until dismissed", async (_name, lastExport, message) => {
+            const {wrapper, alerts} = await setup({lastExport});
+
+            expect(alerts.feedbackInfo).toHaveBeenCalledWith(T.backupReminderTitle, message, {duration: null});
+            wrapper.unmount();
+        });
+
+        it.each([
+            ["the last one is recent", {lastExport: Date.now() - DAY}],
+            ["there is no data yet", {hasAccount: false}]
+        ])("stays silent if %s", async (_name, options) => {
+            const {wrapper, alerts} = await setup(options);
+
+            expect(alerts.feedbackInfo).not.toHaveBeenCalled();
+            wrapper.unmount();
+        });
+    });
+
+    it.each([
+        ["ecb", en.views.appIndex.fxRatesEcb],
+        ["saved", en.views.appIndex.fxRatesFrom]
+    ] as const)("names the date of a fallback rate (%s), and stays closed once closed", async (source, text) => {
+        const {wrapper, loads} = await setup();
+        useRuntimeStore().baseRatesFallback = {source, asOf: new Date(2026, 11, 18, 12).getTime()};
+        loads[0].end();
+        await flushPromises();
+        const [before, after] = text.split("{date}");
+        const banner = wrapper.find(".v-alert");
+        expect(banner.text()).toContain(before);
+        expect(banner.text()).toMatch(/18.*2026/);
+        expect(banner.text()).toContain(after);
+
+        await banner.find("button").trigger("click");
+        // A further load hides the banner itself and would bring back one that only Vuetify had closed.
+        useRuntimeStore().isExternalDataPending = true;
+        await flushPromises();
+        useRuntimeStore().isExternalDataPending = false;
+        await flushPromises();
+
+        expect(wrapper.text()).not.toContain(en.views.appIndex.fetchDegraded);
+        wrapper.unmount();
+    });
+
+    it("asks for the sites the browser has not granted, and reloads once granted", async () => {
+        const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
+        const pattern = "https://www.ecb.europa.eu/*";
+        const {wrapper, requestHostPermissions} = await setup({missingHosts: [pattern]});
+        expect(wrapper.text()).toContain("Access to www.ecb.europa.eu has not been granted");
+
+        await wrapper.find("#grant-host-permissions").trigger("click");
+        await flushPromises();
+
+        expect(requestHostPermissions).toHaveBeenCalledWith([pattern]);
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(wrapper.find("#grant-host-permissions").exists()).toBe(false);
+        reload.mockRestore();
         wrapper.unmount();
     });
 });
