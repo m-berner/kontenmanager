@@ -146,6 +146,78 @@ describe("AddStock (mounted with real Vuetify)", () => {
             wrapper.unmount();
         });
 
+        /** Starts a lookup that ends only when the test says so. */
+        const setupPending = async () => {
+            const context = await setup(AddStock, [], {service: "wstreet"});
+            const pending = Promise.withResolvers<{ company: string; symbol: string }>();
+            context.fetchCompanyData.mockReturnValueOnce(pending.promise);
+            await typeInto(context.wrapper, L.isinLabel, APPLE);
+            return {...context, pending};
+        };
+
+        it.each([
+            ["answer", (p: PromiseWithResolvers<{ company: string; symbol: string }>) =>
+                p.resolve({company: "Apple Inc.", symbol: "AAPL"})],
+            ["failure", (p: PromiseWithResolvers<{ company: string; symbol: string }>) =>
+                p.reject(new Error("offline"))]
+        ])("keeps what was typed while the lookup ran, on a late %s", async (_name, end) => {
+            const {wrapper, pending, value} = await setupPending();
+            await typeInto(wrapper, L.companyLabel, "My Apple");
+            await typeInto(wrapper, L.symbolLabel, "MYA");
+
+            end(pending);
+            await flushPromises();
+
+            expect([value(L.companyLabel), value(L.symbolLabel)]).toEqual(["My Apple", "MYA"]);
+            wrapper.unmount();
+        });
+
+        it("fills only the field that is still untouched", async () => {
+            const {wrapper, pending, value} = await setupPending();
+            await typeInto(wrapper, L.companyLabel, "My Apple");
+
+            pending.resolve({company: "Apple Inc.", symbol: "AAPL"});
+            await flushPromises();
+
+            expect([value(L.companyLabel), value(L.symbolLabel)]).toEqual(["My Apple", "AAPL"]);
+            wrapper.unmount();
+        });
+
+        it("does not fill the emptied form after a save", async () => {
+            const {wrapper, pending, save, ok, value} = await setupPending();
+            await typeInto(wrapper, L.companyLabel, "My Apple");
+            await typeInto(wrapper, L.symbolLabel, "MYA");
+            await ok();
+            expect(save).toHaveBeenCalledTimes(1);
+
+            pending.resolve({company: "Apple Inc.", symbol: "AAPL"});
+            await flushPromises();
+
+            expect([value(L.companyLabel), value(L.symbolLabel)]).toEqual(["", ""]);
+            wrapper.unmount();
+        });
+
+        it("reports nothing once the dialog is closed", async () => {
+            const {wrapper, pending, adapters} = await setupPending();
+            wrapper.unmount();
+
+            pending.reject(new Error("offline"));
+            await flushPromises();
+
+            expect(adapters.alertAdapter.feedbackError).not.toHaveBeenCalled();
+        });
+
+        it.each([` ${APPLE} `, "US 037833100 5"])("looks up an ISIN pasted as '%s'", async (pasted) => {
+            const {wrapper, fetchCompanyData, value} = await setup(AddStock, [], {service: "wstreet"});
+            fetchCompanyData.mockResolvedValue({company: "Apple Inc.", symbol: "AAPL"});
+
+            await typeInto(wrapper, L.isinLabel, pasted);
+
+            expect(fetchCompanyData).toHaveBeenCalledExactlyOnceWith(APPLE);
+            expect(value(L.companyLabel)).toBe("Apple Inc.");
+            wrapper.unmount();
+        });
+
         it("reports a failed lookup and leaves the fields to be typed", async () => {
             const {wrapper, fetchCompanyData, adapters, value} = await setup(AddStock, [], {service: "wstreet"});
             fetchCompanyData.mockRejectedValue(new Error("offline"));

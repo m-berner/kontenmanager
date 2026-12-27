@@ -10,13 +10,16 @@ import {setActiveTestPinia} from "@test/pinia";
 const feedbackInfo = vi.fn().mockResolvedValue(undefined);
 const feedbackError = vi.fn().mockResolvedValue(undefined);
 const clearCache = vi.fn();
+const updateExchangeRates = vi.fn().mockResolvedValue(undefined);
+const fetchMinRateMaxData = vi.fn();
 const openOptionsPage = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("@/adapters/context", () => ({
     useAdapters: () => ({
+        appAdapter: {updateExchangeRates},
         alertAdapter: {feedbackInfo, feedbackError},
         browserAdapter: {getUserLocale: () => "de-DE", openOptionsPage},
-        fetchAdapter: {fetchMinRateMaxData: vi.fn(), fetchDateData: vi.fn(), clearCache},
+        fetchAdapter: {fetchMinRateMaxData, fetchDateData: vi.fn().mockResolvedValue([]), clearCache},
         storageAdapter: () => ({getStorage: vi.fn().mockResolvedValue({})})
     })
 }));
@@ -286,17 +289,6 @@ describe("useHeaderBarActions", () => {
     });
 
     describe("navigation and settings", () => {
-        it("home/company switch the current view", async () => {
-            const runtime = useRuntimeStore();
-            const {onIconClick} = useHeaderBarActions(t);
-
-            await onIconClick(clickEventFor("company"));
-            expect(runtime.getCurrentView).toBe("company");
-
-            await onIconClick(clickEventFor("home"));
-            expect(runtime.getCurrentView).toBe("home");
-        });
-
         it("setting opens the browser's options page", async () => {
             const {onIconClick} = useHeaderBarActions(t);
             await onIconClick(clickEventFor("setting"));
@@ -325,6 +317,58 @@ describe("useHeaderBarActions", () => {
             expect(runtime.isStockLoading).toBe(false);
             expect(runtime.isDownloading).toBe(false);
             expect(feedbackError).not.toHaveBeenCalled();
+        });
+
+        const setupDollarStock = () => {
+            useRecordsStore().accounts.add(makeAccountDb({cID: 1, cCurrency: "EUR"}));
+            useSettingsStore().activeAccountId = 1;
+            useRecordsStore().stocks.add(makeStockDb({cID: 5, cISIN: "US0378331005", cAccountNumberID: 1, cFadeOut: 0}));
+            const runtime = useRuntimeStore();
+            runtime.curUsd = 1.1;
+            runtime.curEur = 1;
+            fetchMinRateMaxData.mockResolvedValue({
+                data: [{id: 5, isin: "US0378331005", min: "113", rate: "113", max: "113", cur: "USD"}],
+                failedIsins: []
+            });
+            return runtime;
+        };
+
+        it("converts the new prices with the current rate, not the one from the start", async () => {
+            const runtime = setupDollarStock();
+            updateExchangeRates.mockImplementationOnce(async () => {
+                runtime.curUsd = 1.13;
+            });
+
+            await useHeaderBarActions(t).onIconClick(clickEventFor("updateQuote"));
+
+            expect(useRecordsStore().stocks.getById(5)?.mValue).toBeCloseTo(100, 6);
+        });
+
+        it("leaves the rates to a load that is already running", async () => {
+            const runtime = setupDollarStock();
+            runtime.areRatesPending = true;
+
+            const done = useHeaderBarActions(t).onIconClick(clickEventFor("updateQuote"));
+            runtime.areRatesPending = false;
+            await done;
+
+            expect(updateExchangeRates).not.toHaveBeenCalled();
+            expect(fetchMinRateMaxData).toHaveBeenCalledTimes(1);
+        });
+
+        it("loads the quotes once when clicked again while the rates load", async () => {
+            setupDollarStock();
+            const first = Promise.withResolvers<void>();
+            updateExchangeRates.mockReturnValueOnce(first.promise);
+            const {onIconClick} = useHeaderBarActions(t);
+
+            const superseded = onIconClick(clickEventFor("updateQuote"));
+            await onIconClick(clickEventFor("updateQuote"));
+            first.resolve();
+            await superseded;
+
+            expect(fetchMinRateMaxData).toHaveBeenCalledTimes(1);
+            expect(useRuntimeStore().isDownloading).toBe(false);
         });
     });
 });

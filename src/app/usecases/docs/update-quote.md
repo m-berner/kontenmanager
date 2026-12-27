@@ -37,6 +37,10 @@ updateQuote: async () => {
     runtime.beginDownload();
     try {
         fetchAdapter.clearCache();
+        if (!runtime.isExternalDataPending && !runtime.areRatesPending) {
+            await appAdapter.updateExchangeRates({records, settings, runtime}, controller.signal);
+            if (controller.signal.aborted) return;
+        }
         await refreshAllOnlineData({signal: controller.signal});
     } catch (err) {
         if (controller.signal.aborted) return;
@@ -87,6 +91,12 @@ clearing the loading indicator for the other.
 meeting/date data and exchange rates (5-minute TTL), and the meeting/date lookup-failure
 backoff (10-minute TTL) — so nothing about this manual refresh can be served from a cache
 entry that predates the click.
+
+`appAdapter.updateExchangeRates` then loads the current USD and EUR rates, so prices are not
+converted with the rates from the app's start. A failed fetch keeps the rates in use, and the
+degraded-fetch banner names their date. Skipped while another load of the rates is running,
+because the quotes wait for that one. When a rate moved, `CompanyContent`'s watcher also
+reloads the visible rows; per-stock claims decide which answer is written.
 
 `refreshAllOnlineData` (`useOnlineStockData.ts`):
 
@@ -181,6 +191,8 @@ sequenceDiagram
     UA->>UA: abort prior controller, create new one
     UA->>RT: beginStockLoading() + beginDownload()
     UA->>FA: clearCache()
+    UA->>FA: fetchExchangesData(base pairs) — via appAdapter.updateExchangeRates
+    FA-->>UA: current USD/EUR rates, written to the runtime store
     UA->>OD: refreshAllOnlineData({signal})
     OD->>RT: clearStocksPages()
     loop each page, until aborted

@@ -57,9 +57,10 @@ service is disabled (`settings.service === "none"`, the offline/e2e path) — ca
 monotonically increasing `isinUpdateSeq` guards against out-of-order resolution: every
 keystroke that leaves the ISIN at exactly 12 characters re-triggers a fetch, and without
 the sequence check an older, slower request could resolve after a newer one and overwrite
-the form with data for an ISIN the user has since corrected. A fetch failure clears
-`company`/`symbol` and reports the error rather than leaving stale data from a previous
-ISIN in place.
+the form with data for an ISIN the user has since corrected. Spaces in a pasted ISIN are
+removed first. A fetch failure clears `company`/`symbol` and reports the error rather than
+leaving stale data from a previous ISIN in place. A field the user typed into while the
+lookup ran keeps its text, and an answer that arrives after saving or closing is dropped.
 
 Both ISIN and symbol carry a **duplicate check** as part of their Vuetify rules —
 `records.stocks.isDuplicate`/`isDuplicateSymbol`, backed by the same per-account unique

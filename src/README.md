@@ -646,7 +646,10 @@ watch(displayCurrency, async () => {
 watch(() => settings.service, async () => {
     fetchAdapter.clearCache?.()
     runtime.clearStocksPages()
-    if (isInitialized.value) await externalData.onRatesOutdated()
+    if (!isInitialized.value) return
+    await externalData.onRatesOutdated()
+    // Info-bar values the first load left out while the provider was "none".
+    if (!runtime.isExternalDataPending) await externalData.onSelectionChanged()
 })
 
 // onRatesOutdated(): await appAdapter.refreshExchangeRates(...), which clears
@@ -704,6 +707,8 @@ All three consumers read that one function, so the conversion target and the pri
   chain can consume; the self-pair is dropped and its rate seeded to 1.
 - `appAdapter.refreshExchangeRates` — the same pair derivation and write-back, callable on its own (both share
   `resolveBaseExchangePairs` / `applyBaseExchangeResult`, so the rule has one definition). See below for why.
+- `appAdapter.updateExchangeRates` — current rates for the same display currency, before "Update quotes" loads the
+  prices. Never resets a rate: a failed fetch keeps the one in use, and the degraded-fetch banner names its date.
 - `plugins/currencySync.ts` — rewrites the i18n `currency`/`currency3` number formats via `mergeNumberFormat`, so all
   ~13 `n(value, "currency")` call sites stay correct without knowing about any of this.
 

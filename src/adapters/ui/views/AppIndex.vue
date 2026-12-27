@@ -175,6 +175,10 @@ watch(displayCurrency, async () => {
  * provider. Switching from it to a real provider must therefore fetch the
  * divisors, or there would be no rate to convert USD and EUR quotes with.
  *
+ * The same goes for the info-bar values: the first load leaves them out while the
+ * provider is "none", so whatever is still missing is fetched afterwards. A
+ * first load that is still running covers them itself.
+ *
  * Only fetches once initialized, like the `displayCurrency` watcher:
  * `settings.service` is assigned during startup, before the first load.
  */
@@ -183,7 +187,9 @@ watch(() => settings.service, async () => {
   // At once: a quote still loading comes from the previous provider.
   // `refreshExchangeRates` clears again with each divisor write.
   runtime.clearStocksPages();
-  if (isInitialized.value) await externalData.onRatesOutdated();
+  if (!isInitialized.value) return;
+  await externalData.onRatesOutdated();
+  if (!runtime.isExternalDataPending) await externalData.onSelectionChanged();
 });
 
 function versionMismatchOf(err: unknown): "newer" | "older" | null {

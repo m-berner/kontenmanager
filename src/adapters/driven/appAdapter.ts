@@ -382,6 +382,38 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     }
 
     /**
+     * The display currency and the FX pairs it needs, without touching the
+     * rates in use; `null` when no currency could be resolved.
+     */
+    function findBaseExchangePairs(
+        stores: AppStores
+    ): { currency: string; basePairs: string[] } | null {
+        // The display currency (the active account's, else the app default),
+        // never the UI locale: the conversion site divides by rates seeded from
+        // exactly these pairs, so both must use the same rule.
+        const currency = resolveDisplayCurrency(
+            stores.records.accounts.items,
+            stores.settings.activeAccountId,
+            stores.settings.currency
+        );
+        if (!currency) {
+            log(
+                "SERVICES app",
+                {phase: "findBaseExchangePairs", warning: "missing currency"},
+                "warn"
+            );
+            return null;
+        }
+
+        // Drop the self-pair ("EUREUR"/"USDUSD"): its rate is always 1 and is
+        // set by `resolveBaseExchangePairs` instead of fetched.
+        const basePairs = [`${currency}${CURRENCIES.USD}`, `${currency}${CURRENCIES.EUR}`].filter(
+            (code) => code.substring(0, 3) !== code.substring(3, 6)
+        );
+        return {currency, basePairs};
+    }
+
+    /**
      * Resolves the FX pairs the display currency needs, and seeds the self-pair.
      *
      * Split out of {@link fetchExternalData} so {@link refreshExchangeRates} can
@@ -397,31 +429,9 @@ export function createAppAdapter(deps: AppAdapterDeps) {
     function resolveBaseExchangePairs(
         stores: AppStores
     ): { currency: string; basePairs: string[] } | null {
-        // The display currency (the active account's, else the app default),
-        // never the UI locale: the conversion site divides by rates seeded from
-        // exactly these pairs, so both must use the same rule.
-        const currency = resolveDisplayCurrency(
-            stores.records.accounts.items,
-            stores.settings.activeAccountId,
-            stores.settings.currency
-        );
-        if (!currency) {
-            log(
-                "SERVICES app",
-                {phase: "resolveBaseExchangePairs", warning: "missing currency"},
-                "warn"
-            );
-            return null;
-        }
-
-        const currencyEUR = `${currency}${CURRENCIES.EUR}`;
-        const currencyUSD = `${currency}${CURRENCIES.USD}`;
-
-        // Drop the self-pair ("EUREUR"/"USDUSD"): its rate is always 1 and is
-        // set below instead of fetched.
-        const basePairs = [currencyUSD, currencyEUR].filter(
-            (code) => code.substring(0, 3) !== code.substring(3, 6)
-        );
+        const base = findBaseExchangePairs(stores);
+        if (!base) return null;
+        const {currency} = base;
 
         // Both divisors are reset on every call, so a failed fetch never leaves
         // the previous display currency's rate in place. 0 means "no rate":
@@ -430,7 +440,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         stores.runtime.curEur = currency === CURRENCIES.EUR ? 1 : 0;
         stores.runtime.baseRatesFallback = null;
 
-        return {currency, basePairs};
+        return base;
     }
 
     /** The pairs a settled base-rate fetch did not deliver. */
@@ -499,12 +509,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         stores.runtime.baseRatesOk = ok;
 
         const now = Date.now();
-        if (fresh.length > 0) {
-            lastFxRates = rememberFxRates(lastFxRates, fresh, now);
-            void storage.setStorage(BROWSER_STORAGE.LAST_FX_RATES.key, lastFxRates).catch((err: unknown) => {
-                log("SERVICES app", {phase: "applyBaseExchangeResult", error: serializeError(err)}, "warn");
-            });
-        }
+        saveFxRates(fresh, now);
 
         // A failed pair falls back to another rate if there is one. `ok` stays
         // false either way, so the banner still reports the failure and names
@@ -534,6 +539,15 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         }
         stores.runtime.baseRatesFallback = fallback;
         return ok;
+    }
+
+    /** Remembers fetched rates for a later start or a failed fetch. */
+    function saveFxRates(fresh: ExchangeData[], now: number): void {
+        if (fresh.length === 0) return;
+        lastFxRates = rememberFxRates(lastFxRates, fresh, now);
+        void storage.setStorage(BROWSER_STORAGE.LAST_FX_RATES.key, lastFxRates).catch((err: unknown) => {
+            log("SERVICES app", {phase: "saveFxRates", error: serializeError(err)}, "warn");
+        });
     }
 
     /**
@@ -628,6 +642,49 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         }
         log("SERVICES app", {phase: "refreshExchangeRates", event: "done", ok});
         return ok;
+    }
+
+    /**
+     * Fetches current rates for an unchanged display currency, for "Update
+     * quotes": an app tab can stay open for days, and the prices it loads must
+     * not be converted with the rates of its start.
+     *
+     * Unlike {@link refreshExchangeRates} it never resets a rate: the one in use
+     * is for the right currency, so it stays if the fetch fails. The
+     * degraded-fetch banner then names its date.
+     *
+     * Does not clear the quote cache; the caller loads every quote afterwards.
+     *
+     * @param stores - App store instances whose runtime state is updated.
+     * @param signal - An optional abort signal.
+     */
+    async function updateExchangeRates(stores: AppStores, signal?: AbortSignal): Promise<void> {
+        if (stores.settings.service === "none") return;
+        const base = findBaseExchangePairs(stores);
+        if (!base || base.basePairs.length === 0) return;
+
+        const [settled] = await Promise.allSettled([
+            fetch.fetchExchangesData(base.basePairs, {signal})
+        ]);
+        // After a change of the display currency these are the wrong pairs;
+        // `refreshExchangeRates` loads the right ones.
+        if (signal?.aborted || findBaseExchangePairs(stores)?.currency !== base.currency) return;
+
+        const {runtime} = stores;
+        processFetchResult(settled, (data) => {
+            applyBaseRates(stores, data);
+            saveFxRates(data, Date.now());
+        }, "baseExchanges");
+
+        const missing = missingPairs(settled, base.basePairs);
+        runtime.baseRatesOk = missing.length === 0;
+        if (missing.length === 0) {
+            runtime.baseRatesFallback = null;
+        } else if (runtime.baseRatesFallback === null) {
+            const dates = missing.flatMap((pair) => lastFxRates[pair]?.at ?? []);
+            if (dates.length > 0) runtime.baseRatesFallback = {source: "saved", asOf: Math.min(...dates)};
+        }
+        log("SERVICES app", {phase: "updateExchangeRates", missing});
     }
 
     /**
@@ -863,6 +920,7 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         getStatus,
         initializeApp,
         fetchExternalData,
-        refreshExchangeRates
+        refreshExchangeRates,
+        updateExchangeRates
     };
 }

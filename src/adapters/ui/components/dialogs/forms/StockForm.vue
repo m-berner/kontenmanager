@@ -5,6 +5,7 @@
   -->
 
 <script lang="ts" setup>
+import {onBeforeUnmount} from "vue";
 import {useI18n} from "vue-i18n";
 
 import {ERROR_CATEGORY} from "@/domain/constants";
@@ -78,10 +79,20 @@ const onUpdateIsin = async () => {
   // company/symbol with data for a since-corrected ISIN.
   const seq = ++isinUpdateSeq;
 
+  // Without its spaces: an ISIN is often pasted with some, and is valid that way.
+  const isin = stockFormData.isin.replace(/\s/g, "").toUpperCase();
+  if (isin.length === 12) stockFormData.isin = isin;
+
+  // The user can go on while the lookup runs: save (which empties the form), close the dialog, or type
+  // the name and symbol themselves. The answer must not touch any of that.
+  const before = {company: stockFormData.company, symbol: stockFormData.symbol};
+  const isOutdated = () => seq !== isinUpdateSeq || stockFormData.isin !== isin;
+  const fill = (found: { company: string; symbol: string }): void => {
+    if (stockFormData.company === before.company) stockFormData.company = found.company;
+    if (stockFormData.symbol === before.symbol) stockFormData.symbol = found.symbol;
+  };
+
   try {
-    if (stockFormData.isin.length === 12) {
-      stockFormData.isin = stockFormData.isin.toUpperCase().replace(/\s/g, "");
-    }
     if (!props.isUpdate && stockFormData.isin.length === 12) {
       // In E2E/offline mode the service may be disabled; skip auto-fetch to avoid alerts
       if (settings.service === "none") {
@@ -89,15 +100,13 @@ const onUpdateIsin = async () => {
         stockFormData.symbol = stockFormData.symbol || "";
         return;
       }
-      const companyData = await fetchAdapter.fetchCompanyData(stockFormData.isin);
-      if (seq !== isinUpdateSeq) return; // superseded by a newer ISIN edit
-      stockFormData.company = companyData.company;
-      stockFormData.symbol = companyData.symbol;
+      const companyData = await fetchAdapter.fetchCompanyData(isin);
+      if (isOutdated()) return;
+      fill(companyData);
     }
   } catch (err) {
-    if (seq !== isinUpdateSeq) return; // superseded by a newer ISIN edit
-    stockFormData.company = "";
-    stockFormData.symbol = "";
+    if (isOutdated()) return;
+    fill({company: "", symbol: ""});
     await alertAdapter.feedbackError(
         t("components.dialogs.forms.stockForm.companyDataErrorTitle"),
         appError(
@@ -105,10 +114,14 @@ const onUpdateIsin = async () => {
             ERROR_CATEGORY.VALIDATION,
             true
         ),
-        {data: {isin: stockFormData.isin, error: serializeError(err)}}
+        {data: {isin, error: serializeError(err)}}
     );
   }
 };
+
+onBeforeUnmount(() => {
+  isinUpdateSeq++;
+});
 
 log("COMPONENTS DIALOGS FORMS StockForm: setup");
 </script>

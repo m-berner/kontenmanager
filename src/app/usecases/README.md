@@ -89,7 +89,7 @@ out CompanyContent's stock-row menu:
 | Show Win/Loss  | [`docs/show-win-loss.md`](docs/show-win-loss.md)                                                  |
 | Open Link      | *(not documented — a two-line `sanitizeExternalUrl` + `window.open` call, no dialog, no usecase)* |
 
-Not documented as their own flow: `home`/`company` (a one-line `runtime.setCurrentView` view switch)
+Not documented as their own flow: `home`/`company` (router links; the router sets the current view)
 and `setting` (`browserAdapter.openOptionsPage()`, opening the browser's native extension options page) —
 both are one-line calls with no dialog, no form, and no `app/usecases/` involvement at all.
 
@@ -823,6 +823,7 @@ useHeaderBarActions.onIconClick(ev) → dialogActions.updateQuote()
     ├─ aborts any in-flight refresh (its own AbortController), starts a new one
     ├─ runtime.beginStockLoading() / beginDownload()   [spinner + progress state]
     ├─ fetchAdapter.clearCache()                        [drops cached HTTP responses]
+    ├─ appAdapter.updateExchangeRates(stores, signal)   [current USD/EUR rates; a failed one stays as it is]
     └─ useOnlineStockData.refreshAllOnlineData({signal})
         └─ [same flow as 6.1 for every page with holdings, cache check always misses]
 ```
@@ -1157,10 +1158,14 @@ settingsStore.setService(newProvider)
     └─ storageAdapter.setStorage(SERVICE, newProvider)
         └─ AppIndex.vue's watcher on settings.service fires
             ├─ fetchAdapter.clearCache?.()
-            └─ once initialized: onRatesOutdated()
-                └─ appAdapter.refreshExchangeRates(...)   [see below — "none" skipped this before;
-                                                           clears the stocks pages with each divisor
-                                                           write, and on the "none" return]
+            └─ once initialized:
+                ├─ onRatesOutdated()
+                │   └─ appAdapter.refreshExchangeRates(...)   [see below — "none" skipped this before;
+                │                                              clears the stocks pages with each divisor
+                │                                              write, and on the "none" return]
+                └─ onSelectionChanged()
+                    └─ fetchMissingMarketData(...)            [info-bar values without a value yet;
+                                                               nothing while "none" is selected]
 ```
 
 Cache invalidation lives in watchers registered **once** in `AppIndex.vue`, not in the setter and not per call

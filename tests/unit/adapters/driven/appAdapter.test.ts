@@ -474,6 +474,74 @@ describe("appAdapter", () => {
         });
     });
 
+    describe("updateExchangeRates", () => {
+        it("replaces the rate from the start, and in the info bar too", async () => {
+            const stores = createStores();
+            await start(stores, {});
+            fetchAdapterDep.fetchExchangesData.mockResolvedValueOnce([{key: "EURUSD", value: 1.13}]);
+
+            await adapter.updateExchangeRates(stores);
+
+            expect([stores.runtime.curUsd, stores.runtime.curEur]).toEqual([1.13, 1]);
+            expect(stores.runtime.infoExchanges.get("EURUSD")).toBe(1.13);
+            expect(mockSetStorage).toHaveBeenLastCalledWith(
+                BROWSER_STORAGE.LAST_FX_RATES.key,
+                {EURUSD: {rate: 1.13, at: expect.any(Number)}}
+            );
+        });
+
+        it.each([
+            ["fails", () => Promise.reject(new Error("offline"))],
+            ["delivers nothing", () => Promise.resolve([])]
+        ])("keeps the rate in use when the fetch %s, says so, and recovers", async (_name, answer) => {
+            const stores = createStores();
+            await start(stores, {});
+            fetchAdapterDep.fetchExchangesData.mockImplementationOnce(answer);
+
+            const running = adapter.updateExchangeRates(stores);
+            expect(stores.runtime.curUsd).toBe(1.1);
+            await running;
+
+            expect(stores.runtime.curUsd).toBe(1.1);
+            expect(stores.runtime.baseRatesOk).toBe(false);
+            expect(stores.runtime.baseRatesFallback).toEqual({source: "saved", asOf: expect.any(Number)});
+
+            await adapter.updateExchangeRates(stores);
+            expect(stores.runtime.baseRatesOk).toBe(true);
+            expect(stores.runtime.baseRatesFallback).toBeNull();
+        });
+
+        it("drops the answer when the display currency changed meanwhile", async () => {
+            const stores = createStores();
+            await start(stores, {});
+            const running = adapter.updateExchangeRates(stores);
+            stores.records.accounts.items = [{cID: 1, cCurrency: "USD"}];
+            stores.runtime.curUsd = 1;
+
+            await running;
+
+            expect(stores.runtime.curUsd).toBe(1);
+        });
+
+        it("drops the answer when aborted", async () => {
+            const stores = createStores();
+            await start(stores, {});
+            const controller = new AbortController();
+            fetchAdapterDep.fetchExchangesData.mockResolvedValueOnce([{key: "EURUSD", value: 1.13}]);
+            const running = adapter.updateExchangeRates(stores, controller.signal);
+            controller.abort();
+
+            await running;
+
+            expect(stores.runtime.curUsd).toBe(1.1);
+        });
+
+        it("requests nothing while the provider is deactivated", async () => {
+            await adapter.updateExchangeRates(createStores({settings: {service: "none"}}));
+            expect(fetchAdapterDep.fetchExchangesData).not.toHaveBeenCalled();
+        });
+    });
+
     describe("refreshExchangeRates", () => {
         it("re-fetches the pairs for the CURRENT display currency, not the boot one", async () => {
             const stores = createStores();

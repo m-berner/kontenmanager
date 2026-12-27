@@ -102,8 +102,7 @@ log("VIEWS HeaderBar: setup");
     <RouterLink
         id="home"
         class="router-link-active"
-        to="/"
-        @click="onIconClick">
+        to="/">
       <v-tooltip :text="t('views.headerBar.home')" location="top">
         <template v-slot:activator="{ props }">
           <v-app-bar-nav-icon
@@ -120,8 +119,7 @@ log("VIEWS HeaderBar: setup");
         v-if="records.isDepot"
         id="company"
         class="router-link-active"
-        to="/company"
-        @click="onIconClick">
+        to="/company">
       <v-tooltip :text="t('views.headerBar.company')" location="top">
         <template v-slot:activator="{ props }">
           <v-app-bar-nav-icon

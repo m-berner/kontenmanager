@@ -22,6 +22,7 @@ import {log} from "@/domain/utils/utils";
 
 export type MarketDataTopUpDeps = {
     settings: {
+        service: string;
         exchanges: readonly string[];
         indexes: readonly string[];
         materials: readonly string[];
@@ -51,6 +52,9 @@ export async function fetchMissingMarketData(
     signal?: AbortSignal
 ): Promise<number> {
     const {settings, runtime, fetchAdapter} = deps;
+
+    // "Deactivated" means no requests, as in `appAdapter.fetchExternalData`.
+    if (settings.service === "none") return 0;
 
     const exchanges = settings.exchanges.filter((code) => !runtime.infoExchanges.has(code));
     const indexes = settings.indexes.filter(

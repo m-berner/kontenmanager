@@ -9,6 +9,7 @@ import {SETTINGS} from "@/domain/constants";
 import {fetchMissingMarketData, type MarketDataTopUpDeps} from "@/adapters/ui/composables/marketDataTopUp";
 
 function makeDeps(overrides: {
+    service?: string;
     exchanges?: string[];
     indexes?: string[];
     materials?: string[];
@@ -28,6 +29,7 @@ function makeDeps(overrides: {
     };
     const deps: MarketDataTopUpDeps = {
         settings: {
+            service: overrides.service ?? "wstreet",
             exchanges: overrides.exchanges ?? [],
             indexes: overrides.indexes ?? [],
             materials: overrides.materials ?? []
@@ -43,6 +45,16 @@ function makeDeps(overrides: {
 }
 
 describe("fetchMissingMarketData", () => {
+    it("fetches nothing while the provider is deactivated", async () => {
+        const {deps, fetchAdapter} = makeDeps({
+            service: "none", exchanges: ["EURCHF"], indexes: ["dax"], materials: ["au"]
+        });
+
+        expect(await fetchMissingMarketData(deps)).toBe(0);
+
+        for (const fetch of Object.values(fetchAdapter)) expect(fetch).not.toHaveBeenCalled();
+    });
+
     // A pair added on the options page reached the app tab's settings through
     // storage.onChanged, but its rate was never fetched until a reload.
     it("fetches the rate of a selected pair that has none yet, and only that one", async () => {

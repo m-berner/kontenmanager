@@ -12,13 +12,15 @@ import {useAdapters} from "@/adapters/context";
 import {useOnlineStockData} from "@/adapters/ui/composables/useOnlineStockData";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
+import {useSettingsStore} from "@/adapters/ui/stores/settings";
 
 export function useHeaderBarActions(t: (_key: string) => string): {
     onIconClick: (ev: Event) => Promise<void>;
 } {
     const runtime = useRuntimeStore();
     const records = useRecordsStore();
-    const {browserAdapter, alertAdapter, fetchAdapter} = useAdapters();
+    const settings = useSettingsStore();
+    const {appAdapter, browserAdapter, alertAdapter, fetchAdapter} = useAdapters();
     const {refreshAllOnlineData} = useOnlineStockData(t);
 
     const openDialog = (dialogName: DialogNameType, dialogOk: boolean = true): void => {
@@ -44,6 +46,12 @@ export function useHeaderBarActions(t: (_key: string) => string): {
             runtime.beginDownload();
             try {
                 fetchAdapter.clearCache();
+                // First, so the new prices are converted with today's rates. A
+                // load of the rates that is still running delivers those itself.
+                if (!runtime.isExternalDataPending && !runtime.areRatesPending) {
+                    await appAdapter.updateExchangeRates({records, settings, runtime}, controller.signal);
+                    if (controller.signal.aborted) return;
+                }
                 await refreshAllOnlineData({signal: controller.signal});
             } catch (err) {
                 // Superseded by a newer updateQuote() call; not a real failure.
@@ -203,12 +211,12 @@ export function useHeaderBarActions(t: (_key: string) => string): {
         deleteStock: () => {
         },
 
+        // Links, not actions: the router sets the current view once it has
+        // navigated. A click with Ctrl opens another tab and must change nothing here.
         home: () => {
-            runtime.setCurrentView("home");
         },
 
         company: () => {
-            runtime.setCurrentView("company");
         },
 
         setting: async () => {

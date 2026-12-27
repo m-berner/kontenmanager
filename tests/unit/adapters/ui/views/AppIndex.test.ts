@@ -15,12 +15,19 @@ vi.unmock("vuetify");
 
 import en from "@/adapters/ui/_locales/en/gui.json";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
+import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 import AppIndex from "@/adapters/ui/views/AppIndex.vue";
 import {createTestAdapters, mountWithApp} from "@test/mount";
 import {makeAccountDb} from "@test/usecases";
 
-async function setup() {
+async function setup({service = "wstreet"}: { service?: string } = {}) {
+    const fetchAdapter = {
+        clearCache: vi.fn(),
+        fetchExchangesData: vi.fn().mockResolvedValue([]),
+        fetchIndexData: vi.fn().mockResolvedValue([{key: "dax", value: 24000}]),
+        fetchMaterialData: vi.fn().mockResolvedValue([])
+    };
     const loads: Array<{ signal: AbortSignal; end: () => void }> = [];
     const appAdapter = {
         initializeApp: vi.fn().mockResolvedValue({storage: "ok", db: "ok"}),
@@ -37,7 +44,7 @@ async function setup() {
     const wrapper = await mountWithApp(AppIndex, {
         adapters: createTestAdapters({
             appAdapter,
-            fetchAdapter: {clearCache: vi.fn()},
+            fetchAdapter,
             browserAdapter: {
                 getMessage: (key: string) => key,
                 missingHostPermissions: vi.fn().mockResolvedValue([]),
@@ -46,11 +53,14 @@ async function setup() {
         }),
         plugins: [router],
         beforeMount: () => {
-            useSettingsStore().activeAccountId = 1;
+            const settings = useSettingsStore();
+            settings.activeAccountId = 1;
+            settings.service = service;
+            settings.indexes = ["dax"];
             useRecordsStore().accounts.add(makeAccountDb({cID: 1, cCurrency: "EUR"}));
         }
     });
-    return {wrapper, appAdapter, loads};
+    return {wrapper, appAdapter, fetchAdapter, loads};
 }
 
 describe("AppIndex", () => {
@@ -67,6 +77,20 @@ describe("AppIndex", () => {
         loads[0].end();
         await flushPromises();
         expect(wrapper.text()).toContain(en.views.appIndex.fetchDegraded);
+        wrapper.unmount();
+    });
+
+    it("fetches the market data the start left out once a provider is chosen", async () => {
+        const {wrapper, appAdapter, fetchAdapter, loads} = await setup({service: "none"});
+        loads[0].end();
+        await flushPromises();
+        expect(fetchAdapter.fetchIndexData).not.toHaveBeenCalled();
+
+        useSettingsStore().service = "wstreet";
+        await flushPromises();
+
+        expect(appAdapter.refreshExchangeRates).toHaveBeenCalledTimes(1);
+        expect(useRuntimeStore().infoIndexes.get("dax")).toBe(24000);
         wrapper.unmount();
     });
 
