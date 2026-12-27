@@ -10,7 +10,7 @@ import {computed} from "vue";
 import {INDEXED_DB} from "@/domain/constants";
 import * as DomainLogic from "@/domain/logic";
 import type {StockItem} from "@/domain/types";
-import {log} from "@/domain/utils/utils";
+import {log, round2} from "@/domain/utils/utils";
 
 import {useBookingsStore} from "@/adapters/ui/stores/bookings";
 import {useBookingTypesStore} from "@/adapters/ui/stores/bookingTypes";
@@ -44,8 +44,10 @@ export const usePortfolioStore = defineStore("portfolio", function () {
                     mInvest,
                     mDeleteable,
                     // Derived for UI convenience; persisted/ram value may also update by online loads.
-                    mChange:
+                    // Rounded, or a residue of -1e-14 is shown as a loss.
+                    mChange: round2(
                         (rec.mValue ?? 0) * (mPortfolio ?? 0) - (mInvest ?? 0)
+                    )
                 };
             })
             .sort((a, b) => {

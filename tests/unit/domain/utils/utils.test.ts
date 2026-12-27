@@ -122,6 +122,13 @@ describe("DomainUtils: numbers and parsing", () => {
         expect(round2(0)).toBe(0);
     });
 
+    // toBe uses Object.is, so it tells -0 (shown as "-0,00 €") from 0.
+    it("round2 never returns negative zero", () => {
+        expect(round2(100.1 - 70.05 - 30.05)).toBe(0);
+        expect(round2(-0)).toBe(0);
+        expect(round2(-0.01)).toBe(-0.01);
+    });
+
     it("round2 passes non-finite values through", () => {
         expect(round2(Number.NaN)).toBeNaN();
         expect(round2(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);

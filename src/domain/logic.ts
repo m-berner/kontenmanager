@@ -583,7 +583,8 @@ export function resolveAccountingTotal(
     const showTaxesAndFees = taxes !== 0 || fees !== 0;
     return {
         showTaxesAndFees,
-        total: showTaxesAndFees ? finalSum + taxes + fees : finalSum
+        // Rounded, or a residue of -1e-15 is shown as a negative total.
+        total: round2(showTaxesAndFees ? finalSum + taxes + fees : finalSum)
     };
 }
 

@@ -27,6 +27,25 @@ export function getSeparators(locale: string): { group: string; decimal: string 
 }
 
 /**
+ * Whether `text` uses the locale's group separator as its decimal separator, as in "12,50" or
+ * "1.234,50" typed with an English UI. True only where it cannot be grouping: it comes after the
+ * locale's decimal separator, or it is the only separator and has 1-2 digits after it or no digit
+ * before it. "12,345" stays ambiguous and is read by the locale.
+ */
+function usesOtherSeparators(text: string, group: string, decimal: string): boolean {
+    const lastGroup = text.lastIndexOf(group);
+    if (lastGroup === -1) return false;
+    const lastDecimal = text.lastIndexOf(decimal);
+    if (lastDecimal !== -1) return lastGroup > lastDecimal;
+    if (text.indexOf(group) !== lastGroup) return false;
+
+    const before = text.slice(0, lastGroup);
+    const after = text.slice(lastGroup + group.length);
+    // Not after a letter: the dot of an abbreviated currency ("kr.500") is no separator.
+    return /\d$/.test(before) ? /^\d{1,2}(?!\d)/.test(after) : /^\d/.test(after) && !/\p{L}$/u.test(before);
+}
+
+/**
  * Parses a currency text-field value into a number, rounded to 2 decimals.
  *
  * A dot followed by at most 2 digits can only be a real decimal fraction, so
@@ -58,13 +77,14 @@ export function parseCurrency(value: string, locale: string): number {
         return round2(Number.parseFloat(trimmed));
     }
 
-    const {group, decimal} = getSeparators(locale);
+    const compact = trimmed.replace(/\s/g, "");
+    let {group, decimal} = getSeparators(locale);
+    if (usesOtherSeparators(compact, group, decimal)) [group, decimal] = [decimal, group];
     // Strip group (thousands) separators first, then normalize the decimal
     // separator to ".", so locale-formatted display values like "$1,234.56"
     // or "1.234,56 €" both parse to 1234.56.
-    const withoutGroups = group ? trimmed.split(group).join("") : trimmed;
-    const withDotDecimal = decimal === "." ? withoutGroups : withoutGroups.split(decimal).join(".");
-    const normalized = withDotDecimal.replace(/\s/g, "");
+    const withoutGroups = compact.split(group).join("");
+    const normalized = decimal === "." ? withoutGroups : withoutGroups.split(decimal).join(".");
     // Magnitude and sign are matched SEPARATELY, not as one `-?\d+…` pattern. In a locale that
     // prefixes the currency symbol the minus and the first digit are not adjacent ("-$1,234.56" on
     // en-US), so a single pattern would start at the digits and return a POSITIVE number.
@@ -73,7 +93,9 @@ export function parseCurrency(value: string, locale: string): number {
     // submit time, so `oneOfTwo`'s `v < 0` rejection (validationAdapter.ts) depends on it.
     //
     // U+2212 MINUS SIGN is accepted alongside ASCII "-", because some locales' Intl output uses it.
-    const match = normalized.match(/\d+(\.\d*)?/);
+    //
+    // The second alternative is an amount without a leading zero (",50"), which must not become 50.
+    const match = normalized.match(/\d+(\.\d*)?|(?<!\p{L})\.\d+/u);
     if (!match) return 0;
     const isNegative = /[-−]/.test(normalized.slice(0, match.index));
     const magnitude = Number.parseFloat(match[0]);

@@ -43,6 +43,18 @@ describe("Portfolio Store", () => {
         expect(entry.mChange).toBe(120 * 10 - 1000);
     });
 
+    it("shows no loss for an unchanged position whose value has a float residue", () => {
+        const stocks = useStocksStore();
+        stocks.add(makeStockDb({cID: 1, cFadeOut: 0, cFirstPage: 1}));
+        useBookingsStore().add(makeBookingDb({
+            cID: 1, cStockID: 1, cBookingTypeID: BUY, cCount: 100, cDebit: 115, cBookDate: "2026-01-01"
+        }));
+        stocks.items[stocks.getIndexById(1)].mValue = 1.15;
+
+        expect(1.15 * 100 - 115).toBeLessThan(0);
+        expect(usePortfolioStore().active[0].mChange).toBe(0);
+    });
+
     it("marks a stock deletable when it has no bookings", () => {
         const stocks = useStocksStore();
         stocks.add(makeStockDb({cID: 1, cFadeOut: 0, cFirstPage: 1}));

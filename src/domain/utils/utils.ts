@@ -253,13 +253,16 @@ export function normalizeNumber(str: string, locale: "de" | "en"): string {
  * The nudge is deliberately always positive rather than sign-symmetric: that preserves JavaScript's
  * round-half-toward-+Infinity semantics for negative values.
  *
+ * Never returns `-0`: a sum that cancels out can leave a tiny negative residue, and
+ * `Intl.NumberFormat` renders `-0` as "-0,00 €".
+ *
  * @param value - The number to be rounded.
  * @returns The number rounded to two decimal places.
  */
 export function round2(value: number): number {
     if (!Number.isFinite(value)) return value;
     const scaled = value * 100;
-    return Math.round(scaled + Number.EPSILON * Math.abs(scaled)) / 100;
+    return Math.round(scaled + Number.EPSILON * Math.abs(scaled)) / 100 + 0;
 }
 
 /**

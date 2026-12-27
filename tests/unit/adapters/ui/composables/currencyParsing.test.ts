@@ -118,6 +118,41 @@ describe("adapters/ui/composables/currencyParsing", () => {
             expect(parseCurrency("$1,234.56", "en-US")).toBe(1234.56);
         });
 
+        it.each([
+            [",50", "de-DE", 0.5],
+            [".50", "de-DE", 0.5],
+            [".500", "de-DE", 0.5],
+            ["-,50 €", "de-DE", -0.5],
+            [".50", "en-US", 0.5],
+            [",50", "en-US", 0.5],
+            ["$.50", "en-US", 0.5]
+        ])("reads %s (%s) without a leading zero as a fraction", (text, locale, expected) => {
+            expect(parseCurrency(text, locale)).toBe(expected);
+        });
+
+        it.each([
+            ["12,50", "en-US", 12.5],
+            ["12,5", "en-US", 12.5],
+            ["1.234,50", "en-US", 1234.5],
+            ["1.234.567,89 €", "en-US", 1234567.89],
+            ["12.50 €", "de-DE", 12.5],
+            ["$1,234.50", "de-DE", 1234.5]
+        ])("reads %s (%s) in the other notation where it is unambiguous", (text, locale, expected) => {
+            expect(parseCurrency(text, locale)).toBe(expected);
+        });
+
+        it.each([
+            ["12,345", "en-US", 12345],
+            ["1,234,567", "en-US", 1234567],
+            ["12,", "en-US", 12],
+            ["12.", "de-DE", 12],
+            ["1.234.567", "de-DE", 1234567],
+            ["kr.500", "de-DE", 500],
+            ["kr.12.50", "en-US", 12.5]
+        ])("still reads %s (%s) by the locale", (text, locale, expected) => {
+            expect(parseCurrency(text, locale)).toBe(expected);
+        });
+
         it("does not multiply a rounded de-DE value by 10^n on a second, untouched focus/blur", () => {
             // The exact regression scenario: parse once (form entry), then
             // re-parse the value the way onFocus now re-seeds it (2-decimal,

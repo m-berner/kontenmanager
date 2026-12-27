@@ -70,6 +70,12 @@ describe("DomainLogic", () => {
     });
 
     describe("resolveAccountingTotal", () => {
+        it("gives exactly 0 when the rows cancel out but for a float residue", () => {
+            expect(100.1 - 70.05 - 30.05).toBeLessThan(0);
+            expect(DomainLogic.resolveAccountingTotal(100.1 - 70.05 - 30.05, 0, 0).total).toBe(0);
+            expect(DomainLogic.resolveAccountingTotal(100.1 - 70.05, -30.05, 0).total).toBe(0);
+        });
+
         it("adds taxes and fees into the total and shows the rows when either is non-zero", () => {
             expect(DomainLogic.resolveAccountingTotal(1000, 100, 10)).toEqual({
                 showTaxesAndFees: true,
