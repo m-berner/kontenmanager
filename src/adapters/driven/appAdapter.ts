@@ -651,7 +651,8 @@ export function createAppAdapter(deps: AppAdapterDeps) {
      *
      * Unlike {@link refreshExchangeRates} it never resets a rate: the one in use
      * is for the right currency, so it stays if the fetch fails. The
-     * degraded-fetch banner then names its date.
+     * degraded-fetch banner then names its date. Without a rate in use, a failed
+     * fetch takes the same fallbacks as the first load.
      *
      * Does not clear the quote cache; the caller loads every quote afterwards.
      *
@@ -668,9 +669,17 @@ export function createAppAdapter(deps: AppAdapterDeps) {
         ]);
         // After a change of the display currency these are the wrong pairs;
         // `refreshExchangeRates` loads the right ones.
-        if (signal?.aborted || findBaseExchangePairs(stores)?.currency !== base.currency) return;
+        const isOutdated = () => signal?.aborted || findBaseExchangePairs(stores)?.currency !== base.currency;
+        if (isOutdated()) return;
 
         const {runtime} = stores;
+        // 0 means "no rate", see `resolveBaseExchangePairs`.
+        if (runtime.curUsd === 0 || runtime.curEur === 0) {
+            const ecb = await fetchEcbFallback(settled, base.basePairs, signal);
+            if (!isOutdated()) applyBaseExchangeResult(stores, settled, base.basePairs, ecb);
+            return;
+        }
+
         processFetchResult(settled, (data) => {
             applyBaseRates(stores, data);
             saveFxRates(data, Date.now());

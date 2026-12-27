@@ -94,7 +94,8 @@ entry that predates the click.
 
 `appAdapter.updateExchangeRates` then loads the current USD and EUR rates, so prices are not
 converted with the rates from the app's start. A failed fetch keeps the rates in use, and the
-degraded-fetch banner names their date. Skipped while another load of the rates is running,
+degraded-fetch banner names their date; if none is in use, it falls back to the ECB's rate or a
+recent saved one, as at the start. Skipped while another load of the rates is running,
 because the quotes wait for that one. When a rate moved, `CompanyContent`'s watcher also
 reloads the visible rows; per-stock claims decide which answer is written.
 

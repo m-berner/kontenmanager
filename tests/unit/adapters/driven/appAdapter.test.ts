@@ -536,6 +536,55 @@ describe("appAdapter", () => {
             expect(stores.runtime.curUsd).toBe(1.1);
         });
 
+        describe("when the start found no usable rate", () => {
+            const tooOld = Date.now() - CACHE_POLICY.FX_LAST_GOOD_MAX_AGE_MS - 60_000;
+
+            async function startWithoutRate() {
+                mockGetStorage.mockResolvedValue({
+                    [BROWSER_STORAGE.LAST_FX_RATES.key]: {EURUSD: {rate: 1.08, at: tooOld}}
+                });
+                fetchAdapterDep.fetchExchangesData.mockResolvedValue([]);
+                const stores = createStores();
+                await start(stores, {});
+                expect(stores.runtime.curUsd).toBe(0);
+                return stores;
+            }
+
+            it("takes the ECB rate if the fetch fails again", async () => {
+                const stores = await startWithoutRate();
+                const date = Date.UTC(2026, 11, 18);
+                fetchAdapterDep.fetchEcbExchangeRates.mockResolvedValue({date, rates: [{key: "EURUSD", value: 1.07}]});
+
+                await adapter.updateExchangeRates(stores);
+
+                expect([stores.runtime.curUsd, stores.runtime.curEur]).toEqual([1.07, 1]);
+                expect(stores.runtime.baseRatesFallback).toEqual({source: "ecb", asOf: date});
+                expect(stores.runtime.baseRatesOk).toBe(false);
+            });
+
+            it("does not name a saved rate that is too old to be used", async () => {
+                const stores = await startWithoutRate();
+
+                await adapter.updateExchangeRates(stores);
+
+                expect(stores.runtime.curUsd).toBe(0);
+                expect(stores.runtime.baseRatesOk).toBe(false);
+                expect(stores.runtime.baseRatesFallback).toBeNull();
+            });
+
+            it("drops the ECB rate when the display currency changed meanwhile", async () => {
+                const stores = await startWithoutRate();
+                fetchAdapterDep.fetchEcbExchangeRates.mockImplementation(async () => {
+                    stores.records.accounts.items = [{cID: 1, cCurrency: "USD"}];
+                    return {date: Date.now(), rates: [{key: "EURUSD", value: 1.07}]};
+                });
+
+                await adapter.updateExchangeRates(stores);
+
+                expect(stores.runtime.curUsd).toBe(0);
+            });
+        });
+
         it("requests nothing while the provider is deactivated", async () => {
             await adapter.updateExchangeRates(createStores({settings: {service: "none"}}));
             expect(fetchAdapterDep.fetchExchangesData).not.toHaveBeenCalled();
