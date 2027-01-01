@@ -20,7 +20,7 @@ updates:
       playwright:
         patterns: ["@playwright/*"]
     ignore:
-      # Vuetify 4 is a UI migration, not a version bump — upgrade deliberately.
+      # A new Vuetify major is a UI migration, not a version bump — upgrade deliberately.
       - dependency-name: "vuetify"
         update-types: ["version-update:semver-major"]
       # TypeScript 7 is blocked until typescript-eslint supports it.
