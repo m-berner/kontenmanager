@@ -146,7 +146,7 @@
           "passwordWrong": "Falsches Passwort oder beschädigte Datei. Die vorhandenen Daten bleiben unverändert.",
           "oversold": "Import abgebrochen: Bei diesen Aktien wird in einem Verkauf mehr verkauft, als zu dessen Datum im Bestand ist. Bitte korrigieren Sie die Sicherungsdatei. Die vorhandenen Daten bleiben unverändert.",
           "importInfo": {
-            "account": "Konto(s)",
+            "account": "Konto/Konten",
             "booking": "Buchung(en)",
             "bookingType": "Buchungstyp(en)",
             "stock": "Unternehmen",

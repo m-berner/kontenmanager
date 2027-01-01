@@ -121,7 +121,7 @@
       },
       "createPin": {
         "title": "Create startup PIN",
-        "hint": "The PIN keeps curious people on this device from looking at your data. It does not encrypt the data: anyone with access to your browser profile can still read it. Do not use the PIN of your bank card.",
+        "hint": "The PIN protects your data from prying eyes on this device. It does not encrypt the data: anyone with access to your browser profile can still read it. Do not use the PIN of your bank card.",
         "forgetHint": "If you forget the PIN, you have to delete all data and import your last backup.",
         "pinLabel": "New PIN (4 digits)",
         "repeatLabel": "Repeat new PIN",
@@ -247,13 +247,13 @@
       "wrong": "Wrong PIN",
       "wait": "Too many wrong PINs. Next attempt in {time}.",
       "damaged": "The stored PIN is damaged and cannot be checked.",
-      "forgotten": "PIN forgotten?",
+      "forgotten": "Forgot your PIN?",
       "forgottenMessage": "Without the PIN, KontenManager can only be opened by deleting all data: accounts, bookings, companies, settings, and the PIN. Afterwards you can import your last backup.",
       "deleteWord": "DELETE",
       "deleteLabel": "Enter {word} to confirm",
       "delete": "Delete all data",
       "cancel": "Cancel",
-      "deleteFailed": "Deleting failed"
+      "deleteFailed": "Deletion failed"
     },
     "undoSnackbar": {
       "title": "Undo",
