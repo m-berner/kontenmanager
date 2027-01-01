@@ -97,8 +97,7 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
         }
 
         // Require BOTH sides before accepting this tier. With only one, the fallbacks below could
-        // still find the other, which would otherwise stay "0" and be shown as a real 52-week low/high
-        // of 0,00 €.
+        // still find the other, which would otherwise stay "0" and leave its cell empty.
         if (min !== DEFAULT_VALUE && max !== DEFAULT_VALUE) {
             return {min, max};
         }
@@ -159,8 +158,8 @@ function extractGoyaxMinMax(doc: Document): { min: string; max: string } {
 
         // Same protections as tiers 1 and 2: `extractLastNumber`, because of the leading percentage
         // change, and only sides still missing are filled in, so a side found above is never
-        // overwritten with DEFAULT_VALUE. Both sides are required, because one real side next to a "0"
-        // would be shown as a real-looking 52-week low or high of 0,00 €.
+        // overwritten with DEFAULT_VALUE. One side alone is returned too: the table leaves the cell of
+        // a "0" empty.
         if (max === DEFAULT_VALUE) {
             max = extractLastNumber(maxCells[3]?.textContent?.trim() ?? "");
         }
