@@ -337,7 +337,7 @@ notice when a second app tab is opened. To release for desktop only, remove the 
 
 ### Known Addons-Linter Warnings
 
-`addons-linter` may report `UNSAFE_VAR_ASSIGNMENT` for `innerHTML` assignments in the generated bundle (currently `style.js` inside the packaged `.xpi`).
+`addons-linter` may report `UNSAFE_VAR_ASSIGNMENT` for `innerHTML` assignments in the generated bundle (currently `vendor.js` inside the packaged `.xpi`).
 
 - Scope: This is build output, not source (`src/`). The line numbers can change between builds.
 - Why it happens: some runtime/style injection code writes HTML (commonly emitted by bundlers/frameworks/UI libs).

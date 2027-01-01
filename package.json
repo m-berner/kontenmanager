@@ -41,7 +41,7 @@
     "build:prod": "vue-tsc && vite build --mode production",
     "check": "npm run lint && npm run lint:i18n && npm run test:typescript && npm run test:unit",
     "lint": "npx eslint --ext .ts,.vue src/ tests/",
-    "lint:addon": "npx --yes addons-linter@10.9.0 ./releases/firefox/kontenmanager@gmx.de.xpi",
+    "lint:addon": "npx --yes addons-linter@10.18.0 ./releases/firefox/kontenmanager@gmx.de.xpi",
     "lint:i18n": "node scripts/i18n-lint.mjs",
     "test:e2e": "cross-env EXTENSIONS_DIR='../test-app' npm run build:dev && playwright test",
     "test:e2e:headed": "playwright test --headed",
