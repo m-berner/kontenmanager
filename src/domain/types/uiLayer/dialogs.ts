@@ -82,7 +82,9 @@ export type DialogNameType = Extract<
     | "importDatabase"
     | "showAccounting"
     | "deleteAccountConfirmation"
->;
+>
+    // Opened by the question at startup, not from a menu.
+    | "createPin";
 
 export interface TeleportState {
     /** Currently active dialog name. */

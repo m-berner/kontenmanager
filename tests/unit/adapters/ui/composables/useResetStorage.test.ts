@@ -7,6 +7,7 @@
 import {describe, expect, it, vi} from "vitest";
 
 import {BROWSER_STORAGE, ERROR_CATEGORY} from "@/domain/constants";
+import {STARTUP_PIN_KEY} from "@/domain/startupPin";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import type {RecordsDbData} from "@/domain/types";
 import {useResetStorage} from "@/adapters/ui/composables/useResetStorage";
@@ -125,6 +126,17 @@ describe("useResetStorage", () => {
             "views.homeContent.resetStorage.confirmTitle",
             "views.homeContent.resetStorage.successMessage"
         );
+    });
+
+    it("keeps the startup PIN, and writes it back before anything else", async () => {
+        const {onResetStorage, storage} = setup({lastExport: 1700000000000});
+        const record = {salt: "c2FsdA==", hash: "aGFzaA==", failures: 2, lockedUntil: 0};
+        storage.getStorage.mockResolvedValue({[STARTUP_PIN_KEY]: record} as never);
+
+        await onResetStorage();
+
+        expect(storage.clearStorage).toHaveBeenCalledTimes(1);
+        expect(storage.setStorage.mock.calls[0]).toEqual([STARTUP_PIN_KEY, record]);
     });
 
     it("does not write a last-export time that was never set", async () => {

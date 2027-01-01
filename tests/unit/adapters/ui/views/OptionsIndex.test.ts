@@ -81,6 +81,7 @@ describe("OptionsIndex", () => {
         [O.tabs.ind, "CheckboxGrid", "indexes"],
         [O.tabs.mat, "CheckboxGrid", "materials"],
         [O.tabs.ex, "DynamicList", "exchanges"],
+        [O.tabs.pin, "StartupPinSettings", undefined],
         [O.tabs.diag, "DebugLogsToggle", undefined]
     ])("shows under %s the %s (%s)", async (title, name, type) => {
         await openTab(title);

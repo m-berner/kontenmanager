@@ -227,6 +227,27 @@ export function createDatabaseConnectionManager(
     }
 
     /**
+     * Deletes the whole database. Never opens it, so this also works for one
+     * that this build cannot open.
+     */
+    async function deleteDatabase(): Promise<void> {
+        await disconnect();
+        await new Promise<void>((resolve, reject) => {
+            const fail = (reason: string): void => reject(appError(
+                ERROR_DEFINITIONS.SERVICES.DATABASE.DELETE.CODE,
+                ERROR_CATEGORY.DATABASE,
+                false,
+                {dbName, reason}
+            ));
+            const request = indexedDB.deleteDatabase(dbName);
+            request.onsuccess = () => resolve();
+            request.onerror = () => fail(request.error?.name ?? "unknown");
+            request.onblocked = () => fail("blocked by another open connection");
+        });
+        log("DATABASE connection: database deleted", {dbName}, "warn");
+    }
+
+    /**
      * Checks if the database is connected
      */
     function isConnected(): boolean {
@@ -266,6 +287,7 @@ export function createDatabaseConnectionManager(
     return {
         connect,
         disconnect,
+        deleteDatabase,
         isConnected,
         getDatabase,
         onVersionChange,

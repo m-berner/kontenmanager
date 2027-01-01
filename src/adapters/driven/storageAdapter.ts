@@ -56,6 +56,22 @@ export function storageAdapter() {
     }
 
     /**
+     * Removes a single value from local browser storage.
+     */
+    async function removeStorage(key: string): Promise<void> {
+        try {
+            await browser.storage.local.remove(key);
+        } catch (err) {
+            throw appError(
+                ERROR_DEFINITIONS.USE_STORAGE.E.CODE,
+                ERROR_CATEGORY.STORAGE_API,
+                true,
+                {key, originalError: serializeError(err)}
+            );
+        }
+    }
+
+    /**
      * Retrieves values from local browser storage.
      */
     async function getStorage(keys: string[] | null = null): Promise<StorageDataType> {
@@ -143,6 +159,7 @@ export function storageAdapter() {
         clearStorage,
         getStorage,
         setStorage,
+        removeStorage,
         addStorageChangedListener,
         installStorageLocal
     };

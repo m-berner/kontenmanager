@@ -21,6 +21,7 @@ live under `tests/unit/adapters/ui/` alongside `src/adapters/ui/validationAdapte
 - `fetch.test.ts`
 - `importExport.test.ts`
 - `importExportAdapter.test.ts`
+- `pinAdapter.test.ts`
 - `storageAdapter.test.ts`
 - `taskAdapter.test.ts`
 

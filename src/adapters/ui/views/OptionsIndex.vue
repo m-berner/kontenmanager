@@ -8,8 +8,8 @@
 /**
  * @fileoverview OptionsIndex renders the extension options page. It provides
  * tabs for theme selection, quote/market-data service selection, the default
- * currency, configuration of markets, indexes, materials, and exchanges, and
- * a diagnostics tab for the debug-logging toggle. Below the tabs it shows which
+ * currency, configuration of markets, indexes, materials, and exchanges, the
+ * startup PIN, and a diagnostics tab for the debug-logging toggle. Below the tabs it shows which
  * build is installed. All content is rendered
  * using dedicated components and localized via Vue I18n.
  */
@@ -26,6 +26,7 @@ import CurrencySelector from "@/adapters/ui/components/CurrencySelector.vue";
 import DebugLogsToggle from "@/adapters/ui/components/DebugLogsToggle.vue";
 import DynamicList from "@/adapters/ui/components/DynamicList.vue";
 import ServiceSelector from "@/adapters/ui/components/ServiceSelector.vue";
+import StartupPinSettings from "@/adapters/ui/components/StartupPinSettings.vue";
 import ThemeSelector from "@/adapters/ui/components/ThemeSelector.vue";
 
 const {t} = useI18n();
@@ -95,6 +96,13 @@ log("VIEWS OptionsIndex: setup", window.location.href, "info");
             </v-row>
           </v-tabs-window-item>
           <v-tabs-window-item :value="7">
+            <v-row>
+              <v-col cols="12" md="6" sm="6">
+                <StartupPinSettings/>
+              </v-col>
+            </v-row>
+          </v-tabs-window-item>
+          <v-tabs-window-item :value="8">
             <v-row>
               <v-col cols="12" md="6" sm="6">
                 <DebugLogsToggle/>

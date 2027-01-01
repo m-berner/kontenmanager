@@ -44,6 +44,30 @@ describe("database on a real IndexedDB implementation", () => {
         vi.unstubAllGlobals();
     });
 
+    it("deletes the whole database, also one from a newer build", async () => {
+        (await openRaw(INDEXED_DB.CURRENT_VERSION + 1, (raw) => raw.createObjectStore("newer"))).close();
+        await expect(db.connect()).rejects.toMatchObject({code: ERROR_DEFINITIONS.SERVICES.DATABASE.NEWER_VERSION.CODE});
+
+        await db.deleteDatabase();
+
+        expect(await indexedDB.databases()).toEqual([]);
+    });
+
+    it("deletes the database it is connected to", async () => {
+        await db.connect();
+        await db.deleteDatabase();
+
+        expect(db.isConnected()).toBe(false);
+        expect(await indexedDB.databases()).toEqual([]);
+    });
+
+    it("reports a database that another connection keeps open", async () => {
+        const other = await openRaw(1);
+
+        await expect(db.deleteDatabase()).rejects.toMatchObject({code: ERROR_DEFINITIONS.SERVICES.DATABASE.DELETE.CODE});
+        other.close();
+    });
+
     /** Two accounts, each with a stock, a booking type and a booking. */
     async function seed(): Promise<void> {
         const add = (storeName: string, rows: unknown[]) => ({

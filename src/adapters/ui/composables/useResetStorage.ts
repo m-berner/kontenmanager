@@ -16,6 +16,7 @@ import type {SettingsPort} from "@/app/usecases/ports";
 
 import {BROWSER_STORAGE} from "@/domain/constants";
 import {isConfirmDialogBusyError} from "@/domain/errors";
+import {STARTUP_PIN_KEY} from "@/domain/startupPin";
 import type {RecordsDbData, StorageDataType, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
@@ -96,11 +97,18 @@ export function useResetStorage(deps: ResetStorageDeps) {
             // The last-export time records a fact about the data, not a preference:
             // a settings reset must not make the backup reminder claim that no
             // backup was ever made. The remembered FX rates are the same kind of
-            // fact — the last stage of the rate fallback — and are kept too.
+            // fact — the last stage of the rate fallback — and are kept too. So is
+            // the startup PIN: removing it needs the PIN itself (options page).
             const lastExport = settings.lastExport;
             const fxKey = BROWSER_STORAGE.LAST_FX_RATES.key;
-            const lastFxRates = (await deps.storage.getStorage([fxKey]))[fxKey];
+            const kept = await deps.storage.getStorage([fxKey, STARTUP_PIN_KEY]);
+            const lastFxRates = kept[fxKey];
+            const startupPin = (kept as Record<string, unknown>)[STARTUP_PIN_KEY];
             await deps.storage.clearStorage();
+            // First, so that nothing that fails below leaves the app without its lock.
+            if (startupPin !== undefined) {
+                await deps.storage.setStorage(STARTUP_PIN_KEY, startupPin as StorageValueType);
+            }
             await deps.storage.installStorageLocal();
             if (lastExport > 0) {
                 await deps.storage.setStorage(BROWSER_STORAGE.LAST_EXPORT.key, lastExport);

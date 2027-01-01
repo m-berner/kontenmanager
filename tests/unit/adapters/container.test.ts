@@ -21,6 +21,7 @@ vi.mock("@/adapters/driven/faviconAdapter", () => ({createFaviconAdapter: () => 
 vi.mock("@/adapters/driven/fetchAdapter", () => ({createFetchAdapter: () => ({kind: "fetch"})}));
 vi.mock("@/adapters/driven/importExportAdapter", () => ({createImportExportAdapter: () => ({kind: "importExport"})}));
 vi.mock("@/adapters/driven/taskAdapter", () => ({createTaskAdapter: () => ({kind: "task"})}));
+vi.mock("@/adapters/driven/pinAdapter", () => ({createPinAdapter: () => ({kind: "pin"})}));
 vi.mock("@/adapters/driven/storageAdapter", () => ({storageAdapter: {kind: "real-storage"}}));
 
 const {createAdapters} = await import("@/adapters/container");

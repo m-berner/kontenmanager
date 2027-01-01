@@ -119,6 +119,14 @@
         "title": "Unternehmen einblenden",
         "selectLabel": "Unternehmen"
       },
+      "createPin": {
+        "title": "Start-PIN anlegen",
+        "hint": "Die PIN schützt vor neugierigen Blicken an diesem Gerät. Sie verschlüsselt die Daten nicht: Wer Zugriff auf Ihr Browserprofil hat, kann sie trotzdem lesen. Verwenden Sie nicht die PIN Ihrer Bankkarte.",
+        "forgetHint": "Wenn Sie die PIN vergessen, müssen Sie alle Daten löschen und Ihre letzte Sicherung importieren.",
+        "pinLabel": "Neue PIN (4 Ziffern)",
+        "repeatLabel": "Neue PIN wiederholen",
+        "success": "Die Start-PIN wurde angelegt. Sie wird beim nächsten Öffnen abgefragt."
+      },
       "importDatabase": {
         "title": "Daten importieren",
         "messageDelete": "Alle vorhandenen Daten werden gelöscht!",
@@ -234,6 +242,19 @@
       "close": "Schließen",
       "pendingAlerts": "Weitere ausstehende Meldungen: {count}"
     },
+    "lockScreen": {
+      "pinLabel": "PIN",
+      "wrong": "Falsche PIN",
+      "wait": "Zu viele falsche PINs. Nächster Versuch in {time}.",
+      "damaged": "Die gespeicherte PIN ist beschädigt und kann nicht geprüft werden.",
+      "forgotten": "PIN vergessen?",
+      "forgottenMessage": "Ohne die PIN lässt sich KontenManager nur öffnen, wenn alle Daten gelöscht werden: Konten, Buchungen, Unternehmen, Einstellungen und die PIN. Danach können Sie Ihre letzte Sicherung importieren.",
+      "deleteWord": "LÖSCHEN",
+      "deleteLabel": "Zum Bestätigen {word} eingeben",
+      "delete": "Alle Daten löschen",
+      "cancel": "Abbrechen",
+      "deleteFailed": "Löschen fehlgeschlagen"
+    },
     "undoSnackbar": {
       "title": "Rückgängig machen",
       "undo": "Rückgängig",
@@ -289,6 +310,10 @@
     }
   },
   "validators": {
+    "pinRules": {
+      "format": "Genau 4 Ziffern",
+      "repeat": "Die PINs stimmen nicht überein"
+    },
     "backupPasswordRules": {
       "length": "Mindestens {min} Zeichen",
       "repeat": "Die Passwörter stimmen nicht überein"
@@ -350,6 +375,10 @@
       "initFailedMessage": "Die Anwendung konnte nicht gestartet werden. Das ist oft vorübergehend — bitte erneut versuchen.",
       "newerDatabaseMessage": "Die gespeicherten Daten stammen von einer neueren Version dieser Erweiterung. Bitte die neueste Version installieren; mit dieser älteren Version können sie nicht geöffnet werden.",
       "olderDatabaseMessage": "Die gespeicherten Daten stammen von einer zu alten Version dieser Erweiterung und können mit dieser Version nicht mehr geöffnet werden. Die Daten wurden nicht verändert.",
+      "pinQuestionTitle": "Start-PIN",
+      "pinQuestionMessage": "Es wurde noch keine Start-PIN angelegt. Jeder, der diesen Browser benutzt, kann Ihre Konten sehen. Möchten Sie jetzt eine PIN anlegen?",
+      "pinQuestionCreate": "PIN anlegen",
+      "pinQuestionLater": "Später",
       "backupReminderTitle": "Datensicherung",
       "backupReminderMessage": "Ihre letzte Sicherung ist {days} Tage alt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Datenbank exportieren“ eine aktuelle Sicherung anlegen.",
       "backupReminderNever": "Es wurde noch keine Sicherung angelegt. Alle Daten liegen nur in diesem Browserprofil — bitte mit „Datenbank exportieren“ eine Sicherung anlegen. Die Erinnerung kommt wieder, wenn die letzte Sicherung älter als {days} Tage ist.",
@@ -510,6 +539,7 @@
           "content": [
             "Unter 'Einstellungen' wählen Sie eines von sechs Farbschemata (u. a. Hell, Dunkel, Ozean) und legen fest, welcher Dienst Kurs- und Marktdaten liefert.",
             "Weitere Reiter verwalten die Standardwährung neuer Konten, die Marktplätze für das Buchungsformular sowie die Listen für Indizes, Rohstoffe und Wechselkurse, die in der Infoleiste erscheinen.",
+            "Im Reiter 'Start-PIN' legen Sie eine vierstellige PIN an, die beim Öffnen von KontenManager abgefragt wird; dort ändern oder entfernen Sie sie auch.",
             "Die Konfiguration wird lokal in Ihrem Browser gespeichert und beim Öffnen der Erweiterung automatisch geladen."
           ],
           "icon": ""
@@ -535,6 +565,7 @@
         "ind": "Indizes",
         "mat": "Rohstoffe",
         "ex": "Wechselkurse",
+        "pin": "Start-PIN",
         "diag": "Diagnose"
       },
       "themeNames": {
@@ -564,6 +595,15 @@
         "commit": "Commit {commit}",
         "modified": "(mit nicht committeten Änderungen)"
       },
+      "startupPin": {
+        "title": "Start-PIN",
+        "currentLabel": "Aktuelle PIN",
+        "create": "PIN anlegen",
+        "change": "PIN ändern",
+        "remove": "PIN entfernen",
+        "changed": "Die Start-PIN wurde geändert.",
+        "removed": "Die Start-PIN wurde entfernt."
+      },
       "debugLogs": {
         "label": "Debug-Protokollierung aktivieren",
         "hint": "Schreibt ausführliche Protokolle in die Browser-Konsole (Entwicklerwerkzeuge), um ein Problem zu diagnostizieren. Kann Konto- und Buchungsdaten enthalten – nach der Fehlersuche wieder deaktivieren."
@@ -587,7 +627,7 @@
         "paragraphs": [
           {
             "subTitle": "Lokale Daten",
-            "content": "Ihre Konten und Buchungen werden an keinen Server gesendet. Die Daten werden in einer IndexedDB-Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten im Browser sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil hat, kann sie lesen. Exportierte Sicherungsdateien sind nur verschlüsselt, wenn Sie beim Export ein Passwort vergeben. Bewahren Sie unverschlüsselte Sicherungen deshalb an einem geschützten Ort auf. Das Passwort wird nicht gespeichert.",
+            "content": "Ihre Konten und Buchungen werden an keinen Server gesendet. Die Daten werden in einer IndexedDB-Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten im Browser sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil hat, kann sie lesen, auch wenn Sie eine Start-PIN angelegt haben. Exportierte Sicherungsdateien sind nur verschlüsselt, wenn Sie beim Export ein Passwort vergeben. Bewahren Sie unverschlüsselte Sicherungen deshalb an einem geschützten Ort auf. Das Passwort wird nicht gespeichert.",
             "icon": ""
           },
           {

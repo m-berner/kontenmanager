@@ -72,6 +72,9 @@ export interface DatabaseConnection {
     /** Closes the active database connection. */
     disconnect(): Promise<void>;
 
+    /** Deletes the whole database, without opening it. */
+    deleteDatabase(): Promise<void>;
+
     /** Whether the database is currently connected. */
     isConnected(): boolean;
 

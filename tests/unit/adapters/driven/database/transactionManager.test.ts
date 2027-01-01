@@ -58,6 +58,7 @@ describe("TransactionManager", () => {
         connection = {
             connect: vi.fn(),
             disconnect: vi.fn(),
+            deleteDatabase: vi.fn(),
             isConnected: vi.fn().mockReturnValue(true),
             getDatabase: vi.fn().mockReturnValue({transaction: transactionMock} as unknown as IDBDatabase),
             onVersionChange: vi.fn(),

@@ -20,15 +20,17 @@ import {useSettingsStore} from "@/adapters/ui/stores/settings";
 import AppIndex from "@/adapters/ui/views/AppIndex.vue";
 import {ERROR_CATEGORY} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
-import {createTestAdapters, mountWithApp} from "@test/mount";
+import {createTestAdapters, fieldByLabel, mountWithApp, typeInto} from "@test/mount";
 import {makeAccountDb} from "@test/usecases";
 
-async function setup({service = "wstreet", initializeApp, lastExport = 0, hasAccount = true, missingHosts = []}: {
+async function setup({service = "wstreet", initializeApp, lastExport = 0, hasAccount = true, missingHosts = [], pinAdapter, confirm = false}: {
     service?: string;
     initializeApp?: ReturnType<typeof vi.fn>;
     lastExport?: number;
     hasAccount?: boolean;
     missingHosts?: string[];
+    pinAdapter?: Record<string, ReturnType<typeof vi.fn>>;
+    confirm?: boolean;
 } = {}) {
     const fetchAdapter = {
         clearCache: vi.fn(),
@@ -53,12 +55,14 @@ async function setup({service = "wstreet", initializeApp, lastExport = 0, hasAcc
     const adapters = createTestAdapters({
         appAdapter,
         fetchAdapter,
+        ...(pinAdapter ? {pinAdapter} : {}),
         browserAdapter: {
             getMessage: (key: string) => key,
             missingHostPermissions: vi.fn().mockResolvedValue(missingHosts),
             requestHostPermissions
         }
     });
+    vi.mocked(adapters.alertAdapter.feedbackConfirm).mockResolvedValue(confirm);
     const wrapper = await mountWithApp(AppIndex, {
         adapters,
         plugins: [router],
@@ -181,6 +185,69 @@ describe("AppIndex", () => {
             const {wrapper, alerts} = await setup(options);
 
             expect(alerts.feedbackInfo).not.toHaveBeenCalled();
+            wrapper.unmount();
+        });
+    });
+
+    describe("startup PIN", () => {
+        const T = en.views.appIndex;
+        const L = en.components.lockScreen;
+        const RECENT = {lastExport: Date.now() - 86_400_000};
+        const withPin = (verify = vi.fn().mockResolvedValue({ok: true, waitMs: 0})) => ({
+            status: vi.fn().mockResolvedValue({state: "set", waitMs: 0}),
+            verify
+        });
+
+        it("initializes nothing until the right PIN was entered", async () => {
+            const verify = vi.fn().mockResolvedValueOnce({ok: false, waitMs: 0}).mockResolvedValue({ok: true, waitMs: 0});
+            const {wrapper, appAdapter, loads, alerts} = await setup({...RECENT, pinAdapter: withPin(verify)});
+            expect(fieldByLabel(wrapper, L.pinLabel).exists()).toBe(true);
+
+            await typeInto(wrapper, L.pinLabel, "1111");
+            expect(appAdapter.initializeApp).not.toHaveBeenCalled();
+            expect(loads).toHaveLength(0);
+            expect(wrapper.text()).not.toContain("my bookings");
+
+            await typeInto(wrapper, L.pinLabel, "0042");
+            expect(verify).toHaveBeenLastCalledWith("0042");
+            expect(appAdapter.initializeApp).toHaveBeenCalledTimes(1);
+            expect(wrapper.text()).toContain("my bookings");
+            expect(alerts.feedbackConfirm).not.toHaveBeenCalled();
+            wrapper.unmount();
+        });
+
+        it("stays closed if the PIN cannot be read, and a retry leads to the lock screen", async () => {
+            const pinAdapter = withPin();
+            pinAdapter.status.mockRejectedValueOnce(new Error("storage"));
+            const {wrapper, appAdapter} = await setup({pinAdapter});
+            expect(wrapper.text()).toContain(T.initFailedMessage);
+
+            await wrapper.findAll("button").find((b) => b.text() === T.retry)!.trigger("click");
+            await flushPromises();
+
+            expect(fieldByLabel(wrapper, L.pinLabel).exists()).toBe(true);
+            expect(appAdapter.initializeApp).not.toHaveBeenCalled();
+            wrapper.unmount();
+        });
+
+        it.each([[true, "createPin"], [false, undefined]])(
+            "asks for a PIN if there is none (answer: %s)", async (confirm, dialog) => {
+                const {wrapper, alerts} = await setup({...RECENT, confirm});
+
+                expect(alerts.feedbackConfirm).toHaveBeenCalledWith(
+                    T.pinQuestionTitle, T.pinQuestionMessage, expect.anything()
+                );
+                expect(useRuntimeStore().dialogName).toBe(dialog);
+                wrapper.unmount();
+            });
+
+        it.each([
+            ["a backup is due", {lastExport: 0}],
+            ["there is no data yet", {...RECENT, hasAccount: false}]
+        ])("does not ask if %s", async (_name, options) => {
+            const {wrapper, alerts} = await setup(options);
+
+            expect(alerts.feedbackConfirm).not.toHaveBeenCalled();
             wrapper.unmount();
         });
     });

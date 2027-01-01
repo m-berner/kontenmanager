@@ -33,8 +33,11 @@ The mission of the components layer is to:
 - `DialogPort.vue`
 - `DotMenu.vue`
 - `DynamicList.vue`
+- `LockScreen.vue`
 - `MenuItem.vue`
+- `PinFields.vue`
 - `ServiceSelector.vue`
+- `StartupPinSettings.vue`
 - `ThemeSelector.vue`
 - `UndoSnackbar.vue`
 - `ValidationMessage.vue`

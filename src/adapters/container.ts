@@ -14,6 +14,7 @@ import {createDatabaseAdapter} from "@/adapters/driven/database/databaseAdapter"
 import {createFaviconAdapter} from "@/adapters/driven/faviconAdapter";
 import {createFetchAdapter} from "@/adapters/driven/fetchAdapter";
 import {createImportExportAdapter} from "@/adapters/driven/importExportAdapter";
+import {createPinAdapter} from "@/adapters/driven/pinAdapter";
 import {storageAdapter} from "@/adapters/driven/storageAdapter";
 import {createTaskAdapter} from "@/adapters/driven/taskAdapter";
 
@@ -50,6 +51,7 @@ export type AdaptersOverrides = Partial<{
     importExportAdapter: ReturnType<typeof createImportExportAdapter>;
     taskAdapter: ReturnType<typeof createTaskAdapter>;
     storageAdapter: typeof storageAdapter;
+    pinAdapter: ReturnType<typeof createPinAdapter>;
     repositories: RepositoryMap;
     appAdapter: ReturnType<typeof createAppAdapter>;
 }>;
@@ -67,6 +69,7 @@ export function createAdapters(overrides: AdaptersOverrides = {}) {
     // Bound to a local like every other adapter, so an override reaches both
     // the container and `appAdapter`'s Phase 1.
     const storage = overrides.storageAdapter ?? storageAdapter;
+    const pinAdapter = overrides.pinAdapter ?? createPinAdapter({storageAdapter: storage});
     const appAdapter =
         overrides.appAdapter ??
         createAppAdapter({
@@ -81,6 +84,7 @@ export function createAdapters(overrides: AdaptersOverrides = {}) {
         fetchAdapter,
         faviconAdapter,
         storageAdapter: storage,
+        pinAdapter,
         importExportAdapter,
         taskAdapter,
         appAdapter,

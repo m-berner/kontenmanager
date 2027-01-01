@@ -69,6 +69,13 @@ export function createDatabaseAdapter(
     }
 
     /**
+     * Deletes the whole database, also one this build cannot open
+     */
+    async function deleteDatabase(): Promise<void> {
+        return connection.deleteDatabase();
+    }
+
+    /**
      * Checks if the database is connected
      */
     function isConnected(): boolean {
@@ -259,6 +266,7 @@ export function createDatabaseAdapter(
         getTransactionManager,
         connect,
         disconnect,
+        deleteDatabase,
         isConnected,
         onVersionChange,
         onConnectionLost,

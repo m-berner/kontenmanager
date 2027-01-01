@@ -1,7 +1,7 @@
 import {expect, test} from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
-import {getBuildDir, startStaticServer, stubBrowser} from "./support/harness";
+import {blockExternalRequests, getBuildDir, startStaticServer, stubBrowser} from "./support/harness";
 
 async function getStorageValue(page: import("@playwright/test").Page, key: string): Promise<unknown> {
     const stored = await page.evaluate((k) => (window as unknown as {
@@ -200,6 +200,44 @@ test.describe("Options page (firefox)", () => {
             await expect(daxCheckbox).toBeChecked();
             await expect.poll(() => getStorageValue(page, "sIndexes"), {timeout: 10_000})
                 .toEqual(expect.arrayContaining(["dax", "dow"]));
+        } finally {
+            await server.close();
+        }
+    });
+
+    test("startupPin: a PIN created here locks the app until it is entered", async ({page}) => {
+        const server = await startStaticServer(getBuildDir());
+        try {
+            await page.addInitScript(stubBrowser);
+            await blockExternalRequests(page, server.baseUrl);
+            await page.goto(`${server.baseUrl}/adapters/ui/entrypoints/options.html`, {waitUntil: "load"});
+
+            // Tab index 7 = "Startup PIN" / "Start-PIN" (StartupPinSettings).
+            await page.locator(".v-tab").nth(7).click();
+            const fields = page.locator('input[type="password"]');
+            await expect(fields).toHaveCount(2, {timeout: 15_000});
+            await fields.nth(0).fill("0042");
+            await fields.nth(1).fill("0042");
+            await page.locator("#save-startup-pin").click();
+            await expect.poll(() => getStorageValue(page, "sStartupPin"), {timeout: 10_000}).toBeTruthy();
+            const record = await getStorageValue(page, "sStartupPin");
+
+            // The stubbed storage starts empty on every page, so the PIN is put back before the app reads it.
+            await page.addInitScript((value) => {
+                void (window as unknown as {
+                    browser: { storage: { local: { set: (_i: unknown) => Promise<void> } } }
+                }).browser.storage.local.set({sStartupPin: value});
+            }, record);
+            await page.goto(`${server.baseUrl}/adapters/ui/entrypoints/app.html`, {waitUntil: "load"});
+
+            const pin = page.locator("#startup-pin");
+            await expect(pin).toBeVisible({timeout: 45_000});
+            await pin.fill("1111");
+            await expect(page.getByText(/Wrong PIN|Falsche PIN/)).toBeVisible({timeout: 10_000});
+            await expect(page.locator("header.v-app-bar")).toHaveCount(0);
+
+            await pin.fill("0042");
+            await expect(page.locator("header.v-app-bar").first()).toBeVisible({timeout: 45_000});
         } finally {
             await server.close();
         }

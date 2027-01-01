@@ -98,6 +98,9 @@ export function createTestAdapters(overrides: Partial<Record<keyof Adapters, unk
             setStorage: vi.fn().mockResolvedValue(undefined),
             getStorage: vi.fn().mockResolvedValue({})
         }),
+        pinAdapter: {
+            status: vi.fn().mockResolvedValue({state: "none", waitMs: 0})
+        },
         ...overrides
     } as unknown as Adapters;
 }

@@ -111,6 +111,11 @@ singleton).
 Adapter wrapper around `browser.storage.local` that provides a typed API, default installation, and consistent error
 handling.
 
+### 🔒 `pinAdapter.ts` (`createPinAdapter`)
+
+Stores and checks the startup PIN (rules: `src/domain/startupPin.ts`). Counts wrong PINs before it reports them, and
+checks none during a wait. The PIN is a screen lock: the database itself is not encrypted.
+
 ## Directory Structure
 
 ### Directories
@@ -122,12 +127,14 @@ handling.
 
 - `alertAdapter.ts`: AlertAdapter, AlertSink, createAlertAdapter
 - `appAdapter.ts`: AppAdapter, AppAdapterDeps, AppStores, createAppAdapter
+- `base64.ts`: toBase64, fromBase64
 - `backupCrypto.ts`: encryptBackupText, decryptBackupText
 - `browserAdapter.ts`: BrowserAdapter, createBrowserAdapter
 - `faviconAdapter.ts`: FaviconAdapter, createFaviconAdapter
 - `fetchAdapter.ts`: FetchAdapter, createFetchAdapter, clearCache, getCache, ...
 - `importExportAdapter.ts`: validateBackupData, readJsonFile, decryptBackup, stringifyDatabase, verifyExportIntegrity,
   createImportExportAdapter, ...
+- `pinAdapter.ts`: PinAdapter, createPinAdapter
 - `storageAdapter.ts`: storageAdapter
 - `taskAdapter.ts`: ensureConnected, createTaskAdapter, TaskAdapter
 - `types.ts`

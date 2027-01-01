@@ -9,19 +9,21 @@
  * @fileoverview AppIndex is the application shell for the popup/app context.
  * It orchestrates startup initialization, theme application, and renders the
  * named view outlets (title, header, info, default, footer). Displays a
- * loading indicator until initialization completes.
+ * loading indicator until initialization completes. With a startup PIN, nothing
+ * is initialized before the PIN was entered.
  */
 
 import {computed, onBeforeMount, onUnmounted, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {RouterView, useRouter} from "vue-router";
 
-import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
+import {ERROR_DEFINITIONS, isAppError, isConfirmDialogBusyError} from "@/domain/errors";
 import {BACKUP_REMINDER_DAYS, isBackupReminderDue, resolveDisplayCurrency} from "@/domain/logic";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
 import AlertOverlay from "@/adapters/ui/components/AlertOverlay.vue";
+import LockScreen from "@/adapters/ui/components/LockScreen.vue";
 import UndoSnackbar from "@/adapters/ui/components/UndoSnackbar.vue";
 import {watchCompanyViewGuard} from "@/adapters/ui/composables/companyViewGuard";
 import {createExternalDataLoader} from "@/adapters/ui/composables/externalDataLoader";
@@ -39,7 +41,7 @@ const grantButtonSlot = computed(() => (compact.value ? "default" : "append"));
 const settings = useSettingsStore();
 const records = useRecordsStore();
 const runtime = useRuntimeStore();
-const {alertAdapter, appAdapter, browserAdapter, fetchAdapter} = useAdapters();
+const {alertAdapter, appAdapter, browserAdapter, fetchAdapter, pinAdapter} = useAdapters();
 
 // Sites in the manifest the browser has not granted; see useHostPermissions.ts.
 // A reload after granting re-runs every fetch that failed for lack of them.
@@ -69,6 +71,9 @@ watch(() => settings.activeAccountId, () => runtime.clearStocksPages());
 watch(() => settings.stocksPerPage, () => runtime.clearStocksPages());
 
 const isInitialized = ref(false);
+// Whether the startup PIN still has to be entered. Until it is "open", the
+// database is not opened, so no account data is in memory.
+const lockState = ref<"checking" | "locked" | "open">("checking");
 
 // Exchange rates and market data, loaded after the app is shown.
 const stores = {records, settings, runtime};
@@ -237,7 +242,7 @@ const runInitialization = async (): Promise<void> => {
     isInitialized.value = true;
     void externalData.loadAll();
     void hostPermissions.check();
-    void remindToBackUp();
+    void remindAfterStart();
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       log("VIEWS AppIndex: Initialization aborted");
@@ -249,14 +254,68 @@ const runInitialization = async (): Promise<void> => {
   }
 };
 
+/** Starts the app, or shows the lock screen if there is a startup PIN. */
+async function start(): Promise<void> {
+  hasInitError.value = false;
+  try {
+    lockState.value = (await pinAdapter.status()).state === "none" ? "open" : "locked";
+  } catch (err) {
+    // Without an answer the app stays closed.
+    log("VIEWS AppIndex: reading the startup PIN failed", err, "error");
+    hasInitError.value = true;
+    return;
+  }
+  if (lockState.value === "open") {
+    await runInitialization();
+  } else {
+    // For the theme; `initializeApp` loads the settings again.
+    await settings.load();
+  }
+}
+
+async function onUnlocked(): Promise<void> {
+  lockState.value = "open";
+  await runInitialization();
+}
+
+/** The backup first: without one, a forgotten PIN costs all data. */
+async function remindAfterStart(): Promise<void> {
+  if (await remindToBackUp()) return;
+  if (records.accounts.items.length > 0) await askForPin();
+}
+
+/** Once per app start, offers to create a startup PIN if there is none. */
+async function askForPin(): Promise<void> {
+  try {
+    if ((await pinAdapter.status()).state !== "none") return;
+    const create = await alertAdapter.feedbackConfirm(
+        t("views.appIndex.pinQuestionTitle"),
+        t("views.appIndex.pinQuestionMessage"),
+        {
+          confirm: {
+            confirmText: t("views.appIndex.pinQuestionCreate"),
+            cancelText: t("views.appIndex.pinQuestionLater"),
+            type: "info"
+          }
+        }
+    );
+    if (create) runtime.setTeleport({dialogName: "createPin", dialogOk: true, dialogVisibility: true});
+  } catch (err) {
+    // Another confirmation is open: the next start asks again.
+    log("VIEWS AppIndex: asking for a startup PIN failed", err, isConfirmDialogBusyError(err) ? "info" : "warn");
+  }
+}
+
 /**
  * Every account, booking and stock lives only in this browser profile. Once
  * per app start, remind the user to export when no backup was ever made or
  * the last one is old (see isBackupReminderDue). Persistent until dismissed:
  * a toast that vanishes before it is read would defeat the point.
+ *
+ * @returns Whether a backup is due.
  */
-async function remindToBackUp(): Promise<void> {
-  if (!isBackupReminderDue(settings.lastExport, Date.now(), records.accounts.items.length > 0)) return;
+async function remindToBackUp(): Promise<boolean> {
+  if (!isBackupReminderDue(settings.lastExport, Date.now(), records.accounts.items.length > 0)) return false;
   const message = settings.lastExport > 0
       ? t("views.appIndex.backupReminderMessage", {
         days: Math.floor((Date.now() - settings.lastExport) / 86_400_000)
@@ -267,13 +326,15 @@ async function remindToBackUp(): Promise<void> {
   } catch (err) {
     log("VIEWS AppIndex: showing the backup reminder failed", err, "warn");
   }
+  return true;
 }
 
 const onRetryInit = async (): Promise<void> => {
   if (isRetrying.value) return;
   isRetrying.value = true;
   try {
-    await runInitialization();
+    // While the lock is not open, a retry must not go around it.
+    await (lockState.value === "open" ? runInitialization() : start());
   } finally {
     isRetrying.value = false;
   }
@@ -286,7 +347,7 @@ const onRetryInit = async (): Promise<void> => {
 
 onBeforeMount(async () => {
   log("VIEWS AppIndex: onBeforeMount");
-  await runInitialization();
+  await start();
 });
 
 onUnmounted(() => {
@@ -377,6 +438,7 @@ log("VIEWS AppIndex: setup", window.location.href, "info");
         </v-container>
       </v-main>
     </template>
+    <LockScreen v-else-if="lockState === 'locked'" @unlocked="onUnlocked"/>
     <template v-else>
       <v-main>
         <v-container

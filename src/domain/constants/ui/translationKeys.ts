@@ -38,6 +38,7 @@ export const TRANSLATION_KEYS = {
     TAB_IND: "views.optionsIndex.tabs.ind",
     TAB_MAT: "views.optionsIndex.tabs.mat",
     TAB_EX: "views.optionsIndex.tabs.ex",
+    TAB_PIN: "views.optionsIndex.tabs.pin",
     TAB_DIAG: "views.optionsIndex.tabs.diag",
 
     // Home/Bookings

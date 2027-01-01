@@ -14,8 +14,8 @@ what's specific to this folder.
   stock, show dividend, export database, show accounting, fade-in-stock, manual quote refresh, depot-sum chip,
   the `Ctrl+Alt+R` storage-reset shortcut, Help/Privacy footer navigation, opening the options page). By far the
   largest spec file — most new coverage belongs here unless it needs its own fixture or boot sequence.
-- `options-page.spec.ts`: the standalone Options page — theme selection, market data provider selection, and the
-  Markets/Indexes tabs.
+- `options-page.spec.ts`: the standalone Options page — theme selection, market data provider selection, the
+  Markets/Indexes tabs, and a startup PIN that then locks the app.
 
 ## Subfolders
 

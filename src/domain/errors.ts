@@ -52,7 +52,13 @@ export const ERROR_DEFINITIONS = {
         A: {CODE: "#sux", MSG: "Failed to clear local storage"},
         B: {CODE: "#suz", MSG: "Failed to write local storage"},
         C: {CODE: "#sum", MSG: "Failed to read local storage"},
-        D: {CODE: "#sus", MSG: "Failed to install storage defaults"}
+        D: {CODE: "#sus", MSG: "Failed to install storage defaults"},
+        E: {CODE: "#sur", MSG: "Failed to remove a value from local storage"}
+    },
+
+    STARTUP_PIN: {
+        FORMAT: {CODE: "#spf", MSG: "The PIN must have 4 digits"},
+        EXISTS: {CODE: "#spe", MSG: "There is already a startup PIN"}
     },
 
     UTILS: {
@@ -135,6 +141,7 @@ export const ERROR_DEFINITIONS = {
             // INDEXED_DB.MIN_SUPPORTED_VERSION, which the migrator refuses
             // (there are no data migrations). Retrying can never succeed either.
             OLDER_VERSION: {CODE: "#dcw", MSG: "The data was created by a version of this extension that is too old"},
+            DELETE: {CODE: "#dcx", MSG: "Failed to delete the database"},
             TRANSACTION_FAILED: {CODE: "#kkb", MSG: "Transaction failed"},
             NO_INDEX: {CODE: "#qyy", MSG: "Missing index"},
             REQUEST_FAILED: {CODE: "#ppz", MSG: "Request failed"},

@@ -13,6 +13,7 @@ import AddAccount from "@/adapters/ui/components/dialogs/AddAccount.vue";
 import AddBooking from "@/adapters/ui/components/dialogs/AddBooking.vue";
 import AddBookingType from "@/adapters/ui/components/dialogs/AddBookingType.vue";
 import AddStock from "@/adapters/ui/components/dialogs/AddStock.vue";
+import CreatePin from "@/adapters/ui/components/dialogs/CreatePin.vue";
 import DeleteAccountConfirmation from "@/adapters/ui/components/dialogs/DeleteAccountConfirmation.vue";
 import DeleteBookingType from "@/adapters/ui/components/dialogs/DeleteBookingType.vue";
 import ExportDatabase from "@/adapters/ui/components/dialogs/ExportDatabase.vue";
@@ -67,6 +68,7 @@ const ComponentsPlugin: Plugin = {
         registerComponent("importDatabase", ImportDatabase);
         registerComponent("showAccounting", ShowAccounting);
         registerComponent("deleteAccountConfirmation", DeleteAccountConfirmation);
+        registerComponent("createPin", CreatePin);
     }
 };
 

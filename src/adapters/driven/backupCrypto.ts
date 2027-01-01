@@ -16,32 +16,16 @@ import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {ENCRYPTED_BACKUP_FORMAT, isBackupPasswordLongEnough} from "@/domain/importExport/encryptedBackup";
 import type {EncryptedBackup} from "@/domain/types";
 
+import {type Bytes, fromBase64, toBase64} from "@/adapters/driven/base64";
+
 const FORMAT_VERSION = 1;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const ITERATIONS = 600_000;
 /** Without a limit, a manipulated file could keep the import busy for hours. */
 const MAX_ITERATIONS = 5_000_000;
-/** Bytes per `String.fromCharCode` call; all at once would overflow the stack. */
-const BASE64_CHUNK = 0x8000;
 
-type Bytes = Uint8Array<ArrayBuffer>;
 type Header = Omit<EncryptedBackup, "data">;
-
-function toBase64(bytes: Bytes): string {
-    const parts: string[] = [];
-    for (let i = 0; i < bytes.length; i += BASE64_CHUNK) {
-        parts.push(String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK)));
-    }
-    return btoa(parts.join(""));
-}
-
-function fromBase64(text: string): Bytes {
-    const binary = atob(text);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-}
 
 async function deriveKey(password: string, salt: Bytes, iterations: number): Promise<CryptoKey> {
     // NFC: devices type "ü" as one character or as two, and both must give the same key.

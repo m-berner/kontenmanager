@@ -156,6 +156,7 @@ src/
 │       ├── faviconAdapter.ts   ← favicon caching
 │       ├── fetchAdapter.ts     ← market-data HTTP adapter (multi-provider + cache)
 │       ├── importExportAdapter.ts ← backup serialization & validation
+│       ├── pinAdapter.ts       ← startup PIN: store and check
 │       ├── storageAdapter.ts   ← browser.storage.local wrapper
 │       ├── taskAdapter.ts      ← task scheduling
 │       ├── types.ts            ← re-exports of shared adapter types
@@ -260,6 +261,8 @@ adapters/ui/entrypoints/app.ts
         │
         └─ AppIndex.vue  onBeforeMount
                │
+               ├─ pinAdapter.status()    ← with a startup PIN: LockScreen.vue until it is entered
+               │
                ├─ appAdapter.initializeApp(stores, translations, signal)
                │      │
                │      ├─ Phase 1 — Storage
@@ -284,6 +287,9 @@ adapters/ui/entrypoints/app.ts
 
 - Phases run sequentially. Storage must succeed before the database is opened; the database must be ready before records
   are loaded.
+- With a startup PIN, neither phase runs before the PIN was entered (`components/LockScreen.vue`), so no account data is
+  in memory until then. If the PIN cannot be read, the app stays closed. Without a PIN, the app offers to create one
+  after the start, unless a backup is due. The PIN does not encrypt the database.
 - The app does not wait for the network. Exchange rates and market data load after it is shown
   (`composables/externalDataLoader.ts`), because on a network that never answers they take until the requests time
   out. Meanwhile `runtime.isExternalDataPending` is true: quotes wait for the rates before they are converted, and
@@ -686,6 +692,9 @@ watch(() => settings.service, async () => {
 | `LAST_EXPORT`        | `0`                      | Time of the last export (epoch ms), for the backup reminder |
 | `LAST_FX_RATES`      | `{}`                     | Last fetched base exchange rates (see §12.1)  |
 | `DEBUG_LOGS`         | `false`                  | Runtime override for `log()`'s production gate (Options page "Diagnostics" tab) |
+
+The startup PIN is stored under `sStartupPin` (`domain/startupPin.ts`), outside `BROWSER_STORAGE`: it has no default, is
+not in the settings store and never in a backup. The settings reset (Ctrl+Alt+R) keeps it.
 
 `storageAdapter.installStorageLocal()` writes all defaults on first install (or after an extension update that adds new
 keys). This is called by the background script's `onInstalled` handler.

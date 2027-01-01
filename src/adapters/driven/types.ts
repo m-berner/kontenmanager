@@ -13,4 +13,5 @@ export type {AppAdapter, AppAdapterDeps} from "@/adapters/driven/appAdapter";
 export type {BrowserAdapter} from "@/adapters/driven/browserAdapter";
 export type {Service as DatabaseAdapter} from "@/adapters/driven/database/databaseAdapter";
 export type {ImportExportAdapter} from "@/adapters/driven/importExportAdapter";
+export type {PinAdapter} from "@/adapters/driven/pinAdapter";
 export type {RepositoryMap, RepositoryType} from "@/domain/types";

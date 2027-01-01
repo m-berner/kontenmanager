@@ -119,6 +119,14 @@
         "title": "Show company",
         "selectLabel": "Company"
       },
+      "createPin": {
+        "title": "Create startup PIN",
+        "hint": "The PIN keeps curious people on this device from looking at your data. It does not encrypt the data: anyone with access to your browser profile can still read it. Do not use the PIN of your bank card.",
+        "forgetHint": "If you forget the PIN, you have to delete all data and import your last backup.",
+        "pinLabel": "New PIN (4 digits)",
+        "repeatLabel": "Repeat new PIN",
+        "success": "The startup PIN has been created. You will be asked for it the next time you open the app."
+      },
       "importDatabase": {
         "title": "Import data",
         "messageDelete": "All existing data will be deleted!",
@@ -234,6 +242,19 @@
       "close": "Close",
       "pendingAlerts": "More pending alerts: {count}"
     },
+    "lockScreen": {
+      "pinLabel": "PIN",
+      "wrong": "Wrong PIN",
+      "wait": "Too many wrong PINs. Next attempt in {time}.",
+      "damaged": "The stored PIN is damaged and cannot be checked.",
+      "forgotten": "PIN forgotten?",
+      "forgottenMessage": "Without the PIN, KontenManager can only be opened by deleting all data: accounts, bookings, companies, settings, and the PIN. Afterwards you can import your last backup.",
+      "deleteWord": "DELETE",
+      "deleteLabel": "Enter {word} to confirm",
+      "delete": "Delete all data",
+      "cancel": "Cancel",
+      "deleteFailed": "Deleting failed"
+    },
     "undoSnackbar": {
       "title": "Undo",
       "undo": "Undo",
@@ -294,6 +315,10 @@
       "initFailedMessage": "The application could not be started. This is often temporary — please try again.",
       "newerDatabaseMessage": "The stored data was created by a newer version of this extension. Please install the latest version; this older version cannot open it.",
       "olderDatabaseMessage": "The stored data was created by a version of this extension that is too old; this version can no longer open it. The data has not been changed.",
+      "pinQuestionTitle": "Startup PIN",
+      "pinQuestionMessage": "No startup PIN has been created yet. Anyone who uses this browser can see your accounts. Do you want to create a PIN now?",
+      "pinQuestionCreate": "Create PIN",
+      "pinQuestionLater": "Later",
       "backupReminderTitle": "Backup",
       "backupReminderMessage": "Your last backup is {days} days old. All data lives only in this browser profile — please create a current backup with “Export database”.",
       "backupReminderNever": "No backup has been made yet. All data lives only in this browser profile — please create one with “Export database”. You will be reminded again when the last backup is older than {days} days.",
@@ -454,6 +479,7 @@
           "content": [
             "Under 'Settings', choose one of six color themes (including Light, Dark, Ocean) and pick which service supplies quote and market data.",
             "Further tabs manage the default currency for new accounts, the stock exchanges for the booking form, and the lists of indexes, commodities, and exchange rates shown in the Info Bar.",
+            "On the 'Startup PIN' tab, you create a four-digit PIN that is requested when KontenManager opens; you also change or remove it there.",
             "Configuration is stored locally in your browser and reloaded automatically when you open the extension."
           ],
           "icon": ""
@@ -479,6 +505,7 @@
         "ind": "Indexes",
         "mat": "Commodities",
         "ex": "Exchange rates",
+        "pin": "Startup PIN",
         "diag": "Diagnostics"
       },
       "themeNames": {
@@ -508,6 +535,15 @@
         "commit": "commit {commit}",
         "modified": "(with uncommitted changes)"
       },
+      "startupPin": {
+        "title": "Startup PIN",
+        "currentLabel": "Current PIN",
+        "create": "Create PIN",
+        "change": "Change PIN",
+        "remove": "Remove PIN",
+        "changed": "The startup PIN has been changed.",
+        "removed": "The startup PIN has been removed."
+      },
       "debugLogs": {
         "label": "Enable debug logging",
         "hint": "Writes verbose logs to the browser console (developer tools) to help diagnose an issue. May include account and booking data — turn it back off once you're done."
@@ -531,7 +567,7 @@
         "paragraphs": [
           {
             "subTitle": "Local data",
-            "content": "Your accounts and bookings are not sent to any server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage. The data in the browser is not encrypted: anyone with access to your browser profile can read it. Exported backup files are encrypted only if you set a password for the export. Keep unencrypted backups in a protected place. The password is not stored.",
+            "content": "Your accounts and bookings are not sent to any server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage. The data in the browser is not encrypted: anyone with access to your browser profile can read it, even if you have created a startup PIN. Exported backup files are encrypted only if you set a password for the export. Keep unencrypted backups in a protected place. The password is not stored.",
             "icon": ""
           },
           {
@@ -549,6 +585,10 @@
     }
   },
   "validators": {
+    "pinRules": {
+      "format": "Exactly 4 digits",
+      "repeat": "The PINs do not match"
+    },
     "backupPasswordRules": {
       "length": "At least {min} characters",
       "repeat": "The passwords do not match"
