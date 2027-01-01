@@ -241,9 +241,11 @@ export async function closeAllAlerts(page: Page): Promise<void> {
     for (let i = 0; i < 5; i++) {
         const overlay = page.locator(".v-overlay").filter({has: page.locator(".v-alert")});
         if (await overlay.isVisible().catch(() => false)) {
-            const closeBtn = overlay.locator(".v-alert__close button");
+            // AlertOverlay puts its close button in the append slot. An error stays until it is clicked;
+            // the timeout is for the other alerts, which can disappear by themselves before the click.
+            const closeBtn = overlay.locator(".v-alert__append button");
             if (await closeBtn.count()) {
-                await closeBtn.first().click().catch(() => undefined);
+                await closeBtn.first().click({timeout: 5_000}).catch(() => undefined);
             }
             await overlay.waitFor({state: "hidden", timeout: 10_000}).catch(() => undefined);
             await page.waitForTimeout(100);

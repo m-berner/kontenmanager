@@ -70,14 +70,7 @@ test("happy path (firefox): import backup and see Company content", async ({page
 
         // Import flow also shows an info alert overlay after success (via alertAdapter.feedbackInfo).
         // Close it if present, so it doesn't block clicks.
-        const alertOverlay = page.locator(".v-overlay").filter({has: page.locator(".v-alert")});
-        if (await alertOverlay.isVisible().catch(() => false)) {
-            const closeBtn = alertOverlay.locator(".v-alert__close button");
-            if (await closeBtn.count()) {
-                await closeBtn.first().click();
-            }
-            await alertOverlay.waitFor({state: "hidden", timeout: 30_000}).catch(() => undefined);
-        }
+        await closeAllAlerts(page);
 
         // Navigate to the Company view.
         await page.locator("#company").click();
