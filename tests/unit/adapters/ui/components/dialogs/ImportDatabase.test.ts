@@ -246,4 +246,66 @@ describe("ImportDatabase (mounted with real Vuetify)", () => {
         expect(alerts.feedbackError).not.toHaveBeenCalled();
         wrapper.unmount();
     });
+
+    describe("with an encrypted backup", () => {
+        const PASSWORD = "a long password";
+        const encrypted = () =>
+            createImportExportAdapter().encryptBackup(JSON.stringify(makeBackup()), PASSWORD);
+
+        it("asks for the password only then, and forgets it with the file", async () => {
+            const {wrapper, choose} = await setup();
+            await choose(makeBackup());
+            expect(wrapper.find("input[type=password]").exists()).toBe(false);
+
+            // The start of the file is read first, which flushPromises does not wait for.
+            const fieldShown = () =>
+                vi.waitFor(() => expect(wrapper.find("input[type=password]").exists()).toBe(true));
+            await choose(await encrypted());
+            await fieldShown();
+            await wrapper.find("input[type=password]").setValue(PASSWORD);
+            await choose(await encrypted());
+            await fieldShown();
+            expect(wrapper.find<HTMLInputElement>("input[type=password]").element.value).toBe("");
+
+            await choose(makeBackup());
+            expect(wrapper.find("input[type=password]").exists()).toBe(false);
+            wrapper.unmount();
+        });
+
+        it("changes nothing without or with a wrong password, and imports with the right one", async () => {
+            const {wrapper, alerts, choose, ok} = await setup();
+            await choose(await encrypted());
+
+            await ok();
+            expect(alerts.feedbackError).toHaveBeenLastCalledWith(L.title, L.messages.passwordMissing, {rateLimitMs: 0});
+
+            await wrapper.find("input[type=password]").setValue("another password");
+            await ok();
+            expect(alerts.feedbackError).toHaveBeenLastCalledWith(L.title, L.messages.passwordWrong, {rateLimitMs: 0});
+            expect(feedbackConfirm).not.toHaveBeenCalled();
+            expect(atomicImport).not.toHaveBeenCalled();
+
+            await wrapper.find("input[type=password]").setValue(PASSWORD);
+            await ok();
+            expect(atomicImport).toHaveBeenCalledTimes(1);
+            expect(useRecordsStore().accounts.items.map((account) => account.cID)).toEqual([5]);
+            expect(alerts.feedbackError).toHaveBeenCalledTimes(2);
+            wrapper.unmount();
+        });
+
+        // Reformatted by hand, so the format name is not at the start of the file.
+        it("shows the password field after OK if the file was not recognized when chosen", async () => {
+            const {wrapper, choose, ok} = await setup();
+            const {format, ...rest} = JSON.parse(await encrypted());
+            await choose({...rest, format});
+            expect(wrapper.find("input[type=password]").exists()).toBe(false);
+
+            await ok();
+            await wrapper.find("input[type=password]").setValue(PASSWORD);
+            await ok();
+
+            expect(atomicImport).toHaveBeenCalledTimes(1);
+            wrapper.unmount();
+        });
+    });
 });

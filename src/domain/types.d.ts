@@ -20,6 +20,7 @@ export type {
     BackupData,
     BackupSettings,
     BackupValidationResult,
+    EncryptedBackup,
     ModernBackupData
 } from "@/domain/types/backup";
 export type {

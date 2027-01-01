@@ -14,7 +14,7 @@ The source is organized into three layers:
 - `domain/`: Business logic, validation, mapping, and error definitions.
 - `domain/constants/`: Static configuration and stable identifiers used across layers.
 - `domain/constants.ts`: Barrel re-export for constants.
-- `domain/importExport/`: Domain-level import/export helpers (`validator.ts`, `backupSettings.ts`).
+- `domain/importExport/`: Domain-level import/export helpers (`validator.ts`, `backupSettings.ts`, `encryptedBackup.ts`).
 - `domain/logic.ts`: Pure domain calculations (e.g., depot totals).
 - `domain/mapping/`: Data mapping helpers (`formMapper.ts`).
 - `domain/types/`: Layer-focused type modules:
@@ -151,6 +151,7 @@ src/
 │   └── driven/                 ← driven by the application (infrastructure layer)
 │       ├── alertAdapter.ts     ← alert / feedback adapter
 │       ├── appAdapter.ts       ← app initialization (storage, database) and market data
+│       ├── backupCrypto.ts     ← encryption of password-protected backups
 │       ├── browserAdapter.ts   ← browser API wrapper (tabs, windows, downloads, …)
 │       ├── faviconAdapter.ts   ← favicon caching
 │       ├── fetchAdapter.ts     ← market-data HTTP adapter (multi-provider + cache)
@@ -800,13 +801,14 @@ falls back to `1` when the FX fetch fails, which on a write path would silently 
 #### Export
 
 `exportDatabaseUsecase` serializes all four entity stores and the user's settings (`pickBackupSettings`) to a
-JSON file (`ModernBackupData` format) and triggers a browser download.
+JSON file (`ModernBackupData` format) and triggers a browser download. If the user sets a password, the file is
+encrypted with it (`adapters/driven/backupCrypto.ts`); the password is not stored.
 
 #### Import
 
 `importDatabaseUsecase` is the most complex use case. It runs five phases:
 
-1. **Read & validate** — reads the JSON file, validates the top-level structure and schema version.
+1. **Read & validate** — reads the JSON file, decrypts it with the user's password if it is encrypted, validates the top-level structure and schema version.
 2. **Oversell check** — refuses a backup with an oversold sale. There is no data-integrity check: every backup
    comes from this app's export, which runs `validateDataIntegrity` on the file it writes and refuses one that fails it.
 3. **Confirm** — shows a confirmation dialog (`confirmProceed`).

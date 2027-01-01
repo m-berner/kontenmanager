@@ -25,6 +25,7 @@ function makeInput(overrides: Partial<Parameters<typeof importDatabaseUsecase>[1
         initMessages: {title: "T", message: "M"},
         onResetFileInput: vi.fn(),
         onInvalidBackup: vi.fn().mockResolvedValue(undefined),
+        onPasswordRejected: vi.fn().mockResolvedValue(undefined),
         onOversoldStocks: vi.fn().mockResolvedValue(undefined),
         confirmUndatedBookings: vi.fn().mockResolvedValue(true),
         confirmProceed: vi.fn().mockResolvedValue(true),
@@ -58,6 +59,8 @@ function makeDeps(input: {
         validateBackup: vi.fn().mockReturnValue(input.validation),
         readJsonFile: vi.fn().mockResolvedValue(input.backup),
         stringifyDatabase: vi.fn(),
+        encryptBackup: vi.fn(),
+        decryptBackup: vi.fn(),
         verifyExportIntegrity: vi.fn()
     };
 

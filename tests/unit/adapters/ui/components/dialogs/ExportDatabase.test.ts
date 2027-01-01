@@ -19,6 +19,7 @@ import {attachStoreDeps} from "@/adapters/ui/stores/deps";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 import {BROWSER_STORAGE} from "@/domain/constants";
+import type {EncryptedBackup} from "@/domain/types";
 import {createTestAdapters, mountWithApp} from "@test/mount";
 import {makeAccountDb} from "@test/usecases";
 
@@ -114,5 +115,68 @@ describe("ExportDatabase (mounted with real Vuetify)", () => {
         expect(writeBufferToFile).not.toHaveBeenCalled();
         expect(useRuntimeStore().dialogVisibility).toBe(true);
         wrapper.unmount();
+    });
+
+    describe("with encryption", () => {
+        const PASSWORD = "a long password";
+
+        async function setupEncrypted(password: string, repeat: string) {
+            const mounted = await setup();
+            await mounted.wrapper.find("input[type=checkbox]").setValue(true);
+            const fields = mounted.wrapper.findAll("input[type=password]");
+            await fields[0].setValue(password);
+            await fields[1].setValue(repeat);
+            return mounted;
+        }
+
+        it("offers it, but does not ask for a password unless it is wanted", async () => {
+            const {wrapper} = await setup();
+            expect(wrapper.findAll("input[type=password]")).toHaveLength(0);
+
+            await wrapper.find("input[type=checkbox]").setValue(true);
+
+            expect(wrapper.findAll("input[type=password]")).toHaveLength(2);
+            expect(wrapper.text()).toContain(L.passwordWarning);
+            wrapper.unmount();
+        });
+
+        it("writes a file that only the password opens", async () => {
+            const {wrapper, ok} = await setupEncrypted(PASSWORD, PASSWORD);
+
+            await ok();
+
+            const content = writeBufferToFile.mock.calls[0][0] as string;
+            expect(content).not.toContain("accounts");
+            expect(content).not.toContain(PASSWORD);
+            const {decryptBackup} = createImportExportAdapter();
+            const file = JSON.parse(content) as EncryptedBackup;
+            expect((await decryptBackup(file, PASSWORD))?.accounts).toHaveLength(1);
+            expect(await decryptBackup(file, "another password")).toBeNull();
+            wrapper.unmount();
+        });
+
+        it.each([
+            ["is too short", "elevenchars", "elevenchars", "At least 12 characters"],
+            ["is repeated differently", PASSWORD, "a long passwort", en.validators.backupPasswordRules.repeat]
+        ])("writes nothing when the password %s", async (_name, password, repeat, message) => {
+            const {wrapper, ok} = await setupEncrypted(password, repeat);
+
+            await ok();
+
+            expect(wrapper.text()).toContain(message);
+            expect(writeBufferToFile).not.toHaveBeenCalled();
+            expect(useRuntimeStore().dialogVisibility).toBe(true);
+            wrapper.unmount();
+        });
+
+        it("writes a plain file when it is switched off again", async () => {
+            const {wrapper, ok} = await setupEncrypted("short", "other");
+            await wrapper.find("input[type=checkbox]").setValue(false);
+
+            await ok();
+
+            expect(JSON.parse(writeBufferToFile.mock.calls[0][0]).accounts).toHaveLength(1);
+            wrapper.unmount();
+        });
     });
 });

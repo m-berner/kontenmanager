@@ -39,6 +39,10 @@ export function useExportDatabaseDialogController(input: {
      */
     recordExport?: () => Promise<void>;
 }) {
+    const encrypt = ref(false);
+    const password = ref("");
+    const passwordRepeat = ref("");
+
     // The same helper the usecase documents as the source of the filename. The LOCAL day
     // (localIsoDate), not toISOString()'s UTC day.
     const buildFilename = (): string => createExportFilename(localIsoDate());
@@ -92,6 +96,8 @@ export function useExportDatabaseDialogController(input: {
             {
                 filename: exportFilename,
                 settings: input.getSettings(),
+                // Not `|| undefined`: an empty password must fail, not write a plain file.
+                password: encrypt.value ? password.value : undefined,
                 notifyEstimatedSize: async (estimatedSizeKb) => {
                     await input.services.alertAdapter.feedbackInfo(
                         input.t("components.dialogs.exportDatabase.largeFileTitle"),
@@ -134,5 +140,5 @@ export function useExportDatabaseDialogController(input: {
         }
     }
 
-    return {filename, dialogText, run};
+    return {filename, dialogText, encrypt, password, passwordRepeat, run};
 }

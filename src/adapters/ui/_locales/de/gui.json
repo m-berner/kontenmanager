@@ -105,6 +105,10 @@
         "saved": "Ja, gespeichert",
         "notSaved": "Nein",
         "text": "Eine Sicherungsdatei mit Namen {filename} wird im Download-Verzeichnis des Browsers erstellt.",
+        "encryptLabel": "Mit Passwort verschlüsseln",
+        "passwordLabel": "Passwort",
+        "passwordRepeatLabel": "Passwort wiederholen",
+        "passwordWarning": "Ohne dieses Passwort kann niemand die Sicherung wieder öffnen, auch Sie nicht. Bewahren Sie es gut auf.",
         "messages": {
           "confirmSaved": "Wurde die Sicherungsdatei {filename} gespeichert? Der Browser meldet das auf diesem Gerät nicht.",
           "estimatedSize": "Sicherungsdatei ({size} KB) wurde erstellt",
@@ -119,6 +123,7 @@
         "title": "Daten importieren",
         "messageDelete": "Alle vorhandenen Daten werden gelöscht!",
         "fileLabel": "aus Datei",
+        "passwordLabel": "Passwort",
         "confirmImportTitle": "Import starten",
         "confirmOk": "Importieren",
         "confirmCancel": "Abbrechen",
@@ -129,6 +134,8 @@
           "invalidSuffix": "Ungültiger Dateiname",
           "emptyFile": "Die Datei ist leer.",
           "fileToLarge": "Die Sicherungsdatei ist zu groß.",
+          "passwordMissing": "Diese Sicherung ist verschlüsselt. Bitte geben Sie das Passwort ein.",
+          "passwordWrong": "Falsches Passwort oder beschädigte Datei. Die vorhandenen Daten bleiben unverändert.",
           "oversold": "Import abgebrochen: Bei diesen Aktien wird in einem Verkauf mehr verkauft, als zu dessen Datum im Bestand ist. Bitte korrigieren Sie die Sicherungsdatei. Die vorhandenen Daten bleiben unverändert.",
           "importInfo": {
             "account": "Konto(s)",
@@ -282,6 +289,10 @@
     }
   },
   "validators": {
+    "backupPasswordRules": {
+      "length": "Mindestens {min} Zeichen",
+      "repeat": "Die Passwörter stimmen nicht überein"
+    },
     "ibanRules": {
       "required": "IBAN ist erforderlich",
       "length": "Ungültige IBAN-Länge",
@@ -469,7 +480,7 @@
           "content": [
             "Legen Sie über das Menü in der Kopfleiste ein neues Bankkonto an ('Bankkonto hinzufügen').",
             "Aktivieren Sie dabei 'Depot-Verrechnungskonto', wenn Sie mit diesem Konto auch Aktien verwalten möchten – dadurch werden automatisch die Buchungstypen 'Aktienkauf', 'Aktienverkauf' und 'Dividende' angelegt und die Firmenansicht für das Konto freigeschaltet.",
-            "Wenn Sie bereits Daten haben, nutzen Sie 'Datenbank importieren', um diese wiederherzustellen, oder 'Datenbank exportieren', um eine Sicherung zu erstellen. Die Sicherung enthält auch Ihre Einstellungen; beim Importieren werden sie übernommen.",
+            "Wenn Sie bereits Daten haben, nutzen Sie 'Datenbank importieren', um diese wiederherzustellen, oder 'Datenbank exportieren', um eine Sicherung zu erstellen. Die Sicherung enthält auch Ihre Einstellungen; beim Importieren werden sie übernommen. Auf Wunsch wird sie mit einem Passwort verschlüsselt; ohne dieses Passwort lässt sie sich nicht wiederherstellen.",
             "Der Kontoauswahlschalter in der Titelleiste ermöglicht es Ihnen, zwischen Ihren Konten zu wechseln, sobald mehrere angelegt wurden."
           ],
           "icon": ""
@@ -576,7 +587,7 @@
         "paragraphs": [
           {
             "subTitle": "Lokale Daten",
-            "content": "Ihre Konten und Buchungen werden an keinen Server gesendet. Die Daten werden in einer IndexedDB-Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten und die exportierten Sicherungsdateien sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil oder eine Sicherungsdatei hat, kann sie lesen. Bewahren Sie Sicherungen deshalb an einem geschützten Ort auf.",
+            "content": "Ihre Konten und Buchungen werden an keinen Server gesendet. Die Daten werden in einer IndexedDB-Datenbank gespeichert. Nur dieses Add-on hat Zugriff auf die Datenbank. KontenManager personalisiert keine Daten. Einstellungen werden im Erweiterungsspeicher des Browsers gespeichert. Die Daten im Browser sind nicht verschlüsselt: Wer Zugriff auf Ihr Browserprofil hat, kann sie lesen. Exportierte Sicherungsdateien sind nur verschlüsselt, wenn Sie beim Export ein Passwort vergeben. Bewahren Sie unverschlüsselte Sicherungen deshalb an einem geschützten Ort auf. Das Passwort wird nicht gespeichert.",
             "icon": ""
           },
           {

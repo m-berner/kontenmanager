@@ -1,8 +1,8 @@
 # Export Database — File-by-File Walkthrough
 
 This document traces what happens, file by file, when a user exports the database to a
-JSON backup. Unlike every CRUD flow documented so far, there is no form and no id to
-guard — the dialog's entire job is to read the whole database consistently, check it for
+JSON backup, on request encrypted with a password. Unlike every CRUD flow documented so far,
+there is no id to guard — the dialog's entire job is to read the whole database consistently, check it for
 problems the *import* side would reject, and hand the result to the browser's download
 mechanism.
 
@@ -13,13 +13,14 @@ mechanism.
 | Entry point         | `/src/adapters/ui/views/HeaderBar.vue` (Home view)                                                             | Renders the **Export Database** toolbar button                                                           |
 | Action wiring       | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                                          | Guards on `records.accounts.items.length` — deliberately the length, not `hasActiveAccount` (see step 1) |
 | Dialog registration | `/src/adapters/ui/plugins/components.ts`                                                                       | Maps `"exportDatabase"` to `ExportDatabase.vue`                                                          |
-| Dialog component    | `/src/adapters/ui/components/dialogs/ExportDatabase.vue`                                                       | A read-only text preview plus an OK button; all logic lives in the controller                            |
+| Dialog component    | `/src/adapters/ui/components/dialogs/ExportDatabase.vue`                                                       | Text preview, the encryption checkbox and two password fields; the rest lives in the controller          |
 | Dialog controller   | `/src/adapters/ui/composables/useExportDialog.ts` (`useExportDatabaseDialogController`)                        | Builds the filename, wires the usecase's confirmation callbacks to `alertAdapter`                        |
 | Usecase             | `/src/app/usecases/backup/export.ts` (`exportDatabaseUsecase`)                                                 | Reads the whole DB in one transaction, checks consistency, serializes, verifies, writes                  |
 | Consistency checks  | `/src/app/usecases/backup/exportHelpers.ts` (`findExportConsistencyIssues`, `hasExportConsistencyIssues`); oversells via `findOversoldStocks` in `/src/domain/logic.ts` | Wraps the shared `findReferentialIssues` — the same check the *import* side runs                         |
 | Filename/metadata   | `/src/app/usecases/backup/exportHelpers.ts` (`createExportFilename`, `createExportMetadata`, `estimateSizeKb`) | `{isoDate}_{dbVersion}_{dbName}.json`, the `sm` metadata block, UTF-8 byte-length estimation             |
 | Database snapshot   | `/src/adapters/driven/database/...` (`databaseAdapter.getAllRecords`)                                          | One transaction reading all four stores at a single point in time                                        |
 | Serialization       | `/src/adapters/driven/...` (`importExportAdapter.stringifyDatabase`, `verifyExportIntegrity`)                  | Builds the JSON string and re-parses it as a sanity check before writing                                 |
+| Encryption          | `/src/adapters/driven/backupCrypto.ts` (`encryptBackupText`), format in `/src/domain/importExport/encryptedBackup.ts` | PBKDF2 + AES-GCM via WebCrypto; only with a password                                              |
 | File write          | `/src/adapters/driven/...` (`browserAdapter.writeBufferToFile`)                                                | Triggers the actual `browser.downloads.download`                                                         |
 
 ## Step by step
@@ -45,21 +46,22 @@ did. The comment in the file is explicit about why: export writes the **whole**
 database, every account, not the active one — so "does any account exist" really is its
 precondition, unlike an action that operates *on* the currently active account.
 
-### 2. The dialog — a read-only preview, no fillable form
+### 2. The dialog — a preview and an optional password
 
-`ExportDatabase.vue` has no injected form manager. Its only content is a disabled
+`ExportDatabase.vue` has no injected form manager. It shows a disabled
 `v-textarea` showing `dialogText` — a reactive preview string (`computed`, `t("...text", {filename})`)
-using a filename resolved from today's date. `onClickOk`
-passes `skipValidation: true` to `submitGuard` for the same reason every other
-no-form dialog does (see [Delete Account](delete-account.md) §3): the validation gate is
-fail-closed, so a dialog with genuinely nothing to validate must say so explicitly.
+using a filename resolved from today's date, and the checkbox "Encrypt with a password",
+which is off by default. Switched on, it shows a warning that a lost password cannot be
+recovered, and two password fields: at least `MIN_BACKUP_PASSWORD_LENGTH` (12) characters,
+and both the same. The fields are in a `BaseDialogForm`, whose `formRef` goes to
+`submitGuard`, so an invalid password stops the export before `run()`.
 
 ### 3. Clicking OK — the controller re-derives the filename
 
 ```ts
 async function run(): Promise<void> {
     const exportFilename = buildFilename();   // re-derived HERE, not reused from dialogText
-    await exportDatabaseUsecase({...}, {filename: exportFilename, notifyEstimatedSize, confirmLargeFile});
+    await exportDatabaseUsecase({...}, {filename: exportFilename, password, notifyEstimatedSize, confirmLargeFile});
 }
 ```
 
@@ -111,7 +113,12 @@ right now.
    booking-type roles, amounts) on it and throws `EXPORT_DATABASE.B` on any error, so every
    file the export writes passes them. That is why [Import Database](import-database.md) no
    longer runs `validateDataIntegrity` itself.
-6. **Size gate, in two tiers**:
+6. **Encrypt**, only if `input.password` is not `undefined`:
+   `importExportAdapter.encryptBackup(dataString, password)`. It decrypts its own result and
+   compares it with the verified JSON before returning it, so the file is known to be
+   readable. A password that is too short throws instead of writing a plain file.
+7. **Size gate, in two tiers**, on the text that is written — encryption makes it a third
+   larger:
     - Above `MAX_EXPORT_SIZE_KB` (`INDEXED_DB.MAX_FILE_SIZE / 1024`, i.e. 64 MB) the export
       is refused outright (`EXPORT_DATABASE.TOO_LARGE`). This cap is deliberately the **same** number the import side
       enforces (`useImportDialog.validateFile` and
@@ -123,7 +130,7 @@ right now.
       `input.confirmLargeFile(estimatedSize)` asks the user to proceed; below it,
       `input.notifyEstimatedSize` just informs them of the size. Declining the large-file
       confirmation returns `{cancelled: true}` without writing anything.
-7. **Write**: `browserAdapter.writeBufferToFile(exportData, filename)` triggers the
+8. **Write**: `browserAdapter.writeBufferToFile(exportData, filename)` triggers the
    browser's download mechanism, then `runtime.resetTeleport()` closes the dialog. With
    Firefox set to "Always ask where to save files", the download opens a "Save as" dialog;
    canceling it makes `downloads.download()` reject with "Download canceled by the user",
@@ -144,6 +151,19 @@ keys. `pickBackupSettings` (`domain/importExport/backupSettings.ts`) leaves out 
 browser profile: the active account, the last export time, the cached exchange rates and the debug
 switch. The part is optional, so `cDBVersion` did not change: older backups stay importable, and an
 older build ignores it.
+
+#### The encrypted file
+
+Still a `.json` file, with the same backup JSON inside:
+
+```json
+{"format": "kontenmanager-encrypted-backup", "version": 1, "iterations": 600000, "salt": "…", "iv": "…", "data": "…"}
+```
+
+The key is derived from the password with PBKDF2-SHA-256 and a random salt; the data is
+encrypted with AES-256-GCM, which also detects any change to the data or the header. The
+password is not stored anywhere, so without it the file cannot be restored. Builds without this
+feature reject the file as an invalid backup, because it has no `sm.cDBVersion`.
 
 ### 5. Confirmation callbacks — the same busy-dialog handling as everywhere else
 
@@ -185,16 +205,19 @@ sequenceDiagram
     ED->>EC: dialogText (preview filename)
     U->>DP: click OK
     DP->>ED: onClickOk()
-    ED->>DG: submitGuard({skipValidation: true, operation})
+    ED->>DG: submitGuard({formRef, operation})
     DG->>ED: operation()
     ED->>EC: run()
-    EC->>UC: exportDatabaseUsecase({filename, settings, callbacks...})
+    EC->>UC: exportDatabaseUsecase({filename, settings, password?, callbacks...})
     UC->>DB: getAllRecords() — one transaction
     UC->>UC: findExportConsistencyIssues(...) + findOversoldStocks(...)
     alt inconsistent, empty, or oversold
         UC-->>ED: throws
     else consistent
         UC->>IE: stringifyDatabase(...) + verifyExportIntegrity(...)
+        opt password given
+            UC->>IE: encryptBackup(json, password)
+        end
         UC->>UC: estimateSizeKb(...)
         opt above MAX_EXPORT_SIZE_KB
             UC-->>ED: throws, nothing written

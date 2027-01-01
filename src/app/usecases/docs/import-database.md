@@ -16,10 +16,11 @@ consistency checks are calibrated against.
 | Entry point               | `/src/adapters/ui/views/HeaderBar.vue` (Home view)                                                                | Renders the **Import Database** toolbar button                                                                                         |
 | Action wiring             | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                                             | Opens the dialog unconditionally — no account precondition; a database with zero accounts is exactly what a first import restores into |
 | Dialog registration       | `/src/adapters/ui/plugins/components.ts`                                                                          | Maps `"importDatabase"` to `ImportDatabase.vue`                                                                                        |
-| Dialog component          | `/src/adapters/ui/components/dialogs/ImportDatabase.vue`                                                          | A single `v-file-input`; all orchestration lives in the controller                                                                     |
+| Dialog component          | `/src/adapters/ui/components/dialogs/ImportDatabase.vue`                                                          | A `v-file-input`, plus a password field for an encrypted backup; all orchestration lives in the controller                             |
 | Dialog controller         | `/src/adapters/ui/composables/useImportDialog.ts` (`useImportDatabaseDialogController`)                           | File validation, rollback snapshot/restore, confirmation prompts, wires everything into the usecase                                    |
 | Usecase                   | `/src/app/usecases/backup/import.ts` (`importDatabaseUsecase`)                                                    | Orchestrates parse → validate → confirm → snapshot → write → re-init, all via caller-supplied callbacks                                |
 | Backup parsing/validation | `/src/adapters/driven/...` (`importExportAdapter.readJsonFile`, `.validateBackup`)                                | JSON parsing, structural and version checks                                                                                            |
+| Decryption                | `/src/adapters/driven/backupCrypto.ts` (`decryptBackupText`), via `importExportAdapter.decryptBackup`               | Opens a password-protected backup in memory                                                                                            |
 | Import plan               | `/src/app/usecases/backup/importHelpers.ts` (`buildModernImportPlan`, `getImportCounts`, `normalizeModernBackup`) | Normalizes every record through the same domain validators as the live paths, builds the clear+re-add descriptors                      |
 | Atomic write              | `/src/adapters/driven/database/...` (`databaseAdapter.atomicImport`)                                              | One IndexedDB transaction: clear + re-add all four stores                                                                              |
 | Rollback                  | `/src/adapters/ui/composables/useImportDialog.ts` (`createRollbackPoint`, `restoreFromRollback`)                  | Whole-database snapshot before the write; clear + re-add from that snapshot on failure                                                 |
@@ -42,7 +43,7 @@ exists for.
 
 ### 2. The dialog — a file picker, with file-level validation before anything is read
 
-`ImportDatabase.vue` has no form manager; its only control is a `v-file-input` bound to
+`ImportDatabase.vue` has no form manager; its main control is a `v-file-input` bound to
 `onChange`, which runs `validateFile` (`useImportDialog.ts`) **before** the file blob is
 even accepted into the controller's state:
 
@@ -56,6 +57,10 @@ even accepted into the controller's state:
 A failure here shows a notification and resets the file input; nothing reaches the
 usecase yet. `isFileSelected` (`fileBlob.value.size > 0`) is what `onClickOk` checks
 before calling `runImport()`.
+
+For an accepted file, `onChange` then reads the first 256 bytes. If they contain the format
+name of an encrypted backup, `isEncrypted` shows the password field. Choosing another file
+clears the password.
 
 ### 3. Clicking OK — the id-selection check moved inside the guard
 
@@ -107,7 +112,12 @@ twice.
 `/src/app/usecases/backup/import.ts`'s `importDatabaseUsecase`, entirely inside one
 `try/catch`:
 
-1. **Parse**: `importExportAdapter.readJsonFile(fileBlob)`.
+1. **Parse**: `importExportAdapter.readJsonFile(fileBlob)`. If `isEncryptedBackup` recognizes the
+   result, `decryptBackup(file, password)` replaces it with the backup inside, and everything
+   below works on that. Without a password, or if it does not open the file,
+   `onPasswordRejected("missing" | "wrong")` reports it and the function returns; the file stays
+   selected for another try. "Wrong" also covers a damaged file, because AES-GCM cannot tell the
+   two apart. An unsupported header (version, salt, IV, iteration count) throws like malformed JSON.
 2. **Structural validation**: `validateBackup(backup)` — checks the top-level shape (`cDBVersion`, entity arrays
    present) and rejects a version older than
    `INDEXED_DB.MIN_SUPPORTED_VERSION` or newer than `INDEXED_DB.CURRENT_VERSION` (30 and 31 today; a later build's backup would lose whatever fields it added to this build's whitelist). On failure, `onInvalidBackup()` runs and the
@@ -270,14 +280,25 @@ sequenceDiagram
     HB->>DP: setTeleport(importDatabase)
     DP->>ID: mount <importDatabase>
     U->>ID: pick a .json file
-    ID->>IC: onChange(file) — size/suffix validation
+    ID->>IC: onChange(file) — size/suffix validation, encrypted?
+    opt encrypted
+        U->>ID: enter the password
+    end
     U->>DP: click OK
     DP->>ID: onClickOk()
     ID->>DG: submitGuard({skipValidation: true, operation})
     DG->>ID: operation()
     ID->>IC: runImport()
     IC->>UC: importDatabaseUsecase({fileBlob, callbacks...})
-    UC->>IE: readJsonFile + validateBackup
+    UC->>IE: readJsonFile
+    opt encrypted backup
+        UC->>IE: decryptBackup(file, password)
+        alt no password, wrong password or damaged file
+            UC->>IC: onPasswordRejected(reason)
+            IC->>U: error alert, nothing written, file stays selected
+        end
+    end
+    UC->>IE: validateBackup
     alt invalid backup
         UC->>IC: onInvalidBackup()
         IC->>U: error alert, nothing written

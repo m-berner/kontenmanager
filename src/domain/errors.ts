@@ -79,7 +79,9 @@ export const ERROR_DEFINITIONS = {
         D: {CODE: "#syj", MSG: "Failed to validate backup data"},
         F: {CODE: "#syl", MSG: "Backup file exceeds the maximum allowed size"},
         G: {CODE: "#sym", MSG: "Failed to stringify database export"},
-        H: {CODE: "#syn", MSG: "Failed to verify export integrity"}
+        H: {CODE: "#syn", MSG: "Failed to verify export integrity"},
+        PASSWORD: {CODE: "#syo", MSG: "The backup password is too short"},
+        ENCRYPT: {CODE: "#syp", MSG: "Failed to encrypt the backup"}
     },
     VIEWS: {
         APP_INDEX: {

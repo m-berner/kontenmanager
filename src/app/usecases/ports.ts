@@ -12,6 +12,7 @@ import type {
     BackupValidationResult,
     BookingDb,
     BookingTypeDb,
+    EncryptedBackup,
     HandleUserAlertOptions,
     RecordsDbData,
     StockDb,
@@ -132,6 +133,10 @@ export interface ImportExportPort {
         _settings: BackupSettings
     ) => string;
     verifyExportIntegrity: (_exportedData: string) => { valid: boolean; errors: string[] };
+    /** The text of a password-protected file, already proven to be readable again. */
+    encryptBackup: (_json: string, _password: string) => Promise<string>;
+    /** `null`: wrong password or damaged file, which cannot be told apart. */
+    decryptBackup: (_file: EncryptedBackup, _password: string) => Promise<BackupData | null>;
 }
 
 /**

@@ -102,6 +102,7 @@ describe("backup import refresh integration", () => {
                 initMessages: {title: "t", message: "m"},
                 onResetFileInput: vi.fn(),
                 onInvalidBackup: vi.fn(),
+                onPasswordRejected: vi.fn(),
                 onOversoldStocks: vi.fn(),
                 confirmUndatedBookings: vi.fn().mockResolvedValue(true),
                 confirmProceed: vi.fn().mockResolvedValue(true),

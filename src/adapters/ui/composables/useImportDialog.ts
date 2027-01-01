@@ -4,7 +4,7 @@
  * one could get a copy at https://mozilla.org/MPL/2.0/.
  */
 
-import {computed, ref} from "vue";
+import {computed, ref, shallowRef} from "vue";
 
 import {importDatabaseUsecase} from "@/app/usecases/backup";
 import {
@@ -17,6 +17,7 @@ import type {RuntimePort, SettingsPort} from "@/app/usecases/ports";
 
 import {INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS, isAppError, isConfirmDialogBusyError} from "@/domain/errors";
+import {ENCRYPTED_BACKUP_FORMAT} from "@/domain/importExport/encryptedBackup";
 import type {BackupSettings, RecordOperation, RollbackData, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
@@ -56,12 +57,23 @@ export function useImportDatabaseDialogController(input: {
     onBeforeWrite?: () => void;
 }) {
     const files = ref<File[] | File | null>(null);
-    const fileBlob = ref<Blob>(new Blob());
+    // Shallow: onChange compares it with the chosen file, and a proxy would never be equal.
+    const fileBlob = shallowRef<Blob>(new Blob());
     const fileInputKey = ref(0);
+
+    /** The chosen file is password-protected, so the dialog shows the password field. */
+    const isEncrypted = ref(false);
+    const password = ref("");
 
     const isFileSelected = computed(() => fileBlob.value.size > 0);
 
+    const clearPassword = () => {
+        isEncrypted.value = false;
+        password.value = "";
+    };
+
     const resetFileInput = () => {
+        clearPassword();
         fileBlob.value = new Blob();
         files.value = null;
         fileInputKey.value++;
@@ -79,7 +91,22 @@ export function useImportDatabaseDialogController(input: {
         return null;
     };
 
+    /**
+     * Looks only at the start of the file, where the export writes the format
+     * name, so a large backup is not read twice. A file this does not
+     * recognize is still found by the import itself (`onPasswordRejected`).
+     */
+    const looksEncrypted = async (file: File): Promise<boolean> => {
+        try {
+            return (await file.slice(0, 256).text()).includes(`"${ENCRYPTED_BACKUP_FORMAT}"`);
+        } catch (err) {
+            log("COMPOSABLES useImportDialog: reading the start of the file failed", err, "warn");
+            return false;
+        }
+    };
+
     const onChange = async (selectedFile: File | File[] | null): Promise<void> => {
+        clearPassword();
         if (selectedFile === null) {
             fileBlob.value = new Blob();
             return;
@@ -102,6 +129,10 @@ export function useImportDatabaseDialogController(input: {
         }
 
         fileBlob.value = file;
+
+        const encrypted = await looksEncrypted(file);
+        // Another file may have been chosen in the meantime.
+        if (fileBlob.value === file) isEncrypted.value = encrypted;
     };
 
     const toImportRecords = <T, >(data: T[]): RecordOperation[] =>
@@ -332,6 +363,7 @@ export function useImportDatabaseDialogController(input: {
                 },
                 {
                     fileBlob: fileBlob.value,
+                    password: password.value,
                     initMessages: {
                         title: input.t("mixed.smImportOnly.title"),
                         message: input.t("mixed.smImportOnly.message")
@@ -342,6 +374,17 @@ export function useImportDatabaseDialogController(input: {
                             input.t("components.dialogs.importDatabase.title"),
                             input.services.browserAdapter.getMessage("xx_invalid_backup"),
                             {}
+                        );
+                    },
+                    onPasswordRejected: async (reason) => {
+                        isEncrypted.value = true;
+                        // rateLimitMs: 0, so a second wrong password is reported too.
+                        await input.services.alertAdapter.feedbackError(
+                            input.t("components.dialogs.importDatabase.title"),
+                            input.t(reason === "missing"
+                                ? "components.dialogs.importDatabase.messages.passwordMissing"
+                                : "components.dialogs.importDatabase.messages.passwordWrong"),
+                            {rateLimitMs: 0}
                         );
                     },
                     onOversoldStocks: async (companies) => {
@@ -448,6 +491,8 @@ export function useImportDatabaseDialogController(input: {
         fileBlob,
         fileInputKey,
         isFileSelected,
+        isEncrypted,
+        password,
         resetFileInput,
         onChange,
         runImport

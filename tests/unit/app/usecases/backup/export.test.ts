@@ -8,7 +8,7 @@ import {describe, expect, it, vi} from "vitest";
 import {exportDatabaseUsecase} from "@/app/usecases/backup/export";
 import {makeAccountDb, makeBookingDb, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 import type {ExportDatabaseUsecaseDeps} from "@/app/usecases/backup/export";
-import {BOOKING_TYPE_ROLE, ERROR_CATEGORY} from "@/domain/constants";
+import {BOOKING_TYPE_ROLE, ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS} from "@/domain/errors";
 import type {RecordsDbData} from "@/domain/types";
 
@@ -47,6 +47,8 @@ function makeDeps(overrides: Partial<{
             validateBackup: vi.fn(),
             readJsonFile: vi.fn(),
             stringifyDatabase: vi.fn().mockReturnValue("{}"),
+            encryptBackup: vi.fn(),
+            decryptBackup: vi.fn(),
             verifyExportIntegrity: vi.fn().mockReturnValue(overrides.verify ?? {valid: true, errors: []})
         },
         runtime: {resetTeleport: vi.fn(), clearStocksPages: vi.fn()}
@@ -304,5 +306,52 @@ describe("usecases/backup/export", () => {
         expect((err as Error).message).toContain("Oversold AG");
         expect(deps.importExportAdapter.stringifyDatabase).not.toHaveBeenCalled();
         expect(writeBufferToFile).not.toHaveBeenCalled();
+    });
+
+    describe("with a password", () => {
+        const input = (password?: string) => ({
+            filename: "backup.json", settings: {}, password, confirmLargeFile: vi.fn(),
+            confirmWritten: vi.fn(), notifyEstimatedSize: vi.fn().mockResolvedValue(undefined)
+        });
+
+        it("writes the encrypted text instead of the JSON", async () => {
+            const {deps, writeBufferToFile} = makeDeps();
+            vi.mocked(deps.importExportAdapter.encryptBackup).mockResolvedValue("ENCRYPTED");
+
+            await exportDatabaseUsecase(deps, input("long enough password"));
+
+            expect(deps.importExportAdapter.encryptBackup).toHaveBeenCalledWith("{}", "long enough password");
+            expect(writeBufferToFile).toHaveBeenCalledWith("ENCRYPTED", "backup.json");
+        });
+
+        it("does not encrypt without one", async () => {
+            const {deps, writeBufferToFile} = makeDeps();
+
+            await exportDatabaseUsecase(deps, input());
+
+            expect(deps.importExportAdapter.encryptBackup).not.toHaveBeenCalled();
+            expect(writeBufferToFile).toHaveBeenCalledWith("{}", "backup.json");
+        });
+
+        it("writes nothing when the encryption fails, also for an empty password", async () => {
+            const {deps, writeBufferToFile} = makeDeps();
+            vi.mocked(deps.importExportAdapter.encryptBackup).mockRejectedValue(new Error("no"));
+
+            await expect(exportDatabaseUsecase(deps, input(""))).rejects.toThrow("no");
+
+            expect(writeBufferToFile).not.toHaveBeenCalled();
+        });
+
+        // The import limits the file, and the encrypted one is larger.
+        it("applies the size limit to the encrypted text", async () => {
+            const {deps, writeBufferToFile} = makeDeps();
+            vi.mocked(deps.importExportAdapter.encryptBackup)
+                .mockResolvedValue("x".repeat(INDEXED_DB.MAX_FILE_SIZE + 1));
+
+            await expect(exportDatabaseUsecase(deps, input("long enough password")))
+                .rejects.toMatchObject({code: ERROR_DEFINITIONS.EXPORT_DATABASE.TOO_LARGE.CODE});
+
+            expect(writeBufferToFile).not.toHaveBeenCalled();
+        });
     });
 });

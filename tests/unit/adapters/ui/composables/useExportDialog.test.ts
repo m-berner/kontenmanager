@@ -44,6 +44,8 @@ function makeController(overrides: {
             validateBackup: vi.fn(),
             readJsonFile: vi.fn(),
             stringifyDatabase: vi.fn().mockReturnValue(overrides.stringifyResult ?? "{}"),
+            encryptBackup: vi.fn(),
+            decryptBackup: vi.fn(),
             verifyExportIntegrity: vi.fn().mockReturnValue(overrides.verify ?? {valid: true, errors: []})
         },
         databaseAdapter

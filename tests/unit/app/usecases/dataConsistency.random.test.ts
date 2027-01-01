@@ -290,7 +290,7 @@ async function runSequence(seed: number, withFailures: boolean): Promise<string 
         };
         await importDatabaseUsecase({...deps, importExportAdapter, applySettings: async () => undefined}, {
             fileBlob: new Blob([backup]), initMessages: MESSAGES, onResetFileInput: () => undefined,
-            onInvalidBackup: note("invalid"), onOversoldStocks: note("oversold"),
+            onInvalidBackup: note("invalid"), onPasswordRejected: note("invalid"), onOversoldStocks: note("oversold"),
             confirmUndatedBookings: async () => false, confirmProceed: async () => true,
             prepareRollback: async () => true, onImported: note("imported"),
             onError: async (message) => {

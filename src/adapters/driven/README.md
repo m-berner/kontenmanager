@@ -100,6 +100,7 @@ Centralized functional alert orchestration.
 Functional bridge for data portability.
 
 - Handles File I/O for JSON backups.
+- Encrypts and decrypts password-protected backups (`backupCrypto.ts`, WebCrypto: PBKDF2 + AES-GCM).
 - Orchestrates the validation and transformation of imported data using functional domain helpers.
 
 `importExportAdapter` is created via `createImportExportAdapter()` and provided via the DI container (it is not a global
@@ -121,10 +122,11 @@ handling.
 
 - `alertAdapter.ts`: AlertAdapter, AlertSink, createAlertAdapter
 - `appAdapter.ts`: AppAdapter, AppAdapterDeps, AppStores, createAppAdapter
+- `backupCrypto.ts`: encryptBackupText, decryptBackupText
 - `browserAdapter.ts`: BrowserAdapter, createBrowserAdapter
 - `faviconAdapter.ts`: FaviconAdapter, createFaviconAdapter
 - `fetchAdapter.ts`: FetchAdapter, createFetchAdapter, clearCache, getCache, ...
-- `importExportAdapter.ts`: validateBackupData, readJsonFile, stringifyDatabase, verifyExportIntegrity,
+- `importExportAdapter.ts`: validateBackupData, readJsonFile, decryptBackup, stringifyDatabase, verifyExportIntegrity,
   createImportExportAdapter, ...
 - `storageAdapter.ts`: storageAdapter
 - `taskAdapter.ts`: ensureConnected, createTaskAdapter, TaskAdapter

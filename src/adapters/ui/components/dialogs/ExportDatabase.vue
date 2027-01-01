@@ -6,19 +6,24 @@
 
 <script lang="ts" setup>
 /**
- * @fileoverview Dialog that exports the current database into a JSON backup.
+ * @fileoverview Dialog that exports the current database into a JSON backup,
+ * encrypted with a password if the user wants that.
  * Coordinates with the database service and provides user feedback via alerts
  * and notices. Closes itself via the dialog hub on success or cancel.
  */
+import {ref} from "vue";
 import {useI18n} from "vue-i18n";
 
+import {isBackupPasswordLongEnough, MIN_BACKUP_PASSWORD_LENGTH} from "@/domain/importExport/encryptedBackup";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
+import BaseDialogForm from "@/adapters/ui/components/dialogs/forms/BaseDialogForm.vue";
 import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
 import {useExportDatabaseDialogController} from "@/adapters/ui/composables/useExportDialog";
 import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
+import {createRule} from "@/adapters/ui/validationAdapter";
 
 const {t} = useI18n();
 const {isLoading, submitGuard} = useDialogGuards(t);
@@ -26,7 +31,9 @@ const runtime = useRuntimeStore();
 const settings = useSettingsStore();
 const {browserAdapter, alertAdapter, importExportAdapter, databaseAdapter} = useAdapters();
 
-const {dialogText, run} = useExportDatabaseDialogController({
+const baseDialogRef = ref<typeof BaseDialogForm | null>(null);
+
+const {dialogText, encrypt, password, passwordRepeat, run} = useExportDatabaseDialogController({
   t,
   runtime,
   services: {browserAdapter, alertAdapter, importExportAdapter, databaseAdapter},
@@ -35,13 +42,21 @@ const {dialogText, run} = useExportDatabaseDialogController({
   recordExport: () => settings.setLastExport(Date.now())
 });
 
+const passwordRules = [
+  createRule(
+      isBackupPasswordLongEnough,
+      t("validators.backupPasswordRules.length", {min: MIN_BACKUP_PASSWORD_LENGTH})
+  )
+];
+const passwordRepeatRules = [
+  createRule((value) => value === password.value, t("validators.backupPasswordRules.repeat"))
+];
+
 const onClickOk = async (): Promise<void> => {
   log("COMPONENTS DIALOGS ExportDatabase: onClickOk");
 
   await submitGuard({
-    // no fillable form — the dialog is a confirm-and-write flow. Declared
-    // explicitly: submitGuard's validation gate is fail-closed.
-    skipValidation: true,
+    formRef: baseDialogRef.value?.formRef,
     showSystemNotification: alertAdapter.feedbackInfo,
     errorTitle: t("components.dialogs.exportDatabase.title"),
     errorContext: "EXPORT_DATABASE",
@@ -61,27 +76,40 @@ log("COMPONENTS DIALOGS ExportDatabase: setup");
 </script>
 
 <template>
-  <v-form validate-on="submit" @submit.prevent>
+  <BaseDialogForm ref="baseDialogRef" :is-loading="isLoading" @submit="onClickOk">
     <v-card>
       <v-card-text class="pa-5">
         <v-textarea
             :disabled="true"
             :model-value="dialogText"
             variant="outlined"/>
+        <v-checkbox
+            v-model="encrypt"
+            :label="t('components.dialogs.exportDatabase.encryptLabel')"
+            density="compact"
+            hide-details/>
+        <template v-if="encrypt">
+          <v-alert class="my-4" type="warning" variant="tonal">
+            {{ t("components.dialogs.exportDatabase.passwordWarning") }}
+          </v-alert>
+          <v-text-field
+              v-model="password"
+              :label="t('components.dialogs.exportDatabase.passwordLabel')"
+              :rules="passwordRules"
+              autocomplete="new-password"
+              density="compact"
+              type="password"
+              variant="outlined"/>
+          <v-text-field
+              v-model="passwordRepeat"
+              :label="t('components.dialogs.exportDatabase.passwordRepeatLabel')"
+              :rules="passwordRepeatRules"
+              autocomplete="new-password"
+              density="compact"
+              type="password"
+              variant="outlined"/>
+        </template>
       </v-card-text>
     </v-card>
-    <!-- One-way and persistent on purpose. With v-model, Esc or a scrim click let
-         VOverlay write isLoading = false mid-operation, re-enabling OK and defeating
-         submitGuard's re-entry check (e.g. a second Delete Account run deleting the
-         next account). One-way alone is not enough: Vuetify treats a model without an
-         update listener as uncontrolled, so Esc still hid the spinner and unblocked
-         the fields underneath while the operation kept running; persistent stops that. -->
-    <v-overlay
-        :model-value="isLoading"
-        class="align-center justify-center"
-        contained
-        persistent>
-      <v-progress-circular color="primary" indeterminate size="64"/>
-    </v-overlay>
-  </v-form>
+  </BaseDialogForm>
 </template>

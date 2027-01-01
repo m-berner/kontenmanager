@@ -7,7 +7,7 @@
 <script lang="ts" setup>
 /**
  * @fileoverview Dialog that imports a JSON backup into IndexedDB.
- * Validates the file, runs integrity checks, executes an atomic import, and
+ * Asks for the password if the backup is encrypted. Validates the file, runs integrity checks, executes an atomic import, and
  * reports results via the alert overlay. Offers creating defaults when needed.
  */
 import {useI18n} from "vue-i18n";
@@ -15,6 +15,7 @@ import {useI18n} from "vue-i18n";
 import {log} from "@/domain/utils/utils";
 
 import {useAdapters} from "@/adapters/context";
+import BaseDialogForm from "@/adapters/ui/components/dialogs/forms/BaseDialogForm.vue";
 import {useDialogGuards} from "@/adapters/ui/composables/useDialogGuards";
 import {useImportDatabaseDialogController} from "@/adapters/ui/composables/useImportDialog";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
@@ -35,6 +36,8 @@ const {
   files,
   fileInputKey,
   isFileSelected,
+  isEncrypted,
+  password,
   onChange,
   runImport
 } = useImportDatabaseDialogController({
@@ -51,8 +54,9 @@ const onClickOk = async (): Promise<void> => {
   log("COMPONENTS DIALOGS ImportDatabase: onClickOk");
 
   await submitGuard({
-    // no fillable form — the only control is a file picker. Declared
-    // explicitly: submitGuard's validation gate is fail-closed.
+    // no rules to check — a missing file is reported below, a missing or wrong
+    // password by the import. Declared explicitly: submitGuard's validation
+    // gate is fail-closed.
     skipValidation: true,
     showSystemNotification: alertAdapter.feedbackInfo,
     errorTitle: t("components.dialogs.importDatabase.title"),
@@ -83,7 +87,7 @@ log("COMPONENTS DIALOGS ImportDatabase: setup");
 </script>
 
 <template>
-  <v-form validate-on="submit" @submit.prevent>
+  <BaseDialogForm :is-loading="isLoading" @submit="onClickOk">
     <v-card-text class="pa-5">
       <v-text-field
           :label="t('components.dialogs.importDatabase.messageDelete')"
@@ -99,19 +103,13 @@ log("COMPONENTS DIALOGS ImportDatabase: setup");
           prepend-icon="$fileUpload"
           variant="outlined"
           @update:model-value="onChange"/>
+      <v-text-field
+          v-if="isEncrypted"
+          v-model="password"
+          :label="t('components.dialogs.importDatabase.passwordLabel')"
+          autocomplete="off"
+          type="password"
+          variant="outlined"/>
     </v-card-text>
-    <!-- One-way and persistent on purpose. With v-model, Esc or a scrim click let
-         VOverlay write isLoading = false mid-operation, re-enabling OK and defeating
-         submitGuard's re-entry check (e.g. a second Delete Account run deleting the
-         next account). One-way alone is not enough: Vuetify treats a model without an
-         update listener as uncontrolled, so Esc still hid the spinner and unblocked
-         the fields underneath while the operation kept running; persistent stops that. -->
-    <v-overlay
-        :model-value="isLoading"
-        class="align-center justify-center"
-        contained
-        persistent>
-      <v-progress-circular color="primary" indeterminate size="64"/>
-    </v-overlay>
-  </v-form>
+  </BaseDialogForm>
 </template>

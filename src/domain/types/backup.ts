@@ -41,6 +41,18 @@ export interface ModernBackupData {
  */
 export type BackupData = ModernBackupData;
 
+/** A password-protected backup file; see `adapters/driven/backupCrypto.ts`. Binary fields are base64. */
+export interface EncryptedBackup {
+    format: string;
+    version: number;
+    /** PBKDF2 iterations. */
+    iterations: number;
+    salt: string;
+    iv: string;
+    /** The encrypted backup JSON. */
+    data: string;
+}
+
 export interface BackupValidationResult {
     isValid: boolean;
     version: number;

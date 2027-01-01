@@ -15,9 +15,12 @@ import type {
     BackupValidationResult,
     BookingDb,
     BookingTypeDb,
+    EncryptedBackup,
     ExportData,
     StockDb
 } from "@/domain/types";
+
+import {decryptBackupText, encryptBackupText} from "@/adapters/driven/backupCrypto";
 
 /**
  * Constants for file validation. MAX_SIZE reuses `INDEXED_DB.MAX_FILE_SIZE`,
@@ -144,6 +147,18 @@ export async function readJsonFile(blob: Blob): Promise<BackupData> {
 }
 
 /**
+ * Decrypts a password-protected backup
+ * @param file - The encrypted file, as `readJsonFile` returned it
+ * @param password - The password to try
+ * @returns Parsed backup data, or `null` for a wrong password or a damaged file
+ * @throws AppError if the file's header is not supported
+ */
+export async function decryptBackup(file: EncryptedBackup, password: string): Promise<BackupData | null> {
+    const text = await decryptBackupText(file, password);
+    return text === null ? null : parseJson(text);
+}
+
+/**
  * Serializes database records to JSON string
  * @param sm - App metadata
  * @param accounts - Account records
@@ -244,7 +259,9 @@ export function createImportExportAdapter() {
         validateBackup: validateBackupData,
         readJsonFile,
         stringifyDatabase,
-        verifyExportIntegrity
+        verifyExportIntegrity,
+        encryptBackup: encryptBackupText,
+        decryptBackup
     };
 }
 

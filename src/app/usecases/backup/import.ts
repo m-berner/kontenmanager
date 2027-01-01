@@ -10,6 +10,7 @@ import type {ImportExportPort, RecordsPort, RuntimePort, SettingsPort} from "@/a
 import {BROWSER_STORAGE, INDEXED_DB} from "@/domain/constants";
 import {ERROR_DEFINITIONS, isAppError} from "@/domain/errors";
 import {pickBackupSettings} from "@/domain/importExport/backupSettings";
+import {isEncryptedBackup} from "@/domain/importExport/encryptedBackup";
 import {findOversoldStocks} from "@/domain/logic";
 import type {BackupSettings, BatchOperationDescriptor, StorageValueType} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
@@ -35,9 +36,19 @@ export async function importDatabaseUsecase(
     deps: ImportDatabaseUsecaseDeps,
     input: {
         fileBlob: Blob;
+        /** For a password-protected backup; ignored for a plain one. */
+        password?: string;
         initMessages: { title: string; message: string };
         onResetFileInput: () => void;
         onInvalidBackup: () => Promise<void>;
+        /**
+         * The backup is password-protected and could not be opened. Nothing
+         * was written, and the file stays selected for another try.
+         *
+         * @param _reason - `"wrong"` also covers a damaged file: the two
+         *   cannot be told apart.
+         */
+        onPasswordRejected: (_reason: "missing" | "wrong") => Promise<void>;
         /**
          * The backup holds an oversold sale (more shares sold than held at its
          * date). The import is refused before any confirmation or write.
@@ -81,7 +92,21 @@ export async function importDatabaseUsecase(
     let didAttemptWrite = false;
 
     try {
-        const backup = await deps.importExportAdapter.readJsonFile(input.fileBlob);
+        let backup = await deps.importExportAdapter.readJsonFile(input.fileBlob);
+
+        if (isEncryptedBackup(backup)) {
+            if (!input.password) {
+                await input.onPasswordRejected("missing");
+                return;
+            }
+            const decrypted = await deps.importExportAdapter.decryptBackup(backup, input.password);
+            if (!decrypted) {
+                await input.onPasswordRejected("wrong");
+                return;
+            }
+            backup = decrypted;
+        }
+
         const validation = deps.importExportAdapter.validateBackup(backup);
 
         if (!validation.isValid) {

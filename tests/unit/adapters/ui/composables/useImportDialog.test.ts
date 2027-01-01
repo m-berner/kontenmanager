@@ -79,6 +79,8 @@ function makeController(input: {
                 }
             ),
             stringifyDatabase: vi.fn(),
+            encryptBackup: vi.fn(),
+            decryptBackup: vi.fn(),
             verifyExportIntegrity: vi.fn()
         },
         databaseAdapter: {

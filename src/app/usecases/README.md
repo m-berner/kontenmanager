@@ -1014,13 +1014,14 @@ row sums every sale with a known cost.
 **User actions:**
 
 1. HeaderBar → **Export Database**
-2. Confirms with **OK**
+2. Optionally switches on the encryption and enters a password twice
+3. Confirms with **OK**
 
 **Processing:**
 
 ```
 ExportDatabase dialog
-    └─ useExportDialog.run()   [returns {filename, dialogText, run}]
+    └─ useExportDialog.run()   [returns {filename, dialogText, encrypt, password, passwordRepeat, run}]
         └─ exportDatabaseUsecase(deps, input)
             ├─ databaseAdapter.getAllRecords()   [all accounts, one transaction]
             ├─ Refuse (throw) with no account, dangling references, or an oversold sale
@@ -1029,6 +1030,7 @@ ExportDatabase dialog
             │     accounts: [...], stocks: [...], bookings: [...], bookingTypes: [...],
             │     settings: {...} }   [pickBackupSettings]
             ├─ verifyExportIntegrity(data)       [a file that fails it is not written]
+            ├─ [password given] encryptBackup(data, password)   [checked by decrypting it again]
             ├─ estimateSizeKb(data); above the import's size limit → throw; if > 10,000 KB, ask user to confirm
             │   (confirmLargeFile) before proceeding, else just notify the size
             └─ browserAdapter.writeBufferToFile(data, filename)
@@ -1043,7 +1045,7 @@ ExportDatabase dialog
 **What the user sees:**
 
 - Browser download prompt / file saved to Downloads folder
-- File is a complete, human-readable JSON snapshot
+- File is a complete, human-readable JSON snapshot, or an encrypted one if a password was set
 
 ---
 
@@ -1054,7 +1056,7 @@ ExportDatabase dialog
 **User actions:**
 
 1. HeaderBar → **Import Database**
-2. Selects a `.json` backup file
+2. Selects a `.json` backup file, and enters its password if it is encrypted
 3. Reviews up to two confirmation dialogs (undated bookings, then existing-data deletion)
 4. Clicks **Confirm**
 
@@ -1067,6 +1069,8 @@ useImportDialog.runImport()   [file selection via onChange / fileBlob]
 
 Read & validate
     ├─ importExportAdapter.readJsonFile(fileBlob)   [FileReader + JSON.parse, size/blank checks]
+    ├─ [encrypted] importExportAdapter.decryptBackup(file, password)
+    │   └─ [no or wrong password] → onPasswordRejected(reason); stop, the file stays selected
     ├─ importExportAdapter.validateBackup(backup)
     │   ├─ Check top-level structure (cDBVersion, entity arrays)
     │   ├─ Reject versions older than INDEXED_DB.MIN_SUPPORTED_VERSION

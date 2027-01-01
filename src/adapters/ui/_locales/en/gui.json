@@ -105,6 +105,10 @@
         "saved": "Yes, saved",
         "notSaved": "No",
         "text": "A backup file with the name {filename} will be created in the browser's download folder.",
+        "encryptLabel": "Encrypt with a password",
+        "passwordLabel": "Password",
+        "passwordRepeatLabel": "Repeat password",
+        "passwordWarning": "Without this password nobody can open the backup again, not even you. Keep it in a safe place.",
         "messages": {
           "confirmSaved": "Was the backup file {filename} saved? The browser does not report this on this device.",
           "estimatedSize": "Backup file ({size} KB) created",
@@ -119,6 +123,7 @@
         "title": "Import data",
         "messageDelete": "All existing data will be deleted!",
         "fileLabel": "from file",
+        "passwordLabel": "Password",
         "confirmImportTitle": "Start import",
         "confirmOk": "Import",
         "confirmCancel": "Cancel",
@@ -129,6 +134,8 @@
           "invalidSuffix": "Invalid filename",
           "emptyFile": "The file is empty.",
           "fileToLarge": "The backup file is too large.",
+          "passwordMissing": "This backup is encrypted. Please enter the password.",
+          "passwordWrong": "Wrong password or damaged file. Your existing data has not been changed.",
           "oversold": "Import canceled: for these stocks, a sale sells more shares than were held on its date. Please correct the backup file. Your existing data has not been changed.",
           "importInfo": {
             "account": "account(s)",
@@ -417,7 +424,7 @@
           "content": [
             "Create a new bank account via the header menu ('Add bank account').",
             "Enable 'Depot clearing account' if you also want to manage stocks with this account — this automatically creates the 'Stock purchase', 'Stock sale', and 'Dividend' booking types and unlocks the Company view for the account.",
-            "If you have existing data, use 'Import database' to restore it, or 'Export database' to create a backup. The backup also contains your settings; importing it applies them.",
+            "If you have existing data, use 'Import database' to restore it, or 'Export database' to create a backup. The backup also contains your settings; importing it applies them. You can encrypt it with a password; without that password it cannot be restored.",
             "The account selector in the title bar lets you switch between your accounts once more than one has been created."
           ],
           "icon": ""
@@ -524,7 +531,7 @@
         "paragraphs": [
           {
             "subTitle": "Local data",
-            "content": "Your accounts and bookings are not sent to any server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage. The data and exported backup files are not encrypted: anyone with access to your browser profile or a backup file can read them. Keep backups in a protected place.",
+            "content": "Your accounts and bookings are not sent to any server. Data is stored in an IndexedDB database. Only this add-on has access to the database. KontenManager does not personalize any data. Settings are stored in the browser's extension storage. The data in the browser is not encrypted: anyone with access to your browser profile can read it. Exported backup files are encrypted only if you set a password for the export. Keep unencrypted backups in a protected place. The password is not stored.",
             "icon": ""
           },
           {
@@ -542,6 +549,10 @@
     }
   },
   "validators": {
+    "backupPasswordRules": {
+      "length": "At least {min} characters",
+      "repeat": "The passwords do not match"
+    },
     "ibanRules": {
       "required": "IBAN is required",
       "length": "Invalid IBAN length",

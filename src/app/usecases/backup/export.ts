@@ -71,6 +71,11 @@ export async function exportDatabaseUsecase(
         filename: string;
         /** The current settings; the ones that belong in a backup are picked here. */
         settings: StorageDataType;
+        /**
+         * Encrypts the file with this password. `undefined` writes plain JSON; any string,
+         * even an empty one, asks for encryption and fails if it is too short.
+         */
+        password?: string;
         confirmLargeFile: (_estimatedSizeKb: number) => Promise<boolean>;
         notifyEstimatedSize: (_estimatedSizeKb: number) => Promise<void>;
         /** Asks the user whether the file was saved, if the browser cannot tell. */
@@ -143,9 +148,15 @@ export async function exportDatabaseUsecase(
         );
     }
 
-    // The bytes written are exactly the bytes verified above, so
-    // verifyExportIntegrity attests to the file that is written.
-    const exportData = dataString;
+    // Plain, the bytes written are exactly the bytes verified above. Encrypted, `encryptBackup`
+    // has decrypted its result back to them. Either way verifyExportIntegrity attests to the file
+    // that is written.
+    //
+    // Before the size checks: encryption makes the file a third larger, and the import applies its
+    // limit to the file.
+    const exportData = input.password === undefined
+        ? dataString
+        : await deps.importExportAdapter.encryptBackup(dataString, input.password);
     const estimatedSize = estimateSizeKb(exportData);
 
     if (estimatedSize > MAX_EXPORT_SIZE_KB) {
