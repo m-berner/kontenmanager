@@ -373,6 +373,16 @@ export async function fetchExchangesData(
                 );
             }
             const rate = Number.parseFloat(rateMatch[0]);
+            // 0 means "no rate" throughout the app. Returned as one, it would keep the fallback
+            // rates from being used.
+            if (!Number.isFinite(rate) || rate <= 0) {
+                throw appError(
+                    ERROR_DEFINITIONS.SERVICES.FETCH.J.CODE,
+                    ERROR_CATEGORY.NETWORK,
+                    false,
+                    {code, rateString}
+                );
+            }
 
             return {key: code, value: rate};
         })

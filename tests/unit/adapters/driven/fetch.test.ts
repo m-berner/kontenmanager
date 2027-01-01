@@ -849,7 +849,7 @@ describe("FetchService", () => {
     });
 
     describe("fetchExchangesData with a page that has no rate", () => {
-        it.each([["no rate element", "<p>Maintenance</p>"], ["a rate without a number", '<div data-rate="n/a"></div>']])(
+        it.each([["no rate element", "<p>Maintenance</p>"], ["a rate without a number", '<div data-rate="n/a"></div>'], ["a rate of 0", '<div data-rate="0"></div>']])(
             "leaves out the pair (%s) and keeps the others", async (_name, broken) => {
                 vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => new Response(
                     String(url).includes("cp_input=USD") ? broken : '<div data-rate="0.95"></div>', {status: 200}
