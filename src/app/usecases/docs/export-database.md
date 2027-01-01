@@ -203,9 +203,13 @@ sequenceDiagram
     HB->>DP: setTeleport(exportDatabase)
     DP->>ED: mount <exportDatabase>
     ED->>EC: dialogText (preview filename)
+    opt encrypt with a password
+        U->>ED: tick the checkbox, enter the password twice
+    end
     U->>DP: click OK
     DP->>ED: onClickOk()
     ED->>DG: submitGuard({formRef, operation})
+    DG->>DG: formRef.validate() (password rules)
     DG->>ED: operation()
     ED->>EC: run()
     EC->>UC: exportDatabaseUsecase({filename, settings, password?, callbacks...})

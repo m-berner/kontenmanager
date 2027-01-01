@@ -85,6 +85,7 @@ wouldn't close.
 ### 4. The usecase — `updateBookingTypeUsecase`
 
 ```ts
+const bookingType = mapBookingTypeFormToDb(activeAccountId.value) as BookingTypeDb;
 const res = await updateBookingTypeUsecase(
     {repositories, records: toRecordsPort(records), runtime},
     {bookingType, isDuplicateName: (name, id) => records.bookingTypes.isDuplicate(name, id)}
@@ -141,6 +142,7 @@ sequenceDiagram
     participant UB as UpdateBookingType.vue
     participant BF as BookingTypeForm.vue
     participant DG as submitGuard
+    participant FM as formMapper
     participant UC as updateBookingTypeUsecase
     participant Repo as bookingTypeRepository
     participant DB as IndexedDB
@@ -159,6 +161,7 @@ sequenceDiagram
     UB->>DG: submitGuard({formRef, operation})
     DG->>UB: operation()
     UB->>UB: check edit selected, id present
+    UB->>FM: mapBookingTypeFormToDb(accountId)
     UB->>UC: updateBookingTypeUsecase({bookingType, isDuplicateName})
     UC->>UC: isDuplicateName(name, id)?
     UC->>Repo: bookingTypes.findByAccount(accountId)
