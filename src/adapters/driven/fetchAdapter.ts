@@ -465,7 +465,7 @@ export async function fetchIsOk(options?: { signal?: AbortSignal }): Promise<boo
 /**
  * Fetches current commodity and material prices, from wallstreet-online.de
  * (one page per material; see `fetchMaterialDataWstreet` for its caveats,
- * notably two commodities it cannot supply a USD price for).
+ * notably that a page without a USD price is left out).
  *
  * @param options - `keys` limits the request to the selected materials.
  * @returns Array of material names and prices

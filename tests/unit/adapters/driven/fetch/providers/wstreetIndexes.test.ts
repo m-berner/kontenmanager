@@ -103,6 +103,11 @@ describe("fetchIndexDataWstreet", () => {
         expect(Object.keys(SLUGS).sort()).toEqual(Object.keys(SETTINGS.INDEXES).sort());
     });
 
+    it("labels the S&P/TSX 60 as such, since its level is not the Composite's", () => {
+        expect(SLUGS.tsx).toContain("tsx-60");
+        expect(SETTINGS.INDEXES.tsx).toBe("S&P/TSX 60");
+    });
+
     it("fetches every configured index and returns its level keyed by the short SETTINGS.INDEXES key", async () => {
         stubIndexPages();
 

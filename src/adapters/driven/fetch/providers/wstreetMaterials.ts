@@ -37,9 +37,9 @@ const WSTREET_MATERIAL_SLUGS: Readonly<Record<string, string>> = {
  * inside `#quoteBoxMarker`. Returns `null` for anything this shouldn't report, rather than a phantom
  * 0.
  *
- * **The USD check is load-bearing.** InfoBar labels every material figure as a USD price, but some of
- * the site's commodity pages (aluminum and lead) carry a "PKT" unit instead: index points, not a price
- * per tonne. Showing nothing is better than a wrong but plausible value.
+ * **The USD check is load-bearing.** InfoBar labels every material figure as a USD price, but a
+ * commodity page can carry a "PKT" unit instead: index points, not a price per tonne. Showing nothing
+ * is better than a wrong but plausible value.
  */
 function parseWstreetMaterialPage(doc: Document): number | null {
     // Scoped to #quoteBoxMarker, the wrapper around the page's own quote box, NOT a document-global

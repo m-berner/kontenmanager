@@ -572,7 +572,7 @@ export const SETTINGS: StoresConfigType = {
         smi: "SMI",
         cac: "CAC 40",
         stoxx: "Euro Stoxx 50",
-        tsx: "S&P/TSX",
+        tsx: "S&P/TSX 60",
         sp: "S&P 500"
     },
     MATERIALS: {
