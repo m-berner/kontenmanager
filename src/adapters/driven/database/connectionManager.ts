@@ -202,9 +202,9 @@ export function createDatabaseConnectionManager(
     }
 
     /**
-     * Closes database connection. Nothing in the app calls this: the browser
-     * closes the connection when the page goes away (see AppIndex.vue on why
-     * `beforeunload` is the wrong place for it).
+     * Closes database connection. Only `deleteDatabase` needs this: otherwise
+     * the browser closes the connection when the page goes away (see
+     * AppIndex.vue on why `beforeunload` is the wrong place for it).
      */
     async function disconnect(): Promise<void> {
         // Wait for an in-flight connect() to settle first. `db` is undefined while a connection

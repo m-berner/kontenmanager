@@ -101,6 +101,14 @@ describe("pinAdapter", () => {
         expect((await pins.verify("0042")).ok).toBe(false);
     });
 
+    it("lets a lock screen that is still open pass once the PIN was removed", async () => {
+        await pins.create("0042");
+        await pins.remove("0042");
+
+        expect(await pins.verify("0042")).toEqual({ok: true, waitMs: 0});
+        expect(data).toEqual({});
+    });
+
     it("changes and removes the PIN only with the current one", async () => {
         await pins.create("0042");
         expect((await pins.change("1111", "2222")).ok).toBe(false);

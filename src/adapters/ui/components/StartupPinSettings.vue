@@ -54,6 +54,8 @@ async function run(action: () => Promise<PinResult | null>, successKey: string):
     await refresh();
     await alertAdapter.feedbackSuccess(t("views.optionsIndex.startupPin.title"), t(successKey));
   } catch (err) {
+    // The PIN may have been created in the app since this page read it.
+    state.value = await pinAdapter.status().then((status) => status.state, () => state.value);
     await alertAdapter.feedbackError(t("views.optionsIndex.startupPin.title"), err, {});
   } finally {
     isBusy.value = false;

@@ -228,6 +228,28 @@ describe("StartupPinSettings", () => {
         expect(wrapper.find("#save-startup-pin").text()).toBe(O.change);
     });
 
+    it("offers to change the PIN if one was created in the app meanwhile", async () => {
+        await setup(StartupPinSettings, "none");
+        pins.create.mockRejectedValue(new Error("exists"));
+        pins.status.mockResolvedValue({state: "set", waitMs: 0});
+        await typeNew("0042");
+        await submit();
+
+        expect(alerts.feedbackError).toHaveBeenCalledTimes(1);
+        expect(wrapper.find("#save-startup-pin").text()).toBe(O.change);
+    });
+
+    it("keeps the fields if an action fails and the PIN cannot be read either", async () => {
+        await setup(StartupPinSettings, "none");
+        pins.create.mockRejectedValue(new Error("storage"));
+        pins.status.mockRejectedValue(new Error("storage"));
+        await typeNew("0042");
+        await submit();
+
+        expect(alerts.feedbackError).toHaveBeenCalledTimes(1);
+        expect(fieldByLabel(wrapper, D.pinLabel).element.value).toBe("0042");
+    });
+
     it("changes the PIN only with the current one", async () => {
         await setup(StartupPinSettings);
         await typeNew("2222");

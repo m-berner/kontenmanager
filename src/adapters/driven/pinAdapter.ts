@@ -82,9 +82,11 @@ export function createPinAdapter(deps: { storageAdapter: typeof storageAdapter }
         return {state: "set", waitMs: await remainingWait(record)};
     }
 
-    /** Whether `pin` is the stored PIN. A wrong one is counted; during a wait, none is checked. */
+    /** Whether `pin` is the stored PIN. A wrong one is counted; during a wait, none is checked. Without a stored PIN, any is right. */
     async function verify(pin: string): Promise<PinResult> {
         const record = await read();
+        // Removed on the options page while the lock screen was open.
+        if (record === undefined) return {ok: true, waitMs: 0};
         if (!isStartupPin(record)) return {ok: false, waitMs: 0};
         const waiting = await remainingWait(record);
         if (waiting > 0) return {ok: false, waitMs: waiting};
