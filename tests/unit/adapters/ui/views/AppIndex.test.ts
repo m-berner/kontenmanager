@@ -98,6 +98,22 @@ describe("AppIndex", () => {
         wrapper.unmount();
     });
 
+    it("does not report missing market data while the quote service is deactivated", async () => {
+        const {wrapper, loads} = await setup({service: "none"});
+        loads[0].end();
+        await flushPromises();
+
+        expect(wrapper.text()).not.toContain(en.views.appIndex.fetchDegraded);
+
+        useSettingsStore().service = "wstreet";
+        await flushPromises();
+        loads.forEach((load) => load.end());
+        await flushPromises();
+
+        expect(wrapper.text()).toContain(en.views.appIndex.fetchDegraded);
+        wrapper.unmount();
+    });
+
     it("fetches the market data the start left out once a provider is chosen", async () => {
         const {wrapper, appAdapter, fetchAdapter, loads} = await setup({service: "none"});
         loads[0].end();

@@ -119,6 +119,8 @@ const isRetrying = ref(false);
 // only when another dependency re-triggers this computed.
 const degradedFetch = computed((): string[] => {
   if (!isInitialized.value || runtime.isExternalDataPending) return [];
+  // Nothing is requested without a provider, so nothing has failed.
+  if (settings.service === "none") return [];
   const status = appAdapter.getStatus(stores);
   return Object.entries(status.fetch)
       .filter(([, ok]) => !ok)

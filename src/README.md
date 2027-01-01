@@ -296,6 +296,7 @@ adapters/ui/entrypoints/app.ts
   (`composables/externalDataLoader.ts`), because on a network that never answers they take until the requests time
   out. Meanwhile `runtime.isExternalDataPending` is true: quotes wait for the rates before they are converted, and
   the degraded-fetch banner stays hidden. A changed currency, provider or selection starts a running load over.
+  With the provider `none` the banner never appears: nothing was requested.
 - An `AbortController` is created in `AppIndex` and canceled in `onUnmounted`, so in-flight requests are aborted on
   navigation.
 - A spinner is shown until `isInitialized` becomes `true`.
