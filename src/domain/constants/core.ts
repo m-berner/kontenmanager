@@ -44,6 +44,8 @@ export const VALID_COUNTRY_CODES: ReadonlySet<string> = new Set([
     "AI",
     "AL",
     "AM",
+    // Netherlands Antilles: dissolved in 2010, but its ISINs stay valid (e.g. SLB).
+    "AN",
     "AO",
     "AQ",
     "AR",

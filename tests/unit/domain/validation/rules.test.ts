@@ -82,6 +82,11 @@ describe("Validation Rules", () => {
             expect(validateISIN("EU000A1G0AA6")).toEqual({isValid: true});
         });
 
+        it("should accept the AN prefix of the former Netherlands Antilles", () => {
+            // The current ISIN of SLB (Schlumberger).
+            expect(validateISIN("AN8068571086")).toEqual({isValid: true});
+        });
+
         it("should return invalid for incorrect checksum", () => {
             expect(validateISIN("US0378331004")).toEqual({isValid: false, error: VALIDATION_CODES.INVALID_CHECKSUM});
         });
