@@ -17,7 +17,7 @@ import type {
     StorageDataType,
     StringNumberPair
 } from "@/domain/types";
-import {log} from "@/domain/utils/utils";
+import {log, toNumber} from "@/domain/utils/utils";
 
 import {clearCache, getCache, getCacheStats, setCache} from "@/adapters/driven/fetch/httpCache";
 import {
@@ -543,7 +543,15 @@ export async function fetchMinRateMaxData(
     // No non-null assertion on `arr[0]`: a fetcher that resolves an empty array would put `undefined`
     // into `data` despite the declared type. Normalize a missing entry to `null`.
     const settled = await Promise.allSettled(
-        urls.map((urlObj) => fetcher([urlObj], options).then((arr) => arr[0] ?? null))
+        urls.map((urlObj) => fetcher([urlObj], options).then((arr) => {
+            const quote = arr[0] ?? null;
+            // A page without a price shows "0,00", "-" or similar. Stored as a price of 0, it would
+            // replace the last known one and take the stock out of the depot total without a message.
+            if (quote && !(toNumber(quote.rate, {locale: "en"}) > 0)) {
+                throw new Error(`${serviceName}: no usable price ("${quote.rate}") for ${urlObj.value}`);
+            }
+            return quote;
+        }))
     );
 
     // If the caller's signal was aborted, propagate as AbortError so callers

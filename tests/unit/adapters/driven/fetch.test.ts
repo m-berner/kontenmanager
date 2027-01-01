@@ -860,6 +860,44 @@ describe("FetchService", () => {
             });
     });
 
+    describe("fetchMinRateMaxData with a page that has no price", () => {
+        const pages: Record<string, (_price: string) => string> = {
+            ard: (price) => `
+                <div id="desktopSearchResult"><table><tbody>
+                    <tr onclick="document.location='/wirtschaft/boersenkurse/x'"><td>x</td></tr>
+                </tbody></table></div>
+                <div id="USFkursdaten"><table><tbody><tr><td>Kurs</td><td>${price} €</td></tr></tbody></table></div>`,
+            goyax: (price) => `
+                <div id="instrument-ueberblick"><div></div><div><ul><li>Kurs ${price} €</li></ul></div></div>`,
+            wstreet: (price) => `<table><tr><td>Kurs</td><td>${price} EUR</td></tr></table>`
+        };
+        const quote = async (service: string, price: string) => {
+            fetchAdapter.clearCache();
+            vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => new Response(
+                service === "wstreet" && !String(url).endsWith("/detail")
+                    ? JSON.stringify({result: [{link: "/detail"}]})
+                    : pages[service](price),
+                {status: 200}
+            ));
+            return fetchAdapter.fetchMinRateMaxData(
+                [{id: 1, isin: "DE0007164600", min: "0", rate: "0", max: "0", cur: ""}],
+                async () => ({[BROWSER_STORAGE.SERVICE.key]: service})
+            );
+        };
+
+        it.each(
+            Object.keys(pages).flatMap((service) => ["0", "0,00", "-", "k. A."].map((price) => [service, price]))
+        )("reports the quote as failed (%s, '%s')", async (service, price) => {
+            expect(await quote(service, price)).toEqual({data: [null], failedIsins: ["DE0007164600"]});
+        });
+
+        it.each(Object.keys(pages))("still takes a very low price (%s)", async (service) => {
+            const {data, failedIsins} = await quote(service, "0,0005");
+            expect(Number(data[0]?.rate)).toBe(0.0005);
+            expect(failedIsins).toEqual([]);
+        });
+    });
+
     it("fetchMinRateMaxData rejects with an AbortError when canceled, not with failed ISINs", async () => {
         const controller = new AbortController();
         controller.abort();
