@@ -23,7 +23,8 @@ beforeAll(async () => {
     file = JSON.parse(text);
 });
 
-describe("backupCrypto", () => {
+// Deriving the key is slow on purpose, more so with coverage on a busy computer.
+describe("backupCrypto", {timeout: 30_000}, () => {
     it("gives back the exact text, and the file shows neither content nor password", async () => {
         expect(await decryptBackupText(file, PASSWORD)).toBe(JSON_TEXT);
         expect(isEncryptedBackup(file)).toBe(true);

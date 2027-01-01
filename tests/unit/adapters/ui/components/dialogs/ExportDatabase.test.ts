@@ -117,7 +117,8 @@ describe("ExportDatabase (mounted with real Vuetify)", () => {
         wrapper.unmount();
     });
 
-    describe("with encryption", () => {
+    // Deriving the key is slow on purpose, more so with coverage on a busy computer.
+    describe("with encryption", {timeout: 30_000}, () => {
         const PASSWORD = "a long password";
 
         async function setupEncrypted(password: string, repeat: string) {

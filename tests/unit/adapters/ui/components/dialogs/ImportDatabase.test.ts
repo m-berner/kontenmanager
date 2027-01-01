@@ -247,7 +247,8 @@ describe("ImportDatabase (mounted with real Vuetify)", () => {
         wrapper.unmount();
     });
 
-    describe("with an encrypted backup", () => {
+    // Deriving the key is slow on purpose, more so with coverage on a busy computer.
+    describe("with an encrypted backup", {timeout: 30_000}, () => {
         const PASSWORD = "a long password";
         const encrypted = () =>
             createImportExportAdapter().encryptBackup(JSON.stringify(makeBackup()), PASSWORD);

@@ -343,7 +343,7 @@ describe("usecases/backup/export", () => {
         });
 
         // The import limits the file, and the encrypted one is larger.
-        it("applies the size limit to the encrypted text", async () => {
+        it("applies the size limit to the encrypted text", {timeout: 30_000}, async () => {
             const {deps, writeBufferToFile} = makeDeps();
             vi.mocked(deps.importExportAdapter.encryptBackup)
                 // 4 bytes each: the size is counted character by character, which is slow with coverage.
