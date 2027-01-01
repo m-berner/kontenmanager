@@ -81,10 +81,7 @@ Thin wrapper around the WebExtension APIs (`tabs`, `downloads`, `notifications`,
 
 ### ⚙️ `taskAdapter.ts` (`taskAdapter`)
 
-Functional utility for managing asynchronous operations.
-
-- **Retry Logic**: Implements robust retry-with-backoff for operations that may fail transiently.
-- **Connection Guards**: Provides standardized checks for database connectivity.
+The guard for operations that need the database: `ensureConnected` throws an `AppError` when it is not connected.
 
 ### 🔔 `alertAdapter.ts` (`alertAdapter`)
 
@@ -127,7 +124,7 @@ checks none during a wait. The PIN is a screen lock: the database itself is not 
 
 - `alertAdapter.ts`: AlertAdapter, AlertSink, createAlertAdapter
 - `appAdapter.ts`: AppAdapter, AppAdapterDeps, AppStores, createAppAdapter
-- `base64.ts`: toBase64, fromBase64
+- `base64.ts`: Bytes, toBase64, fromBase64
 - `backupCrypto.ts`: encryptBackupText, decryptBackupText
 - `browserAdapter.ts`: BrowserAdapter, createBrowserAdapter
 - `faviconAdapter.ts`: FaviconAdapter, createFaviconAdapter

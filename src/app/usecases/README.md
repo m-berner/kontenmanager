@@ -163,6 +163,11 @@ App Context Bootstrap (app.ts → AppIndex.vue)
     │   ├─ another app tab holds the lock → show "already open", STOP
     │   └─ lock taken → continue
     │
+    ├─ pinAdapter.status()           [AppIndex.vue, start()]
+    │   ├─ PIN set or damaged → LockScreen.vue; nothing below runs before the right PIN (§10.5)
+    │   ├─ cannot be read → start error with Retry, the app stays closed
+    │   └─ no PIN → continue
+    │
     ├─ PHASE 1 — Storage
     │   ├─ storageAdapter.getStorage()  [reads browser.storage.local]
     │   └─ settingsStore.init(data)
@@ -182,6 +187,9 @@ App Context Bootstrap (app.ts → AppIndex.vue)
     │
     ├─ isInitialized = true          [the app is shown]
     │
+    ├─ Reminders                     [remindAfterStart: an export if a backup is due, else a startup PIN
+    │                                 if there is an account and no PIN]
+    │
     └─ External data, in the background  [externalDataLoader.loadAll, Promise.allSettled]
         ├─ fetchAdapter.fetchExchangesData()   → forex rates → runtimeStore
         │   └─ failed base pair → ECB reference rate, then the last fetched rate
@@ -192,6 +200,7 @@ App Context Bootstrap (app.ts → AppIndex.vue)
 
 **What the user sees:**
 
+- With a startup PIN: the lock screen first
 - Loading spinner while phases 1 & 2 run
 - App renders with home view once `isInitialized = true`
 - InfoBar shows forex / index data once the background load ends (gracefully absent on failure); quotes appear
@@ -1068,7 +1077,7 @@ useImportDialog.runImport()   [file selection via onChange / fileBlob]
     └─ importDatabaseUsecase(deps, input)
 
 Read & validate
-    ├─ importExportAdapter.readJsonFile(fileBlob)   [FileReader + JSON.parse, size/blank checks]
+    ├─ importExportAdapter.readJsonFile(fileBlob)   [Blob.text + JSON.parse, size/blank checks]
     ├─ [encrypted] importExportAdapter.decryptBackup(file, password)
     │   └─ [no or wrong password] → onPasswordRejected(reason); stop, the file stays selected
     ├─ importExportAdapter.validateBackup(backup)
@@ -1173,6 +1182,7 @@ settingsStore.setService(newProvider)
     └─ storageAdapter.setStorage(SERVICE, newProvider)
         └─ AppIndex.vue's watcher on settings.service fires
             ├─ fetchAdapter.clearCache?.()
+            ├─ runtime.clearStocksPages()
             └─ once initialized:
                 ├─ onRatesOutdated()
                 │   └─ appAdapter.refreshExchangeRates(...)   [see below — "none" skipped this before;
@@ -1228,17 +1238,45 @@ settingsStore.setBookingsPerPage(n)  /  setStocksPerPage(n)
 
 ```
 DynamicList (exchanges/markets) or CheckboxGrid (indexes/materials)
-    └─ storageAdapter.setStorage(EXCHANGES / MARKETS / INDEXES / MATERIALS, selectedList)
-        └─ settings store's storage listener (applyStorageChange) updates its ref
-            └─ InfoBar re-renders with only the selected entries
+    └─ settingsStore.setExchanges / setMarkets / setIndexes / setMaterials(selectedList, {rethrow: true})
+        ├─ storageAdapter.setStorage(EXCHANGES / MARKETS / INDEXES / MATERIALS, selectedList)
+        └─ app tab: the settings store's storage listener (applyStorageChange) updates its ref
+            ├─ InfoBar re-renders with only the selected entries
+            └─ onSelectionChanged()   [fetches the values that are missing]
 ```
 
-These four lists have no store setter: unlike `skin` / `service` / pagination, the components write to
-`browser.storage.local` directly and the settings store picks the change back up through its storage listener (the same
-path that syncs the app tab when the options page changes a setting).
+With `rethrow`, a failed write reaches the component, which reports it itself; the store reverts its own value.
 
 Indexes and materials have a single data source, wallstreet-online.de, with no setting (a finanzen.net option
 existed until 2026-12). See `/src/README.md`'s "Fetch Adapter & Online Data" section.
+
+---
+
+#### 10.5 Startup PIN
+
+**User actions:** Options page → **Startup PIN** tab → create, change or remove the PIN; or accept the app's offer to
+create one after the start (`CreatePin.vue`)
+
+**Processing:**
+
+```
+StartupPinSettings.vue / CreatePin.vue
+    └─ pinAdapter.create(pin) / change(current, pin) / remove(current)
+        └─ browser.storage.local "sStartupPin"   [salt, hash, failures, lockedUntil]
+
+LockScreen.vue, at every start with a PIN
+    ├─ fourth digit entered → pinAdapter.verify(pin)
+    │   ├─ right → unlocked: AppIndex runs the startup phases (§1)
+    │   └─ wrong → message; from the fifth wrong PIN in a row also a wait
+    │      (30 seconds, doubled each time, at most 15 minutes)
+    └─ PIN forgotten → the user types the confirmation word
+        ├─ databaseAdapter.deleteDatabase()
+        ├─ storage.clearStorage(), storage.installStorageLocal()   [the PIN goes last]
+        └─ page reload: the app starts empty
+```
+
+The PIN is a screen lock: it does not encrypt the database, and there is no way to recover it. It is not part of a
+backup. The rules are in `domain/startupPin.ts`.
 
 ---
 
@@ -1355,6 +1393,7 @@ each workflow to its covering spec/test so regressions surface where the behavio
 | 10.2 Data Provider Change            | `options-page.spec.ts`                         | `serviceSelector: changes the market data provider and persists it to storage` (same control as 6.3)                                                   |
 | 10.3 Pagination Settings             | *none*                                         | not directly covered (the `v-data-table` items-per-page footer control)                                                                                |
 | 10.4 Market Preferences              | `options-page.spec.ts`                         | `marketPreferences: adds and removes a stock exchange entry`; `marketPreferences: toggles an index's visibility checkbox and persists it`              |
+| 10.5 Startup PIN                     | `options-page.spec.ts`                         | `startupPin: a PIN created here locks the app until it is entered`                                                                                     |
 | 11.1 Home ↔ Company navigation       | `happy-path.spec.ts`, `dialog-actions.spec.ts` | covered incidentally via `#company` / `#home` navigation in multiple tests                                                                             |
 | 11.2 Privacy / Help Pages            | `dialog-actions.spec.ts`                       | `footerNavigation: opens Help and Privacy pages via the FooterBar`                                                                                     |
 | 11.3 Keyboard Shortcuts              | `dialog-actions.spec.ts`                       | `keyboardShortcut: Ctrl+Alt+R resets browser.storage.local without touching IndexedDB data`                                                            |
@@ -1426,16 +1465,16 @@ Updated: 2026-12-24 (compared with the code)*
 ### Files
 
 - `accounts.ts`: AddAccountUsecaseDeps, DeleteAccountUsecaseDeps, UpdateAccountUsecaseDeps, addAccountUsecase,
-  deleteActiveAccountUsecase, ...
+  deleteActiveAccountUsecase, restoreAccountUsecase, ...
 - `backup.ts`: exportDatabaseUsecase, createExportFilename, createExportMetadata, estimateSizeKb,
   findExportConsistencyIssues, ...
 - `bookings.ts`: AddBookingUsecaseDeps, RemoveBookingUsecaseDeps, UpdateBookingUsecaseDeps, addBookingUsecase,
-  removeBookingUsecase, ...
+  removeBookingUsecase, restoreBookingUsecase, ...
 - `bookingTypes.ts`: AddBookingTypeUsecaseDeps, DeleteBookingTypeUsecaseDeps, UpdateBookingTypeUsecaseDeps,
   addBookingTypeUsecase, deleteBookingTypeUsecase, ...
 - `portAdapters.ts`: RecordsLike, toSettingsPort, setActiveAccountIdPersisted, toRecordsPort
 - `ports.ts`: TxOptions, AccountRepositoryPort, AlertPort, BookingRepositoryPort, BookingTypeRepositoryPort, ...
 - `restore.ts`: AtomicWritePort, insertWithOriginalIds, undoConflict
 - `stocks.ts`: AddStockUsecaseDeps, RemoveStockUsecaseDeps, UpdateStockUsecaseDeps, addStockUsecase,
-  removeStockUsecase, ...
+  removeStockUsecase, restoreStockUsecase, ...
 

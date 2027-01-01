@@ -11,7 +11,8 @@ Key features include:
 - **Stock Portfolio Tracking:** Real-time market data integration (via external services).
 - **Accounting Tools:** Automated calculation of balances, taxes, and fees.
 - **Data Privacy:** All data is stored locally in your browser using IndexedDB.
-- **Data Portability:** Robust JSON-based import and export system for backups.
+- **Startup PIN (optional):** A four-digit PIN locks the app at every start. It is a screen lock; the database is not encrypted.
+- **Data Portability:** Robust JSON-based import and export system for backups, which a password can encrypt (optional).
 
 ## Stack
 
@@ -123,7 +124,7 @@ The project follows a hexagonal (ports & adapters) architecture. Dependencies po
     - [`plugins/`](src/adapters/ui/plugins/README.md): Vue plugin configurations (Vuetify, i18n, Router, Pinia).
     - [`entrypoints/`](src/adapters/ui/entrypoints/README.md): HTML/TS entry points for the extension (App, Background, Options).
     - `_locales/`: Translations (`messages.json` for WebExtension i18n, `gui.json` for Vue i18n).
-  - [**`adapters/driven/`**](src/adapters/driven/README.md): Infrastructure adapters — [`database/`](src/adapters/driven/database/README.md) (IndexedDB), `fetch/` (market data providers), plus browser, storage, alert, favicon, import/export, app, and task adapters.
+  - [**`adapters/driven/`**](src/adapters/driven/README.md): Infrastructure adapters — [`database/`](src/adapters/driven/database/README.md) (IndexedDB), `fetch/` (market data providers), plus browser, storage, alert, favicon, import/export (with backup encryption), startup PIN, app, and task adapters.
   - `adapters/container.ts` / `containerBackground.ts`: Composition roots — the only files allowed to import concrete adapter implementations.
 - `build/`: Raw Vite build output (JS bundles, manifest, `_locales/`, assets) at a fixed,
   in-repo path (`BUILD_DIR`, default `build`). This is the stable location every other build

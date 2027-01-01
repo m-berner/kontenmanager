@@ -41,7 +41,7 @@ The central hub that wires together all domain data stores and aggregation store
 
 - `records.init(...)` is the central place where domain record stores (accounts, bookings, etc.) are hydrated from
   persistence.
-- It also coordinates with `settings.init(...)` to ensure the application state is consistent.
+- It expects `settings.init(...)` to have run, because it reads the active account from the settings store.
 
 ### 🏦 Domain Data Stores
 

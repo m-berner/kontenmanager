@@ -16,6 +16,7 @@ The source is organized into three layers:
 - `domain/constants.ts`: Barrel re-export for constants.
 - `domain/importExport/`: Domain-level import/export helpers (`validator.ts`, `backupSettings.ts`, `encryptedBackup.ts`).
 - `domain/logic.ts`: Pure domain calculations (e.g., depot totals).
+- `domain/startupPin.ts`: Rules of the startup PIN (format, waits after wrong PINs).
 - `domain/mapping/`: Data mapping helpers (`formMapper.ts`).
 - `domain/types/`: Layer-focused type modules:
     - `domain.ts` — persisted domain records.
@@ -60,7 +61,7 @@ The source is organized into three layers:
 - `adapters/driven/fetch/`: Network I/O layer with per-provider scrapers under `fetch/providers/`, shared HTTP utilities
   (`httpClient.ts`, `httpCache.ts`), and provider helpers (`providerUtils.ts`).
 - `adapters/driven/*Adapter.ts`: Individual adapter implementations (app, alert, browser, favicon, importExport,
-  storage, task).
+  pin, storage, task).
 
 ## How Things Fit Together
 
@@ -153,12 +154,12 @@ src/
 │       ├── appAdapter.ts       ← app initialization (storage, database) and market data
 │       ├── backupCrypto.ts     ← encryption of password-protected backups
 │       ├── browserAdapter.ts   ← browser API wrapper (tabs, windows, downloads, …)
-│       ├── faviconAdapter.ts   ← favicon caching
+│       ├── faviconAdapter.ts   ← favicon URLs with fallback providers
 │       ├── fetchAdapter.ts     ← market-data HTTP adapter (multi-provider + cache)
 │       ├── importExportAdapter.ts ← backup serialization & validation
 │       ├── pinAdapter.ts       ← startup PIN: store and check
 │       ├── storageAdapter.ts   ← browser.storage.local wrapper
-│       ├── taskAdapter.ts      ← task scheduling
+│       ├── taskAdapter.ts      ← database connection guard
 │       ├── types.ts            ← re-exports of shared adapter types
 │       └── database/           ← IndexedDB: connection, repositories, schema setup,
 │                                  transactions, batch operations, health checks
@@ -175,6 +176,7 @@ src/
     ├── types/                  ← all TypeScript interfaces (AccountDb, StockItem, …)
     ├── errors.ts               ← AppError class and error definitions
     ├── logic.ts                ← pure domain calculations (e.g. FIFO cost basis, depot totals)
+    ├── startupPin.ts           ← rules of the startup PIN
     ├── importExport/           ← import/export transform & validation helpers
     ├── mapping/                ← form ↔ domain data mapping helpers
     ├── utils/                  ← pure utility functions (isoDate, toNumber, log, sanitizeExternalUrl, …)
@@ -801,7 +803,7 @@ are persisted exactly as entered, and `cCurrency` records which currency that wa
 transaction's real
 amount (breaking reconciliation against a broker statement, and German reporting, which wants the rate at the
 *transaction* date), would be irreversible, and would do so at whatever spot rate happened to be live — `runtime.curUsd`
-falls back to `1` when the FX fetch fails, which on a write path would silently persist a USD figure as EUR.
+is `0` while no rate is known, and then a write path could not convert at all.
 
 ---
 
@@ -829,8 +831,9 @@ encrypted with it (`adapters/driven/backupCrypto.ts`); the password is not store
 
 `useExportDialog.ts` (`useExportDatabaseDialogController`) and
 `useImportDialog.ts` (`useImportDatabaseDialogController`) wrap the export and import use cases respectively.
-`useImportDialog.ts` adds UI-level snapshot / rollback (`createRollbackPoint` / `restoreFromRollback`): it saves a copy
-of all in-memory store items before calling `importDatabaseUsecase` and restores them if an error occurs.
+`useImportDialog.ts` adds UI-level snapshot / rollback (`createRollbackPoint` / `restoreFromRollback`): after the last
+confirmation and right before the write, it reads all records from IndexedDB (the stores hold only the active account's)
+and writes them back if the import fails.
 
 ---
 

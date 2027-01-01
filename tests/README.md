@@ -45,7 +45,6 @@ tests/unit/
 ├── app/
 │   └── usecases/                 – use case tests
 ├── domain/                       – pure domain logic tests
-│   ├── constants/
 │   ├── importExport/
 │   ├── mapping/
 │   ├── utils/
@@ -80,11 +79,11 @@ and injects a minimal `browser.*` stub into the page context so the app can run 
 - `dialog-actions.spec.ts`: HeaderBar dialog actions against an imported fixture — add/update/delete account,
   switch account via the TitleBar select, add/update/delete booking type, add/update/delete booking, search
   bookings, update/delete stock, show dividend (empty state), show win/loss (empty
-  state), open link (no-URL notice), export database, show accounting, fade-in-stock (empty
+  state), open link (no-URL notice), export database, export and import of an encrypted backup, show accounting, fade-in-stock (empty
   state), manual quote refresh, the depot-sum chip, the `Ctrl+Alt+R` storage-reset shortcut, Help/Privacy
   footer navigation, and opening the settings (options) page.
 - `options-page.spec.ts`: the standalone Options page — theme selection, market data provider selection, and
-  the Markets/Indexes tabs (add/remove a stock exchange, toggle an index checkbox).
+  the Markets/Indexes tabs (add/remove a stock exchange, toggle an index checkbox), and a startup PIN that then locks the app.
 
 This gives reliable, fast regression coverage for:
 
