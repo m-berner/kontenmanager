@@ -366,8 +366,8 @@ describe("FetchService", () => {
                 <div id="col1_content">
                   <h2>Example AG</h2>
                   <table>
-                    <tr><th>Foo</th><th>Bar</th></tr>
-                    <tr><td>1</td><td>2</td></tr>
+                    <tr><th>Foo</th><th>Bar</th><th>Baz</th></tr>
+                    <tr><td>1</td><td>2</td><td>DE0000000001</td></tr>
                   </table>
                 </div>
             `;
@@ -385,6 +385,21 @@ describe("FetchService", () => {
             // No "Kürzel"/"Symbol" header found -> falls back to the scoped
             // table's own row 1 / col 1 ("2"), not a document-global guess.
             expect(data).toEqual({company: "Example AG", symbol: "2"});
+        });
+
+        // Shape of the live page for DE0007472060 (2027-01-01).
+        it("returns blanks for a security Tradegate does not trade", async () => {
+            vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(`
+                <div id="col1_content">
+                  <h2>Die Gattung wird derzeit nicht an der Tradegate BSX gehandelt.</h2>
+                  <div id="footer"><table>
+                    <tr><td>Kontakt</td><td>Regelwerk/Bekanntmachungen</td><td>Handelskalender</td></tr>
+                    <tr><td>Impressum</td><td>Nutzungsbedingungen</td><td>Datenschutz</td></tr>
+                  </table></div>
+                </div>
+            `, {status: 200}));
+
+            expect(await fetchAdapter.fetchCompanyData("DE0007472060")).toEqual({company: "", symbol: ""});
         });
     });
 

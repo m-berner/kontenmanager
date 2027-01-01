@@ -111,6 +111,9 @@ export async function fetchCompanyData(isin: string): Promise<CompanyData> {
         const doc = await parseHTML(html);
 
         const col1 = doc.querySelector("#col1_content");
+        // For a security it does not trade, Tradegate answers 200 with a page that only says so. Its
+        // heading would become the company name and a link of its footer table the symbol.
+        if (!col1?.textContent?.includes(isin)) return {company: "", symbol: ""};
         const companyRaw =
             col1?.querySelector("h1")?.textContent ??
             col1?.querySelector("h2")?.textContent ??
