@@ -32,7 +32,7 @@ const RENT = makeBookingTypeDb({cID: 11, cName: "Rent"});
 const FEES = makeBookingTypeDb({cID: 12, cName: "Fees"});
 const BUY = makeBookingTypeDb({cID: 13, cName: "Buy", cRole: BOOKING_TYPE_ROLE.BUY});
 
-async function setup(component: typeof AddBookingType | typeof UpdateBookingType | typeof DeleteBookingType) {
+async function setup(component: typeof AddBookingType | typeof UpdateBookingType | typeof DeleteBookingType, stored?: Array<typeof RENT>) {
     const types = [RENT, FEES, BUY];
     const save = vi.fn().mockResolvedValue(20);
     const remove = vi.fn().mockResolvedValue(undefined);
@@ -41,7 +41,7 @@ async function setup(component: typeof AddBookingType | typeof UpdateBookingType
             bookingTypes: {
                 save,
                 delete: remove,
-                findByAccount: vi.fn().mockResolvedValue(types),
+                findByAccount: vi.fn().mockResolvedValue(stored ?? types),
                 findById: vi.fn(async (id: number) => types.find((type) => type.cID === id) ?? null)
             }
         })
@@ -171,6 +171,25 @@ describe("UpdateBookingType", () => {
         await typeInto(wrapper, D.updateBookingType.title, "rent");
         await ok();
         expect(save.mock.calls[0][0]).toEqual({...RENT, cName: "rent"});
+        wrapper.unmount();
+    });
+
+    // The list on screen can be older than the database.
+    it.each([
+        ["another type has the same role", [BUY, makeBookingTypeDb({cID: 14, cName: "Buy 2", cRole: BOOKING_TYPE_ROLE.BUY})],
+            D.updateBookingType.messages.roleConflict],
+        ["the stored type has another role", [{...BUY, cRole: BOOKING_TYPE_ROLE.OTHER}],
+            D.updateBookingType.messages.roleProtected]
+    ])("saves nothing when %s, and says why", async (_name, stored, message) => {
+        const {wrapper, save, alerts, ok} = await setup(UpdateBookingType, stored);
+        await pickInSelect(wrapper, SELECT, BUY.cID);
+        await typeInto(wrapper, D.updateBookingType.title, "Purchase");
+
+        await ok();
+
+        expect(save).not.toHaveBeenCalled();
+        expect(alerts.feedbackInfo).toHaveBeenCalledWith(D.updateBookingType.title, message);
+        expect(alerts.feedbackSuccess).not.toHaveBeenCalled();
         wrapper.unmount();
     });
 

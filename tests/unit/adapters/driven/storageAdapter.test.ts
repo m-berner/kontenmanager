@@ -7,6 +7,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {storageAdapter} from "@/adapters/driven/storageAdapter";
 import {BROWSER_STORAGE, RETIRED_STORAGE_KEYS} from "@/domain/constants";
+import {ERROR_DEFINITIONS} from "@/domain/errors";
 
 describe("storageAdapter", () => {
     let browserMock: {
@@ -204,5 +205,15 @@ describe("storageAdapter", () => {
         unsubscribe();
 
         expect(browserMock.storage.onChanged.removeListener).toHaveBeenCalled();
+    });
+
+    it("removeStorage() removes only that key, and reports a failure as an AppError", async () => {
+        const adapter = storageAdapter();
+        await adapter.removeStorage("sStartupPin");
+        expect(browserMock.storage.local.remove).toHaveBeenCalledWith("sStartupPin");
+
+        browserMock.storage.local.remove.mockRejectedValue(new Error("no"));
+        await expect(adapter.removeStorage("sStartupPin"))
+            .rejects.toMatchObject({code: ERROR_DEFINITIONS.USE_STORAGE.E.CODE});
     });
 });

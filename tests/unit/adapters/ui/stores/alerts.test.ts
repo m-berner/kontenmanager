@@ -7,6 +7,7 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {setActiveTestPinia} from "@test/pinia";
 import {useAlertsStore} from "@/adapters/ui/stores/alerts";
+import {ERROR_DEFINITIONS} from "@/domain/errors";
 import * as DomainUtils from "@/domain/utils/utils";
 
 // Mock DomainUtils to keep test output clean and assert on warnings/errors if needed
@@ -172,5 +173,33 @@ describe("Alert Store", () => {
         expect(store.showOverlay).toBe(false);
         expect(store.pendingCount).toBe(0);
         expect(store.showConfirmation).toBe(false);
+    });
+
+    it("rejects a second confirmation and leaves the first one open", async () => {
+        const store = useAlertsStore();
+        const first = store.confirm("Delete", "Sure?");
+
+        await expect(store.confirm("Import", "Sure?"))
+            .rejects.toMatchObject({code: ERROR_DEFINITIONS.STORES.ALERTS.A.CODE});
+
+        expect(store.confirmationDialog.title).toBe("Delete");
+        store.handleConfirm();
+        await expect(first).resolves.toBe(true);
+    });
+
+    it("clearAll answers an open confirmation with no, so its caller does not wait forever", async () => {
+        const store = useAlertsStore();
+        const answer = store.confirm("Delete", "Sure?");
+
+        store.clearAll();
+
+        await expect(answer).resolves.toBe(false);
+        expect(store.showConfirmation).toBe(false);
+    });
+
+    it.each(["success", "error", "warning", "info"] as const)("%s() shows an alert of that type", (type) => {
+        const store = useAlertsStore();
+        store[type]("T", "M");
+        expect(store.currentAlert).toMatchObject({type, title: "T", message: "M"});
     });
 });

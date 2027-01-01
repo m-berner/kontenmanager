@@ -19,6 +19,7 @@ import {BROWSER_STORAGE} from "@/domain/constants";
 import en from "@/adapters/ui/_locales/en/gui.json";
 import TitleBar from "@/adapters/ui/views/TitleBar.vue";
 import {useRecordsStore} from "@/adapters/ui/stores/recordsHub";
+import {useRuntimeStore} from "@/adapters/ui/stores/runtime";
 import {useSettingsStore} from "@/adapters/ui/stores/settings";
 import {createTestAdapters, mountWithApp, pickInSelect} from "@test/mount";
 import {makeAccountDb} from "@test/usecases";
@@ -70,6 +71,26 @@ describe("TitleBar (mounted)", () => {
         expect(getAccountRecords).toHaveBeenCalledWith(2);
         expect(setStorage).toHaveBeenCalledWith(BROWSER_STORAGE.ACTIVE_ACCOUNT_ID.key, 2);
         expect(useSettingsStore().activeAccountId).toBe(2);
+        wrapper.unmount();
+    });
+
+    it("shows the depot value in the company view only, and not while quotes load", async () => {
+        const {wrapper} = await setup();
+        const runtime = useRuntimeStore();
+        const depot = () => wrapper.text().includes(en.views.titleBar.depotSumLabel);
+        expect(depot()).toBe(false);
+        expect(wrapper.text()).toContain(en.views.titleBar.bookingsSumLabel);
+
+        runtime.setCurrentView("company");
+        await vi.waitFor(() => expect(depot()).toBe(true));
+        expect(wrapper.text()).not.toContain(en.views.titleBar.bookingsSumLabel);
+
+        runtime.beginDownload();
+        await flushPromises();
+        expect(depot()).toBe(false);
+
+        runtime.endDownload();
+        await vi.waitFor(() => expect(depot()).toBe(true));
         wrapper.unmount();
     });
 });

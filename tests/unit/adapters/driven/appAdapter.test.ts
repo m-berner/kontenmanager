@@ -881,4 +881,68 @@ describe("appAdapter", () => {
 
         expect(adapter.getStatus(stores).storage).toBe("error");
     });
+
+    describe("aborted while a step is running", () => {
+        let controller: AbortController;
+        const abortDuring = (mock: ReturnType<typeof vi.fn>, result: unknown) =>
+            mock.mockImplementationOnce(async () => {
+                controller.abort();
+                return result;
+            });
+        const LOADED = {accountsDB: [{cID: 1}], bookingsDB: [], bookingTypesDB: [], stocksDB: []};
+
+        beforeEach(() => {
+            controller = new AbortController();
+        });
+
+        it("does not apply settings that arrive afterwards, nor open the database", async () => {
+            abortDuring(mockGetStorage, {});
+            const stores = createStores();
+
+            expect(await adapter.initializeApp(stores as any, {}, controller.signal))
+                .toEqual({storage: "aborted", db: "aborted"});
+            expect(stores.settings.init).not.toHaveBeenCalled();
+            expect(databaseAdapterDep.connect).not.toHaveBeenCalled();
+        });
+
+        it.each(["connect", "getAccountRecords"] as const)("loads no records after an abort in %s", async (step) => {
+            abortDuring(databaseAdapterDep[step], LOADED);
+            const stores = createStores();
+
+            expect((await adapter.initializeApp(stores as any, {}, controller.signal)).db).toBe("aborted");
+            expect(stores.records.init).not.toHaveBeenCalled();
+        });
+
+        it("loads no records after an abort while it reads those of another account", async () => {
+            databaseAdapterDep.getAccountRecords.mockResolvedValueOnce(LOADED);
+            abortDuring(databaseAdapterDep.getAccountRecords, LOADED);
+            const stores = createStores({settings: {activeAccountId: 99}});
+
+            expect((await adapter.initializeApp(stores as any, {}, controller.signal)).db).toBe("aborted");
+            expect(databaseAdapterDep.getAccountRecords).toHaveBeenCalledTimes(2);
+            expect(stores.records.init).not.toHaveBeenCalled();
+        });
+
+        it.each(["fetchExternalData", "refreshExchangeRates"] as const)("%s writes no rate", async (method) => {
+            abortDuring(fetchAdapterDep.fetchExchangesData, [{key: "EURUSD", value: 1.3}]);
+            const stores = createStores();
+
+            await adapter[method](stores as any, controller.signal);
+
+            expect(stores.runtime.curUsd).not.toBe(1.3);
+            expect(stores.runtime.infoIndexes.size).toBe(0);
+        });
+
+        it.each(["fetchExternalData", "refreshExchangeRates"] as const)("%s writes no ECB rate", async (method) => {
+            fetchAdapterDep.fetchExchangesData.mockResolvedValue([]);
+            abortDuring(fetchAdapterDep.fetchEcbExchangeRates, {date: 1, rates: [{key: "EURUSD", value: 1.3}]});
+            const stores = createStores();
+
+            await adapter[method](stores as any, controller.signal);
+
+            expect(fetchAdapterDep.fetchEcbExchangeRates).toHaveBeenCalledTimes(1);
+            expect(stores.runtime.curUsd).not.toBe(1.3);
+            expect(stores.runtime.baseRatesFallback).toBeNull();
+        });
+    });
 });

@@ -336,3 +336,4 @@ sequenceDiagram
 - [Export Database](export-database.md)
 - [`/src/app/usecases/README.md`](/src/app/usecases/README.md) §9
 - `/tests/e2e/happy-path.spec.ts` — `happy path (firefox): import backup and see Company content`
+- `/tests/e2e/dialog-actions.spec.ts` — `encryptedBackup: an export with a password is imported only with that password`

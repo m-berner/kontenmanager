@@ -105,4 +105,21 @@ describe("sanitizeExternalUrl", () => {
         expect(sanitizeExternalUrl(null)).toBeNull();
         expect(sanitizeExternalUrl(undefined)).toBeNull();
     });
+
+    it.each(["http://", "https://exa mple.com", "https://[1"])("rejects the unparsable %s", (url) => {
+        expect(sanitizeExternalUrl(url)).toBeNull();
+    });
+});
+
+describe("UrlUtils with input that is no usable URL", () => {
+    it.each(["", "http://", "exa mple.com"])("returns an empty result for '%s' instead of throwing", (url) => {
+        expect(UrlUtils.getDomain(url)).toBe("");
+        expect(UrlUtils.getSubdomain(url)).toBeNull();
+        expect(UrlUtils.getProtocol(url)).toBeNull();
+        expect(UrlUtils.getPathname(url)).toBeNull();
+    });
+
+    it("does not take the first number of an IP address for a subdomain", () => {
+        expect(UrlUtils.getSubdomain("http://192.168.0.1/x")).toBeNull();
+    });
 });

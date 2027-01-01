@@ -371,4 +371,50 @@ describe("useHeaderBarActions", () => {
             expect(useRuntimeStore().isDownloading).toBe(false);
         });
     });
+
+    describe("failures", () => {
+        it("reports an action that fails, naming it", async () => {
+            const failure = new Error("no options page");
+            openOptionsPage.mockRejectedValueOnce(failure);
+
+            await useHeaderBarActions(t).onIconClick(clickEventFor("setting"));
+
+            expect(feedbackError).toHaveBeenCalledWith(
+                "views.headerBar.infoTitle", failure, {data: {context: "setting"}}
+            );
+        });
+
+        it("reports a failed update of the quotes, and stops the loading display", async () => {
+            updateExchangeRates.mockRejectedValueOnce(new Error("offline"));
+
+            await useHeaderBarActions(t).onIconClick(clickEventFor("updateQuote"));
+
+            expect(feedbackError).toHaveBeenCalledTimes(1);
+            expect(useRuntimeStore().isDownloading).toBe(false);
+            expect(useRuntimeStore().isStockLoading).toBe(false);
+        });
+    });
+
+    it("deleteAccount asks for confirmation first, and only with an active account", async () => {
+        const {onIconClick} = useHeaderBarActions(t);
+        await onIconClick(clickEventFor("deleteAccount"));
+        expect(feedbackInfo).toHaveBeenCalledWith("views.headerBar.infoTitle", "views.headerBar.messages.noAccount");
+        expect(useRuntimeStore().dialogVisibility).toBe(false);
+
+        useRecordsStore().accounts.add(makeAccountDb({cID: 1}));
+        useSettingsStore().activeAccountId = 1;
+        await onIconClick(clickEventFor("deleteAccount"));
+        expect(useRuntimeStore().dialogName).toBe("deleteAccountConfirmation");
+    });
+
+    // They need a row, and the header has none: `activeId` is whatever row was used last.
+    it.each(["updateBooking", "deleteBooking", "deleteStock", "showDividend", "openLink"])(
+        "%s does nothing from the header bar", async (id) => {
+            useRuntimeStore().activeId = 5;
+
+            await useHeaderBarActions(t).onIconClick(clickEventFor(id));
+
+            expect(useRuntimeStore().dialogVisibility).toBe(false);
+            expect(feedbackInfo).not.toHaveBeenCalled();
+        });
 });

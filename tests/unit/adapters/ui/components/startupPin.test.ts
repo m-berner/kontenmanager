@@ -116,6 +116,23 @@ describe("LockScreen", () => {
         expect(alerts.feedbackError).toHaveBeenCalledTimes(1);
     });
 
+    it("starts the wait that a wrong PIN causes", async () => {
+        await setup(LockScreen);
+        pins.verify.mockResolvedValue({ok: false, waitMs: 30_000});
+        await typeInto(wrapper, L.pinLabel, "9999");
+
+        expect(wrapper.text()).toContain(L.wait.replace("{time}", "0:30"));
+        expect(fieldByLabel(wrapper, L.pinLabel).element.disabled).toBe(true);
+    });
+
+    it("still asks for the PIN if its status cannot be read", async () => {
+        pins.status.mockRejectedValueOnce(new Error("storage"));
+        await setup(LockScreen);
+
+        expect(fieldByLabel(wrapper, L.pinLabel).element.disabled).toBe(false);
+        expect(unlocked()).toBeUndefined();
+    });
+
     describe("PIN forgotten", () => {
         const WORD = L.deleteLabel.replace("{word}", L.deleteWord);
 
@@ -133,6 +150,19 @@ describe("LockScreen", () => {
             await submit();
             expect(order).toEqual(["database", "clear", "install"]);
             expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        it("deletes nothing when canceled, and forgets the typed word", async () => {
+            await setup(LockScreen);
+            await click("#startup-pin-forgotten");
+            await typeInto(wrapper, WORD, L.deleteWord);
+            await wrapper.findAll("button").find((button) => button.text() === L.cancel)!.trigger("click");
+            await flushPromises();
+
+            expect(order).toEqual([]);
+            expect(document.activeElement).toBe(fieldByLabel(wrapper, L.pinLabel).element);
+            await click("#startup-pin-forgotten");
+            expect(fieldByLabel(wrapper, WORD).element.value).toBe("");
         });
 
         it("keeps the PIN if the database could not be deleted", async () => {
@@ -227,5 +257,31 @@ describe("StartupPinSettings", () => {
         await click("#remove-startup-pin");
         expect(pins.remove).toHaveBeenLastCalledWith("0042");
         expect(alerts.feedbackSuccess).toHaveBeenCalledWith(O.title, O.removed);
+    });
+
+    it("reports a failed save, and keeps what was typed", async () => {
+        await setup(StartupPinSettings, "none");
+        pins.create.mockRejectedValue(new Error("quota"));
+        await typeNew("0042");
+        await submit();
+
+        expect(alerts.feedbackError).toHaveBeenCalledWith(O.title, expect.any(Error), {});
+        expect(alerts.feedbackSuccess).not.toHaveBeenCalled();
+        expect(fieldByLabel(wrapper, D.pinLabel).element.value).toBe("0042");
+    });
+
+    it("offers nothing to change for a damaged PIN", async () => {
+        await setup(StartupPinSettings, "damaged");
+
+        expect(wrapper.text()).toContain(L.damaged);
+        expect(wrapper.find("form").exists()).toBe(false);
+    });
+
+    it("reports a status that cannot be read, and does not claim that there is no PIN", async () => {
+        pins.status.mockRejectedValueOnce(new Error("storage"));
+        await setup(StartupPinSettings);
+
+        expect(alerts.feedbackError).toHaveBeenCalledWith(O.title, expect.any(Error), {});
+        expect(wrapper.find("form").exists()).toBe(false);
     });
 });

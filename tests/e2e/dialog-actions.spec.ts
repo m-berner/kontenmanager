@@ -3,8 +3,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {
     bootWithFixtureImported,
+    clickDialogOk,
     closeAllAlerts,
     confirmDestructiveDialog,
+    confirmImportDialog,
     getBuildDir,
     readStore,
     startStaticServer,
@@ -362,6 +364,77 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
             );
             expect(downloadCalls.length).toBeGreaterThan(0);
             expect(downloadCalls[0].filename).toMatch(/\.json$/i);
+        } finally {
+            await server.close();
+        }
+    });
+
+    test("encryptedBackup: an export with a password is imported only with that password", async ({page}) => {
+        const PASSWORD = "a long password";
+        const server = await startStaticServer(getBuildDir());
+        try {
+            // Keeps the exported file: the app revokes its blob URL once the download has ended.
+            await page.addInitScript(() => {
+                const create = URL.createObjectURL.bind(URL);
+                URL.createObjectURL = (object: Blob | MediaSource) => {
+                    if (object instanceof Blob) (window as unknown as { __exported: Blob }).__exported = object;
+                    return create(object);
+                };
+            });
+            await bootWithFixtureImported(page, process.cwd(), server.baseUrl);
+            const before = await readStore<BookingRow>(page, "bookings");
+            expect(before.length).toBeGreaterThan(0);
+
+            await page.locator("#exportDatabase").click({force: true});
+            const passwords = page.locator('.v-dialog input[type="password"]');
+            // Click and check together: under load a click can leave a Vuetify checkbox unchanged.
+            await expect(async () => {
+                await page.locator('.v-dialog input[type="checkbox"]').setChecked(true, {force: true, timeout: 2_000});
+                await expect(passwords).toHaveCount(2, {timeout: 2_000});
+            }).toPass({timeout: 20_000});
+            await passwords.nth(0).fill(PASSWORD);
+            await passwords.nth(1).fill(PASSWORD);
+            await clickDialogOk(page);
+            await waitForDialogsClosed(page);
+            await closeAllAlerts(page);
+
+            const content = await page.evaluate(
+                () => (window as unknown as { __exported: Blob }).__exported.text()
+            );
+            expect(content).toContain("kontenmanager-encrypted-backup");
+            expect(content).not.toContain("cBookDate");
+
+            // Without its bookings, the database shows whether the import has brought them back.
+            await page.evaluate(() => new Promise<void>((resolve, reject) => {
+                const open = indexedDB.open("kontenmanager.db");
+                open.onerror = () => reject(open.error);
+                open.onsuccess = () => {
+                    const tx = open.result.transaction("bookings", "readwrite");
+                    tx.objectStore("bookings").clear();
+                    tx.onerror = () => reject(tx.error);
+                    tx.oncomplete = () => {
+                        open.result.close();
+                        resolve();
+                    };
+                };
+            }));
+
+            await page.locator("#importDatabase").click({force: true});
+            await page.locator('input[type="file"]').setInputFiles({
+                name: "encrypted.json", mimeType: "application/json", buffer: Buffer.from(content)
+            });
+            await expect(passwords).toHaveCount(1, {timeout: 10_000});
+            await passwords.fill("another password");
+            await clickDialogOk(page);
+            await expect(page.getByText(/Wrong password|Falsches Passwort/)).toBeVisible({timeout: 15_000});
+            await closeAllAlerts(page);
+            expect(await readStore<BookingRow>(page, "bookings")).toEqual([]);
+
+            await passwords.fill(PASSWORD);
+            await clickDialogOk(page);
+            await confirmImportDialog(page);
+            await waitForDialogsClosed(page, 30_000);
+            expect(await readStore<BookingRow>(page, "bookings")).toEqual(before);
         } finally {
             await server.close();
         }

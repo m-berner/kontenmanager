@@ -30,7 +30,7 @@ async function setup({service = "wstreet", initializeApp, lastExport = 0, hasAcc
     hasAccount?: boolean;
     missingHosts?: string[];
     pinAdapter?: Record<string, ReturnType<typeof vi.fn>>;
-    confirm?: boolean;
+    confirm?: boolean | Error;
 } = {}) {
     const fetchAdapter = {
         clearCache: vi.fn(),
@@ -62,7 +62,10 @@ async function setup({service = "wstreet", initializeApp, lastExport = 0, hasAcc
             requestHostPermissions
         }
     });
-    vi.mocked(adapters.alertAdapter.feedbackConfirm).mockResolvedValue(confirm);
+    vi.mocked(adapters.alertAdapter.feedbackConfirm).mockImplementation(async () => {
+        if (confirm instanceof Error) throw confirm;
+        return confirm;
+    });
     const wrapper = await mountWithApp(AppIndex, {
         adapters,
         plugins: [router],
@@ -75,7 +78,7 @@ async function setup({service = "wstreet", initializeApp, lastExport = 0, hasAcc
             if (hasAccount) useRecordsStore().accounts.add(makeAccountDb({cID: 1, cCurrency: "EUR"}));
         }
     });
-    return {wrapper, appAdapter, fetchAdapter, loads, alerts: adapters.alertAdapter, requestHostPermissions};
+    return {wrapper, appAdapter, fetchAdapter, loads, alerts: adapters.alertAdapter, requestHostPermissions, router};
 }
 
 describe("AppIndex", () => {
@@ -109,6 +112,32 @@ describe("AppIndex", () => {
         wrapper.unmount();
     });
 
+    it("fetches an index that is selected later", async () => {
+        const {wrapper, fetchAdapter, loads} = await setup();
+        loads[0].end();
+        await flushPromises();
+        useRuntimeStore().infoIndexes.set("dax", 1);
+
+        useSettingsStore().indexes = ["dax", "dow"];
+        await flushPromises();
+
+        expect(fetchAdapter.fetchIndexData).toHaveBeenCalledTimes(1);
+        expect(fetchAdapter.fetchIndexData.mock.calls[0][0]).toMatchObject({keys: ["dow"]});
+        wrapper.unmount();
+    });
+
+    it("leaves the company view for an account without a depot", async () => {
+        const {wrapper, router} = await setup();
+        const replace = vi.spyOn(router, "replace");
+        expect(useRecordsStore().isDepot).toBe(false);
+
+        useRuntimeStore().setCurrentView("company");
+        await flushPromises();
+
+        expect(replace).toHaveBeenCalledWith("/");
+        wrapper.unmount();
+    });
+
     it("starts the load over when the currency changes meanwhile, and later refreshes only the rates", async () => {
         const {wrapper, appAdapter, loads} = await setup();
         const accounts = useRecordsStore().accounts;
@@ -125,6 +154,34 @@ describe("AppIndex", () => {
         expect(appAdapter.refreshExchangeRates).toHaveBeenCalledTimes(1);
         expect(loads).toHaveLength(2);
         wrapper.unmount();
+    });
+
+    describe("when the start is aborted", () => {
+        const abortError = Object.assign(new Error("Aborted"), {name: "AbortError"});
+
+        it.each([
+            ["in the status", () => Promise.resolve({storage: "ok", db: "aborted"})],
+            ["by throwing", () => Promise.reject(abortError)]
+        ])("neither shows the app nor reports an error (%s)", async (_name, start) => {
+            const {wrapper, alerts, loads} = await setup({initializeApp: vi.fn().mockImplementation(start)});
+
+            expect(wrapper.text()).not.toContain("my bookings");
+            expect(wrapper.text()).not.toContain(en.views.appIndex.initFailedMessage);
+            expect(alerts.feedbackError).not.toHaveBeenCalled();
+            expect(loads).toHaveLength(0);
+            wrapper.unmount();
+        });
+
+        it("aborts a start that is still running when the page goes away", async () => {
+            const initializeApp = vi.fn(() => new Promise(() => undefined));
+            const {wrapper} = await setup({initializeApp});
+            const signal = (initializeApp.mock.calls[0] as unknown[])[2] as AbortSignal;
+            expect(signal.aborted).toBe(false);
+
+            wrapper.unmount();
+
+            expect(signal.aborted).toBe(true);
+        });
     });
 
     describe("when the start fails", () => {
@@ -240,6 +297,17 @@ describe("AppIndex", () => {
                 expect(useRuntimeStore().dialogName).toBe(dialog);
                 wrapper.unmount();
             });
+
+        it("gives up on the question while another confirmation is open", async () => {
+            const busy = appError(ERROR_DEFINITIONS.STORES.ALERTS.A.CODE, ERROR_CATEGORY.STORE, true);
+            const {wrapper, alerts} = await setup({...RECENT, confirm: busy});
+
+            expect(alerts.feedbackConfirm).toHaveBeenCalledTimes(1);
+            expect(alerts.feedbackError).not.toHaveBeenCalled();
+            expect(useRuntimeStore().dialogName).not.toBe("createPin");
+            expect(wrapper.text()).toContain("my bookings");
+            wrapper.unmount();
+        });
 
         it.each([
             ["a backup is due", {lastExport: 0}],

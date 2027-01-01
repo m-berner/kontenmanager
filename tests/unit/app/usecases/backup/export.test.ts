@@ -346,7 +346,8 @@ describe("usecases/backup/export", () => {
         it("applies the size limit to the encrypted text", async () => {
             const {deps, writeBufferToFile} = makeDeps();
             vi.mocked(deps.importExportAdapter.encryptBackup)
-                .mockResolvedValue("x".repeat(INDEXED_DB.MAX_FILE_SIZE + 1));
+                // 4 bytes each: the size is counted character by character, which is slow with coverage.
+                .mockResolvedValue("😀".repeat(INDEXED_DB.MAX_FILE_SIZE / 4 + 1));
 
             await expect(exportDatabaseUsecase(deps, input("long enough password")))
                 .rejects.toMatchObject({code: ERROR_DEFINITIONS.EXPORT_DATABASE.TOO_LARGE.CODE});

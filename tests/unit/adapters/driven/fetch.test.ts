@@ -848,6 +848,30 @@ describe("FetchService", () => {
         });
     });
 
+    describe("fetchExchangesData with a page that has no rate", () => {
+        it.each([["no rate element", "<p>Maintenance</p>"], ["a rate without a number", '<div data-rate="n/a"></div>']])(
+            "leaves out the pair (%s) and keeps the others", async (_name, broken) => {
+                vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => new Response(
+                    String(url).includes("cp_input=USD") ? broken : '<div data-rate="0.95"></div>', {status: 200}
+                ));
+
+                expect(await fetchAdapter.fetchExchangesData(["EURUSD", "EURCHF"]))
+                    .toEqual([{key: "EURCHF", value: 0.95}]);
+            });
+    });
+
+    it("fetchMinRateMaxData rejects with an AbortError when canceled, not with failed ISINs", async () => {
+        const controller = new AbortController();
+        controller.abort();
+        vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("canceled"));
+
+        await expect(fetchAdapter.fetchMinRateMaxData(
+            [{id: 1, isin: "US0378331005", min: "0", rate: "0", max: "0", cur: "USD"}],
+            async () => ({[BROWSER_STORAGE.SERVICE.key]: "goyax"}),
+            {signal: controller.signal}
+        )).rejects.toMatchObject({name: "AbortError"});
+    });
+
     // Shapes taken from onvista.de's live SAP / Apple / unknown-ISIN pages
     // (2026-12-19): the stock page embeds its data as Next.js JSON, with
     // only UPCOMING calendar events; an unknown ISIN redirects to the finder.
@@ -909,6 +933,16 @@ describe("FetchService", () => {
                 ];
                 // An event dated today still counts as upcoming.
                 expect(parseOnvistaDates(onvistaPage(events), NOW)).toEqual({gm: 0, qf: Date.UTC(2026, 11, 19)});
+            });
+
+            it("skips entries without a usable date", () => {
+                const events = [
+                    null,
+                    {...event("RESULT_REPORTS", "2027-01-01"), datetimeStart: 1798761600000},
+                    {...event("RESULT_REPORTS", "2027-01-01"), datetimeStart: "soon"},
+                    event("RESULT_REPORTS", "2027-04-22")
+                ];
+                expect(parseOnvistaDates(onvistaPage(events), NOW)).toEqual({gm: 0, qf: Date.UTC(2027, 3, 22)});
             });
 
             it("reports an empty calendar as a successful lookup with no dates", () => {

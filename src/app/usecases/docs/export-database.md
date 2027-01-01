@@ -249,3 +249,4 @@ sequenceDiagram
   check and size cap are calibrated against
 - [`/src/app/usecases/README.md`](/src/app/usecases/README.md) §8
 - `/tests/e2e/dialog-actions.spec.ts` — `exportDatabase: triggers a download with the current data`
+- `/tests/e2e/dialog-actions.spec.ts` — `encryptedBackup: an export with a password is imported only with that password`

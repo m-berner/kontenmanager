@@ -222,4 +222,23 @@ describe("AlertAdapter", () => {
 
         expect(sink.info).toHaveBeenCalledWith("Title", "Unknown error", 4000);
     });
+
+    it("forwards feedbackWarning to the sink", async () => {
+        adapter.configureAlertSink(sinkFactory);
+        expect(await adapter.feedbackWarning("Title", "careful", {duration: 7})).toBe(2);
+        expect(sink.warning).toHaveBeenCalledWith("Title", "careful", 7);
+    });
+
+    // Resolving instead would read as "the user said no", and an import or a deletion would silently not happen.
+    it.each([
+        ["is missing", undefined],
+        ["cannot be created", () => {
+            throw new Error("no pinia");
+        }]
+    ])("feedbackConfirm rejects when the sink %s", async (_name, factory) => {
+        if (factory) adapter.configureAlertSink(factory as never);
+
+        await expect(adapter.feedbackConfirm("Title", "sure?"))
+            .rejects.toMatchObject({code: ERROR_DEFINITIONS.STORES.ALERTS.SINK_UNAVAILABLE.CODE});
+    });
 });
