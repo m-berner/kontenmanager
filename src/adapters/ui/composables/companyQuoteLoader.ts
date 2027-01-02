@@ -115,9 +115,13 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
     /**
      * Stocks whose latest visible fetch has not ended yet, or was aborted. An aborted fetch had already
      * claimed its stocks away from a running holding sweep, so nobody writes their quotes any more: the
-     * next visible fetch that does end catches up on them (`finishVisible`).
+     * next visible fetch that does end catches up on them (`finishVisible`). Holdings that appeared
+     * while the view is open wait here too (`onHoldingsAdded`).
      */
     const unfinishedIds = new Set<number>();
+
+    /** Number of visible fetches that have not ended; the latest of them catches up at its end. */
+    let visibleFetches = 0;
 
     /** Whether the holding pages still await their sweep after a divisor change. */
     let isDivisorSweepDue = false;
@@ -134,12 +138,14 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
         runtime.beginDownload();
         runtime.beginStockLoading();
         const signal = startOnlineLoad();
+        visibleFetches += 1;
         stockIds.forEach((id) => unfinishedIds.add(id));
         try {
             await deps.refreshOnlineData(runtime.stocksPage, {signal, stockIds});
         } catch (err) {
             if (!isAbortError(err)) await deps.reportError(err, context);
         } finally {
+            visibleFetches -= 1;
             if (!signal.aborted) stockIds.forEach((id) => unfinishedIds.delete(id));
             runtime.endStockLoading();
             runtime.endDownload();
@@ -205,6 +211,11 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
             await sweepHoldingPages();
             return;
         }
+        await loadLeftBehind();
+    };
+
+    /** Loads the holdings in `unfinishedIds` that have no fresh quote. */
+    const loadLeftBehind = async (): Promise<void> => {
         const leftBehind = deps.getActiveItems()
             .filter((stock) => (stock.mPortfolio ?? 0) >= PORTFOLIO.MINIMUM_THRESHOLD)
             .map((stock) => stock.cID as number)
@@ -282,11 +293,26 @@ export function createCompanyQuoteLoader(deps: CompanyQuoteLoaderDeps) {
         await finishVisible(await refreshVisible(renderedStockIds, "curUsdCurEurWatcher"));
     };
 
+    /**
+     * Loads the quotes of stocks that became holdings while the view is open: an undo offered on the
+     * home view can bring back a booking or a whole account here. The table fetches only the rows it
+     * shows, so the others would be missing from the depot total.
+     *
+     * Stocks some fetch has claimed are left to it, and a visible fetch still running loads the rest
+     * when it ends.
+     */
+    const onHoldingsAdded = async (stockIds: readonly number[]): Promise<void> => {
+        stockIds
+            .filter((id) => !runtime.isStockClaimed(id))
+            .forEach((id) => unfinishedIds.add(id));
+        if (visibleFetches === 0) await loadLeftBehind();
+    };
+
     /** Cancels everything in flight; for the component's unmount. */
     const dispose = (): void => {
         onlineLoadController?.abort();
         sweepController?.abort();
     };
 
-    return {sweepHoldingPages, onCurrentItems, onDivisorsChanged, dispose};
+    return {sweepHoldingPages, onCurrentItems, onDivisorsChanged, onHoldingsAdded, dispose};
 }

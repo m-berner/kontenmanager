@@ -166,6 +166,29 @@ describe("CompanyContent", () => {
         expect(refreshOnlineData.mock.calls[0][1].stockIds).toEqual([1]);
     });
 
+    // An undo offered on the home view can be clicked here and bring back a whole account.
+    it("loads the quotes of holdings that appear on another page while it is open", async () => {
+        await setup([{cID: 1, bought: 1}], () => {
+            useSettingsStore().stocksPerPage = 2;
+        });
+        loadOnlineData.mockClear();
+        refreshOnlineData.mockClear();
+
+        const records = useRecordsStore();
+        const ids = [11, 12, 13, 14, 15];
+        records.bookings.items = ids.map((cID) => makeBookingDb({
+            cID, cStockID: cID, cBookingTypeID: BUY, cCount: 100 - cID, cDebit: 10
+        }));
+        records.stocks.items = ids.map((cID) => ({
+            ...makeStockDb({cID, cCompany: `Company ${cID}`}), mValue: 0, mMin: 0, mMax: 0
+        }));
+        await flushPromises();
+
+        const loaded = [...loadOnlineData.mock.calls, ...refreshOnlineData.mock.calls]
+            .flatMap(([, options]) => options.stockIds);
+        expect([...new Set(loaded)].sort()).toEqual(ids);
+    });
+
     it("reports quotes that cannot be loaded", async () => {
         const failure = new Error("offline");
         loadOnlineData.mockRejectedValue(failure);

@@ -378,6 +378,35 @@ describe("createCompanyQuoteLoader", () => {
         });
     });
 
+    describe("holdings that appear while the view is open", () => {
+        it("are loaded at once when no visible fetch is running, except those already claimed", async () => {
+            const h = createHarness();
+            await mount(h);
+            h.runtime.isStockClaimed.mockImplementation((id) => id !== 4);
+
+            void h.loader.onHoldingsAdded([3, 4]);
+            await flush();
+
+            expect(h.events).toEqual(["refresh:4"]);
+        });
+
+        it("are loaded after the visible fetch that is running, without aborting it", async () => {
+            const h = createHarness();
+            await mount(h, rows(2, 1));
+            h.runtime.isStockClaimed.mockReturnValue(false);
+
+            void h.loader.onCurrentItems(rows(1, 2));
+            void h.loader.onHoldingsAdded([3, 4]);
+            await flush();
+            expect(h.events).toEqual(["refresh:1,2"]);
+            expect(h.refreshes[0].signal?.aborted).toBe(false);
+
+            h.refreshes[0].resolve();
+            await flush();
+            expect(h.events).toEqual(["refresh:1,2", "refresh:3,4"]);
+        });
+    });
+
     it("dispose aborts both the visible fetch and the sweep", async () => {
         const h = createHarness();
         void h.loader.sweepHoldingPages();

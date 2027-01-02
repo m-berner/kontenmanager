@@ -171,6 +171,19 @@ const onUpdatePage = (page: number): void => {
 watch(() => [runtime.curUsd, runtime.curEur, settings.service], () => quoteLoader.onDivisorsChanged());
 
 /**
+ * Loads holdings that appear while this view is open (see `onHoldingsAdded`). Runs after the
+ * render, so the rows now on screen are already being fetched by `onCurrentItems`.
+ */
+watch(
+    () => activeStockItems.value.filter((item) => hasPortfolio(item.mPortfolio)).map((item) => item.cID as number),
+    (held, before) => {
+      const added = held.filter((id) => !before.includes(id));
+      if (added.length > 0) void quoteLoader.onHoldingsAdded(added);
+    },
+    {flush: "post"}
+);
+
+/**
  * Component initialization hook.
  * Loads online market data for the current page and all further pages
  * with portfolio holdings if not already loaded. Manages global loading states.
