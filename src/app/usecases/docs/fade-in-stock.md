@@ -12,7 +12,7 @@ narrow, single-field specialization of.
 
 | Layer               | File                                                  | Role                                                                                     |
 |---------------------|-------------------------------------------------------|------------------------------------------------------------------------------------------|
-| Entry point         | `/src/adapters/ui/views/HeaderBar.vue` (Company view) | Renders the **Fade In Stock** toolbar button                                             |
+| Entry point         | `/src/adapters/ui/views/HeaderBar.vue` (Company view) | Renders the **Show company** toolbar button                                              |
 | Action wiring       | `/src/adapters/ui/composables/useHeaderBarActions.ts` | Guards on `records.stocks.passive.length`, then opens the dialog                         |
 | Dialog registration | `/src/adapters/ui/plugins/components.ts`              | Maps `"fadeInStock"` to `FadeInStock.vue`                                                |
 | Dialog component    | `/src/adapters/ui/components/dialogs/FadeInStock.vue` | A single stock-picker over the passive list; no form manager                             |
@@ -23,7 +23,7 @@ narrow, single-field specialization of.
 
 ### 1. Opening the dialog
 
-`HeaderBar.vue`'s **Fade In Stock** dispatches to `useHeaderBarActions.ts`'s
+`HeaderBar.vue`'s **Show company** dispatches to `useHeaderBarActions.ts`'s
 `fadeInStock`:
 
 ```ts
@@ -122,7 +122,7 @@ sequenceDiagram
     participant RT as runtime store
     participant QR as stockQuoteRefresh.ts
 
-    U->>HB: click "Fade In Stock"
+    U->>HB: click "Show company"
     HB->>HB: records.stocks.passive.length === 0 ?
     HB->>DP: setTeleport(fadeInStock)
     DP->>FI: mount <fadeInStock>

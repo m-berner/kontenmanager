@@ -11,7 +11,7 @@ See also: [Add Account](add-account.md) · [Edit Account](edit-account.md)
 
 | Layer               | File                                                                         | Role                                                                             |
 |---------------------|------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| Entry point         | `/src/adapters/ui/views/HeaderBar.vue`                                       | Renders the **Delete Account** toolbar button                                    |
+| Entry point         | `/src/adapters/ui/views/HeaderBar.vue`                                       | Renders the **Delete bank account** toolbar button                               |
 | Action wiring       | `/src/adapters/ui/composables/useHeaderBarActions.ts`                        | Guards on `records.hasActiveAccount` before opening the dialog                   |
 | Dialog registration | `/src/adapters/ui/plugins/components.ts`                                     | Maps `"deleteAccountConfirmation"` to `DeleteAccountConfirmation.vue`            |
 | Dialog component    | `/src/adapters/ui/components/dialogs/DeleteAccountConfirmation.vue`          | A warning alert plus an OK button — no form fields                               |
@@ -22,7 +22,7 @@ See also: [Add Account](add-account.md) · [Edit Account](edit-account.md)
 
 ### 1. Opening the dialog
 
-`HeaderBar.vue`'s **Delete Account** dispatches to `useHeaderBarActions.ts`'s
+`HeaderBar.vue`'s **Delete bank account** dispatches to `useHeaderBarActions.ts`'s
 `deleteAccountConfirmation`:
 
 ```ts
@@ -136,7 +136,7 @@ sequenceDiagram
     participant AccSt as accounts store
     participant RT as runtime store
 
-    U->>HB: click "Delete Account"
+    U->>HB: click "Delete bank account"
     HB->>DP: setTeleport(deleteAccountConfirmation)
     DP->>DA: mount <deleteAccountConfirmation>
     DA->>U: warning alert

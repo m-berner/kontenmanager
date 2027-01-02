@@ -14,7 +14,7 @@ triggered for one stock instead of every page.
 
 | Layer               | File                                                                                                                         | Role                                                                                     |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| Entry point         | `/src/adapters/ui/views/HeaderBar.vue` (Company view)                                                                        | Renders the **Refresh Quotes** toolbar button                                            |
+| Entry point         | `/src/adapters/ui/views/HeaderBar.vue` (Company view)                                                                        | Renders the **Update quotes** toolbar button                                             |
 | Action wiring       | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                                                        | Owns the `AbortController` supersession, loading flags, cache clear, and error reporting |
 | Fetch orchestration | `/src/adapters/ui/composables/useOnlineStockData.ts` (`refreshAllOnlineData`, `loadOnlineData`)                              | Invalidates every stock's freshness marker, then re-fetches page by page                 |
 | HTTP cache          | `/src/adapters/driven/fetch/...` (`fetchAdapter.clearCache`)                                                                 | Drops cached provider responses so a stale price can't survive the refresh               |
@@ -25,7 +25,7 @@ triggered for one stock instead of every page.
 
 ### 1. Clicking the button — only visible on the Company view
 
-`HeaderBar.vue` renders the **Refresh Quotes** icon only `v-if="runtime.getCurrentView
+`HeaderBar.vue` renders the **Update quotes** icon only `v-if="runtime.getCurrentView
 === COMPANY"`. Clicking it dispatches to `useHeaderBarActions.ts`'s `updateQuote`:
 
 ```ts
@@ -141,7 +141,8 @@ refresh, or this full sweep):
 4. **Fetch price and date data in parallel** (`fetchMinRateMaxData`, `fetchDateData`),
    then write back only the stocks whose claim is still this call's — a newer call may
    have superseded some of them while the request was in flight, including during the
-   failed-ISIN alert's own `await`.
+   failed-ISIN alert's own `await`. A provider page without a price above 0 counts as
+   failed: the stock keeps its previous prices, and the alert names it.
 5. **Convert currency**, once no exchange-rate load is running (`exchangeRatesSettled`; right
    after the start or a currency change the rates are still missing): `resolveDisplayCurrency(accounts.items, settings.activeAccountId,
    settings.currency)` resolves the **active account's** currency as the conversion
@@ -188,7 +189,7 @@ sequenceDiagram
     participant Repo as stockRepository
     participant RT as runtime store
 
-    U->>HB: click "Refresh Quotes" (Company view only)
+    U->>HB: click "Update quotes" (Company view only)
     HB->>UA: onIconClick("updateQuote")
     UA->>UA: abort prior controller, create new one
     UA->>RT: beginStockLoading() + beginDownload()

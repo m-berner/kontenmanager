@@ -12,7 +12,7 @@ Everything in [Add Account](add-account.md)'s file map applies unchanged, plus:
 
 | Layer            | File                                                     | Role                                                                            |
 |------------------|----------------------------------------------------------|---------------------------------------------------------------------------------|
-| Entry point      | `/src/adapters/ui/views/HeaderBar.vue`                   | Renders the **Edit Account** toolbar button                                     |
+| Entry point      | `/src/adapters/ui/views/HeaderBar.vue`                   | Renders the **Edit bank account** toolbar button                                |
 | Action wiring    | `/src/adapters/ui/composables/useHeaderBarActions.ts`    | Guards on `records.hasActiveAccount` before opening the dialog                  |
 | Dialog component | `/src/adapters/ui/components/dialogs/UpdateAccount.vue`  | Loads the active account, saves changes back                                    |
 | Usecase          | `/src/app/usecases/accounts.ts` (`updateAccountUsecase`) | Persists, conditionally seeds default booking types, invalidates FX/quote state |
@@ -21,7 +21,7 @@ Everything in [Add Account](add-account.md)'s file map applies unchanged, plus:
 
 ### 1. Opening the dialog
 
-`HeaderBar.vue`'s **Edit Account** dispatches to `useHeaderBarActions.ts`'s
+`HeaderBar.vue`'s **Edit bank account** dispatches to `useHeaderBarActions.ts`'s
 `updateAccount`:
 
 ```ts
@@ -171,7 +171,7 @@ sequenceDiagram
     participant BTSt as bookingTypes store
     participant RT as runtime store
 
-    U->>HB: click "Edit Account"
+    U->>HB: click "Edit bank account"
     HB->>DP: setTeleport(updateAccount)
     DP->>UA: mount <updateAccount>
     UA->>UA: loadCurrentAccount() — capture previousWithDepot

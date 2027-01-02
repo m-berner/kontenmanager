@@ -746,7 +746,7 @@ the conversion target and the printed symbol cannot drift apart. Three details a
   prices and names the companies. While `refreshExchangeRates` runs
   (`runtime.areRatesPending`), quotes wait for it. Prices in the previous currency never survive the change: an account
   switch reloads the stocks, and `updateAccountUsecase` drops the prices when `cCurrency` changed.
-- A pair fx-rate.net did not deliver falls back, in this order, to:
+- A pair fx-rate.net did not deliver (a rate of 0 counts as not delivered) falls back, in this order, to:
   1. the **ECB's daily euro reference rates** (`providers/ecb.ts`: one XML file, rates per 1 EUR, other pairs
      derived through EUR). Requested only after an fx-rate.net failure, and awaited *before* the divisor write, so
      the write stays one synchronous step. Daily, published on working days around 16:00 CET; not saved.

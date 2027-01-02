@@ -9,7 +9,7 @@ by `domain/logic.ts`'s pure aggregation functions.
 
 | Layer                  | File                                                                                        | Role                                                                                                            |
 |------------------------|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| Entry point            | `/src/adapters/ui/views/HeaderBar.vue` (Home view)                                          | Renders the **Show Accounting** toolbar button                                                                  |
+| Entry point            | `/src/adapters/ui/views/HeaderBar.vue` (Home view)                                          | Renders the **Yearly calculations** toolbar button                                                              |
 | Action wiring          | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                       | Guards on `records.bookings.items.length` — "no bookings yet" is the actual precondition, not an active account |
 | Dialog registration    | `/src/adapters/ui/plugins/components.ts`                                                    | Maps `"showAccounting"` to `ShowAccounting.vue`, opened with `dialogOk: false`                                  |
 | Dialog component       | `/src/adapters/ui/components/dialogs/ShowAccounting.vue`                                    | Year selector + a paginated table with pinned summary rows; all computation is local `computed()`s              |
@@ -23,7 +23,7 @@ by `domain/logic.ts`'s pure aggregation functions.
 
 ### 1. Opening the dialog — `dialogOk: false`
 
-`HeaderBar.vue`'s **Show Accounting** dispatches to `useHeaderBarActions.ts`'s
+`HeaderBar.vue`'s **Yearly calculations** dispatches to `useHeaderBarActions.ts`'s
 `showAccounting`:
 
 ```ts
@@ -50,17 +50,17 @@ the stores and passes the figures in.
 
 `selected` defaults to `COMPONENTS.DIALOGS.SHOW_ACCOUNTING.ALL_YEARS_ID`. `accountingYearIds`
 builds the dropdown from `records.bookings.bookedYears` (a `Set<number>` of every year
-that has at least one dated booking), prepending the "All Years" sentinel and — only when
+that has at least one dated booking), prepending the "Total" sentinel and — only when
 `records.bookings.hasUndatedBookings` is true — appending a `DATE.UNDATED_YEAR` entry.
 That conditional entry exists precisely so a database containing undated bookings (the
 one way they can reach the store at all — see
 [Import Database](import-database.md) §5 step 5) has *some* selection that reproduces the
-"All Years" total; without it, an undated booking is counted by the all-time figure but
+"Total" figure; without it, an undated booking is counted by the all-time figure but
 by no calendar year, and nothing in the selector could ever show where that difference
 came from.
 
 `isAllYears(year)` treats a `null` selection (Vuetify's `clearable` select emits
-`null`, not `undefined`, when cleared) identically to the "All Years" sentinel, rather
+`null`, not `undefined`, when cleared) identically to the "Total" sentinel, rather
 than falling through to the per-year branch — where `aggregateBookingsPerType`'s truthy
 year check would have silently returned all-time sums while `sumTaxes`/`sumFees`'s strict
 `=== year` equality would have returned `0`, producing a total that mismatched its own
@@ -148,12 +148,12 @@ sequenceDiagram
     participant BookSt as bookings store
     participant Logic as domain/logic.ts
 
-    U->>HB: click "Show Accounting"
+    U->>HB: click "Yearly calculations"
     HB->>HB: records.bookings.items.length === 0 ?
     HB->>DP: setTeleport(showAccounting, dialogOk=false)
     DP->>SA: mount <showAccounting> — no OK button rendered
     SA->>BookSt: bookedYears, hasUndatedBookings — build year selector
-    U->>SA: pick a year (or "All Years")
+    U->>SA: pick a year (or "Total")
     SA->>AccSt: sumBookingsPerType() / sumBookingsPerTypeAndYear(year)
     AccSt->>BookSt: same getter, with bookingTypes.items
     BookSt->>Logic: aggregateBookingsPerType(bookings, bookingTypes, year?)

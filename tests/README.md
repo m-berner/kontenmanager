@@ -38,7 +38,8 @@ tests/unit/
 │   │   ├── entrypoints/          – entrypoint helper tests (e.g. singleTabGuard)
 │   │   ├── plugins/              – Vue plugin tests
 │   │   ├── stores/               – Pinia store tests
-│   │   └── views/                – view tests
+│   │   ├── views/                – view tests
+│   │   └── iconButtonNames.test.ts, validation*.test.ts
 │   └── driven/
 │       ├── database/             – database adapter tests (batch, repositories)
 │       └── fetch/                – fetch/provider adapter tests (HTTP cache, provider utils)
@@ -80,8 +81,8 @@ and injects a minimal `browser.*` stub into the page context so the app can run 
   switch account via the TitleBar select, add/update/delete booking type, add/update/delete booking, search
   bookings, update/delete stock, show dividend (empty state), show win/loss (empty
   state), open link (no-URL notice), export database, export and import of an encrypted backup, show accounting, fade-in-stock (empty
-  state), manual quote refresh, the depot-sum chip, the `Ctrl+Alt+R` storage-reset shortcut, Help/Privacy
-  footer navigation, and opening the settings (options) page.
+  state; hiding a company and showing it again), manual quote refresh, the depot-sum chip, the
+  `Ctrl+Alt+R` storage-reset shortcut, Help/Privacy footer navigation, and opening the settings (options) page.
 - `options-page.spec.ts`: the standalone Options page — theme selection, market data provider selection, and
   the Markets/Indexes tabs (add/remove a stock exchange, toggle an index checkbox), and a startup PIN that then locks the app.
 

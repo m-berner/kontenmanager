@@ -11,7 +11,7 @@ See also: [Edit Stock](edit-stock.md) · [Delete Stock](delete-stock.md)
 
 | Layer                  | File                                                                                                                                           | Role                                                                                         |
 |------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| Entry point            | `/src/adapters/ui/views/HeaderBar.vue` (Company view)                                                                                          | Renders the **Add Stock** toolbar button                                                     |
+| Entry point            | `/src/adapters/ui/views/HeaderBar.vue` (Company view)                                                                                          | Renders the **Add stock company** toolbar button                                             |
 | Action wiring          | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                                                                          | Opens the dialog — no `hasActiveAccount` guard here (see step 1)                             |
 | Dialog registration    | `/src/adapters/ui/plugins/components.ts`                                                                                                       | Maps `"addStock"` to `AddStock.vue`                                                          |
 | Dialog component       | `/src/adapters/ui/components/dialogs/AddStock.vue`                                                                                             | Builds the payload, calls the usecase, then triggers a post-save quote refresh               |
@@ -31,7 +31,7 @@ See also: [Edit Stock](edit-stock.md) · [Delete Stock](delete-stock.md)
 
 ### 1. Opening the dialog
 
-`HeaderBar.vue`'s **Add Stock** dispatches to `useHeaderBarActions.ts`'s `addStock`:
+`HeaderBar.vue`'s **Add stock company** dispatches to `useHeaderBarActions.ts`'s `addStock`:
 
 ```ts
 addStock: () => {
@@ -61,6 +61,8 @@ the form with data for an ISIN the user has since corrected. Spaces in a pasted 
 removed first. A fetch failure clears `company`/`symbol` and reports the error rather than
 leaving stale data from a previous ISIN in place. A field the user typed into while the
 lookup ran keeps its text, and an answer that arrives after saving or closing is dropped.
+The lookup always asks Tradegate. For a security Tradegate does not trade, both fields stay
+empty and the user fills them in.
 
 Both ISIN and symbol carry a **duplicate check** as part of their Vuetify rules —
 `records.stocks.isDuplicate`/`isDuplicateSymbol`, backed by the same per-account unique
@@ -189,7 +191,7 @@ sequenceDiagram
     participant QR as stockQuoteRefresh.ts
     participant OD as useOnlineStockData
 
-    U->>HB: click "Add Stock"
+    U->>HB: click "Add stock company"
     HB->>DP: setTeleport(addStock)
     DP->>AS: mount <addStock>
     U->>SF: type a 12-char ISIN

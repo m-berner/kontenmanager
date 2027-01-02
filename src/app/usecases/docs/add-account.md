@@ -11,7 +11,7 @@ See also: [Edit Account](edit-account.md) · [Delete Account](delete-account.md)
 
 | Layer                  | File                                                                                                   | Role                                                                                            |
 |------------------------|--------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
-| Entry point            | `/src/adapters/ui/views/HeaderBar.vue`                                                                 | Renders the **Add Account** toolbar button                                                      |
+| Entry point            | `/src/adapters/ui/views/HeaderBar.vue`                                                                 | Renders the **Add bank account** toolbar button                                                 |
 | Action wiring          | `/src/adapters/ui/composables/useHeaderBarActions.ts`                                                  | Opens the dialog (no active-account guard needed — this is how the first account gets created)  |
 | Dialog host            | `/src/adapters/ui/components/DialogPort.vue`                                                           | Teleports the dialog into a `v-dialog`, owns OK/Cancel                                          |
 | Dialog registration    | `/src/adapters/ui/plugins/components.ts`                                                               | Maps `"addAccount"` to `AddAccount.vue`                                                         |
@@ -30,7 +30,7 @@ See also: [Edit Account](edit-account.md) · [Delete Account](delete-account.md)
 
 ### 1. Opening the dialog
 
-`HeaderBar.vue`'s **Add Account** button dispatches to `useHeaderBarActions.ts`'s
+`HeaderBar.vue`'s **Add bank account** button dispatches to `useHeaderBarActions.ts`'s
 `addAccount` handler:
 
 ```ts
@@ -182,7 +182,7 @@ sequenceDiagram
     participant Set as setActiveAccountIdPersisted
     participant DB as databaseAdapter
 
-    U->>HB: click "Add Account"
+    U->>HB: click "Add bank account"
     HB->>DP: setTeleport(addAccount)
     DP->>AA: mount <addAccount>
     U->>AF: fill SWIFT / IBAN / currency / withDepot

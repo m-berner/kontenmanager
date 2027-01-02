@@ -9,7 +9,7 @@ is resolving *which* bookings count as dividends at all.
 
 | Layer                | File                                                                                   | Role                                                                                       |
 |----------------------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| Entry point          | `/src/adapters/ui/components/DotMenu.vue` (row action menu)                            | Renders the **Show Dividends** row action on the CompanyContent stock table                |
+| Entry point          | `/src/adapters/ui/components/DotMenu.vue` (row action menu)                            | Renders the **Dividend overview** row action on the CompanyContent stock table             |
 | Action wiring        | `/src/adapters/ui/composables/useMenu.ts` (`useMenuAction`)                            | Dispatches `showDividend`, opens the dialog with `runtime.activeId` set to the clicked row |
 | Dialog registration  | `/src/adapters/ui/plugins/components.ts`                                               | Maps `"showDividend"` to `ShowDividend.vue`, opened with `dialogOk: false`                 |
 | Dialog component     | `/src/adapters/ui/components/dialogs/ShowDividend.vue`                                 | A paginated table over one stock's dividend bookings; no form, no `onClickOk`              |
@@ -20,7 +20,7 @@ is resolving *which* bookings count as dividends at all.
 
 ### 1. Opening the dialog — from a row, not the header bar
 
-The user opens a stock row's `DotMenu` and clicks **Show Dividends**. This reaches
+The user opens a stock row's `DotMenu` and clicks **Dividend overview**. This reaches
 `useMenu.ts`'s `executeAction`, which — same as every row action documented in this
 series (see [Edit Stock](edit-stock.md) §1) — sets `runtime.activeId = recordId` before
 dispatching:
@@ -130,7 +130,7 @@ sequenceDiagram
     participant BookSt as bookings store
     participant Logic as domain/logic.ts
 
-    U->>DM: click row → Show Dividends
+    U->>DM: click row → Dividend overview
     DM->>UM: executeAction("showDividend", recordId)
     UM->>RT: activeId = recordId
     UM->>RT: setTeleport(showDividend, dialogOk=false)

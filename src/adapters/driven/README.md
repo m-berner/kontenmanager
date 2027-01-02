@@ -62,7 +62,8 @@ Thin orchestrator for all external network requests. Provider-specific scraping 
   fallback FX source when fx-rate.net fails (see `/src/README.md`'s currency section).
 - **HTTP utilities** (`fetch/httpClient.ts`): `fetchWithCache`, `fetchTextNoCache` and
   `fetchTextWithCacheFollowRedirect` (each with a timeout and exponential backoff), `parseHTML`.
-- **Cache** (`fetch/httpCache.ts`): In-memory TTL cache shared across all providers.
+- **Cache** (`fetch/httpCache.ts`): In-memory TTL cache shared across all providers. An entry from the future (clock set
+  back) counts as expired.
 - **Shared helpers** (`fetch/providerUtils.ts`): Constants (`DEFAULT_VALUE`, `DEFAULT_CURRENCY`,
   `DEFAULT_CURRENCY_SYMBOL`) and pure helpers (`detectCurrency`, `resolveQuoteCurrency`,
   `calculateMidQuote`) used across providers. `resolveQuoteCurrency` takes a quote in an unknown currency as euros
@@ -87,7 +88,7 @@ The guard for operations that need the database: `ensureConnected` throws an `Ap
 
 Centralized functional alert orchestration.
 
-- Normalizes unknown errors into user-facing strings.
+- Normalizes unknown errors into user-facing strings. An `AppError`'s category is only logged.
 - Applies consistent defaults (duration, confirm options).
 - Adds rate limiting for duplicate messages.
 - Logs structured technical context while delegating rendering to the alerts store.

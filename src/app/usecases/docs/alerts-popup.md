@@ -48,7 +48,8 @@ example below).
 Each `feedback*` call takes `(title, message, options?)`. `message` accepts a plain
 string, a string array, an `Error`, or an `AppError` — `normalizedError()` in
 `alertAdapter.ts` collapses all four into one newline-joined string before it ever reaches
-the store. `options` (`HandleUserAlertOptions`) can override the duration
+the store. An `AppError` contributes only its message: its category is an internal English
+word, which `feedbackError` logs instead. `options` (`HandleUserAlertOptions`) can override the duration
 (`{duration: null}` to force "stays open", used for the database-versionchange notice in
 `app.ts` since the app becomes read-only from that point and the message must not
 auto-hide), the rate-limit window, or a correlation id for log correlation.

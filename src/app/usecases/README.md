@@ -74,20 +74,20 @@ Every other `HeaderBar.vue` action that isn't an add/edit/delete triple also has
 
 | Action                        | HomeContent or CompanyContent | Doc                                                  |
 |-------------------------------|-------------------------------|------------------------------------------------------|
-| Show Accounting               | Home                          | [`docs/show-accounting.md`](docs/show-accounting.md) |
+| Yearly calculations           | Home                          | [`docs/show-accounting.md`](docs/show-accounting.md) |
 | Export Database               | Home                          | [`docs/export-database.md`](docs/export-database.md) |
 | Import Database               | Home                          | [`docs/import-database.md`](docs/import-database.md) |
-| Refresh Quotes (Update Quote) | Company                       | [`docs/update-quote.md`](docs/update-quote.md)       |
-| Fade In Stock                 | Company                       | [`docs/fade-in-stock.md`](docs/fade-in-stock.md)     |
+| Update quotes                 | Company                       | [`docs/update-quote.md`](docs/update-quote.md)       |
+| Show company                  | Company                       | [`docs/fade-in-stock.md`](docs/fade-in-stock.md)     |
 
 Three `DotMenu.vue` row actions (dispatched via `useMenu.ts`, never from a `HeaderBar.vue` icon) round
 out CompanyContent's stock-row menu:
 
-| Action         | Doc                                                                                               |
-|----------------|---------------------------------------------------------------------------------------------------|
-| Show Dividends | [`docs/show-dividend.md`](docs/show-dividend.md)                                                  |
-| Show Win/Loss  | [`docs/show-win-loss.md`](docs/show-win-loss.md)                                                  |
-| Open Link      | *(not documented — a two-line `sanitizeExternalUrl` + `window.open` call, no dialog, no usecase)* |
+| Action             | Doc                                                                                               |
+|--------------------|---------------------------------------------------------------------------------------------------|
+| Dividend overview  | [`docs/show-dividend.md`](docs/show-dividend.md)                                                  |
+| Gain/loss overview | [`docs/show-win-loss.md`](docs/show-win-loss.md)                                                  |
+| Open external link | *(not documented — a two-line `sanitizeExternalUrl` + `window.open` call, no dialog, no usecase)* |
 
 Not documented as their own flow: `home`/`company` (router links; the router sets the current view)
 and `setting` (`browserAdapter.openOptionsPage()`, opening the browser's native extension options page) —
@@ -233,9 +233,9 @@ App Context Bootstrap (app.ts → AppIndex.vue)
 
 **User actions:**
 
-1. Clicks the **Add Account** button in HeaderBar
+1. Clicks the **Add bank account** button in HeaderBar
 2. Fills in: BIC, IBAN, currency, whether the account has a depot, (optional) logo URL
-3. Clicks **Save**
+3. Clicks **OK**
 
 **Processing:**
 
@@ -287,7 +287,7 @@ User submits form
 
 1. Clicks **Edit bank account** in HeaderBar
 2. Modifies fields
-3. Clicks **Save**
+3. Clicks **OK**
 
 **Processing:**
 
@@ -412,7 +412,7 @@ knows the pre-switch account, and a failed switch must also revert the **record 
 
 1. Clicks **Add Booking** in HeaderBar
 2. Fills in: date, description, booking type, debit/credit amount
-3. Clicks **Save**
+3. Clicks **OK**
 
 **Processing:**
 
@@ -455,7 +455,7 @@ AddBooking dialog submit
 
 1. Clicks the row action menu on a booking → **Edit**
 2. Modifies fields
-3. Clicks **Save**
+3. Clicks **OK**
 
 **Processing:**
 
@@ -577,7 +577,7 @@ Buy/Sell/Dividend types seeded automatically (§2.1, §2.2).
 
 1. HeaderBar → **Add booking type**
 2. Enters a label name
-3. Clicks **Save**
+3. Clicks **OK**
 
 `BookingTypeForm` has no role control — every added type is created with `cRole: "other"`. The
 only way an account gets a `buy`/`sell`/`dividend`-role type is the default set seeded by
@@ -650,9 +650,9 @@ active, and the only one of the two the user can act on.
 
 **User actions:**
 
-1. On CompanyContent → HeaderBar **Add Stock**
+1. On CompanyContent → HeaderBar **Add stock company**
 2. Enters: ISIN, company name, symbol
-3. Clicks **Save**
+3. Clicks **OK**
 
 **Processing:**
 
@@ -702,7 +702,7 @@ the table.
 
 1. Row action menu → **Edit**
 2. Modifies details (ISIN, name, symbol, dates, URL, etc.)
-3. Clicks **Save**
+3. Clicks **OK**
 
 **Processing:**
 
@@ -756,7 +756,7 @@ A toast then offers **Undo** for 10 seconds ([`docs/undo-delete.md`](docs/undo-d
 
 **User actions:**
 
-1. HeaderBar (Company view) → **Fade In Stock**
+1. HeaderBar (Company view) → **Show company**
 2. Selects a passive (previously faded-out) stock
 3. Clicks **OK**
 
@@ -801,7 +801,9 @@ CompanyContent.vue onBeforeMount / page change
         ├─ Promise.all([
         │   fetchAdapter.fetchMinRateMaxData(isinList)
         │   │   ├─ httpClient fetch of the provider page   [with retry & response caching]
-        │   │   └─ parse HTML/JSON for mMin, mValue, mMax per ISIN
+        │   │   ├─ parse HTML/JSON for mMin, mValue, mMax per ISIN
+        │   │   └─ no price above 0 on the page: counts as failed → the stock keeps its
+        │   │      previous prices, and a message names it
         │   │
         │   fetchAdapter.fetchDateData(isinDatesNeeded, {signal})
         │       └─ onvista (ONVISTA.STOCK + ISIN, `__NEXT_DATA__` calendarEvents)
@@ -843,7 +845,7 @@ retroactively fix a value already on screen.
 
 **User actions:**
 
-1. Clicks the **Refresh Quotes** button in HeaderBar
+1. Clicks the **Update quotes** button in HeaderBar
 
 **Processing:**
 
@@ -889,7 +891,8 @@ of the same fix.
 | Index data                      | 5 minutes  | httpCache (RAM) |
 | Meeting/date lookup **failure** | 10 minutes | httpCache (RAM) |
 
-Cache is in-memory only; it is cleared on import, provider switch, and page reload.
+Cache is in-memory only; it is cleared on import, provider switch, and page reload. An entry from the future (the
+computer's clock was set back) counts as expired.
 
 The failure row is a negative-result backoff, not a body cache: `fetchDateData` remembers a failed
 lookup (keyed `datefail:<searchUrl>`) so a host-level failure — e.g. bot protection answering the
@@ -909,7 +912,7 @@ the ~700 KB page body.
 
 **User actions:**
 
-1. HeaderBar → **Show Accounting**
+1. HeaderBar → **Yearly calculations**
 
 **Processing:**
 
@@ -964,7 +967,7 @@ query is made when opening this dialog.
 
 **User actions:**
 
-1. Row action menu on a stock → **Show Dividends**
+1. Row action menu on a stock → **Dividend overview**
 
 **Processing:**
 
@@ -1076,8 +1079,8 @@ ExportDatabase dialog
 
 1. HeaderBar → **Import Database**
 2. Selects a `.json` backup file, and enters its password if it is encrypted
-3. Reviews up to two confirmation dialogs (undated bookings, then existing-data deletion)
-4. Clicks **Confirm**
+3. Clicks **OK**
+4. Confirms up to two questions with **Import** (undated bookings, then existing-data deletion)
 
 **Processing** (`importDatabaseUsecase`, `usecases/backup/import.ts`, orchestrated by
 `useImportDialog.runImport()`):
@@ -1276,7 +1279,8 @@ StartupPinSettings.vue / CreatePin.vue
 
 LockScreen.vue, at every start with a PIN
     ├─ fourth digit entered → pinAdapter.verify(pin)
-    │   ├─ right → unlocked: AppIndex runs the startup phases (§1)
+    │   ├─ right, or the PIN was removed on the options page meanwhile
+    │   │  → unlocked: AppIndex runs the startup phases (§1)
     │   └─ wrong → message; from the fifth wrong PIN in a row also a wait
     │      (30 seconds, doubled each time, at most 15 minutes)
     └─ PIN forgotten → the user types the confirmation word
@@ -1409,9 +1413,9 @@ each workflow to its covering spec/test so regressions surface where the behavio
 | 11.3 Keyboard Shortcuts              | `dialog-actions.spec.ts`                       | `keyboardShortcut: Ctrl+Alt+R resets browser.storage.local without touching IndexedDB data`                                                            |
 | 12. Background Script Lifecycle      | `background-smoke.spec.ts`                     | `background smoke (firefox): registers listeners and initializes storage defaults` (install, update, toolbar click/focus/dedupe)                       |
 
-Additionally, `dialog-actions.spec.ts` covers 5.4 `fadeInStock` (guard-clause branch: info alert when no passive stocks
-exist), undoing an account or booking deletion, declining a deletion, `openLink` without a URL, a booking on a second
-depot account, and opening the options page.
+Additionally, `dialog-actions.spec.ts` covers 5.4 `fadeInStock` (the info alert when no passive stocks
+exist; hiding a company and showing it again, and that one with shares cannot be hidden, §5.2), undoing an
+account or booking deletion, declining a deletion, `openLink` without a URL, a booking on a second depot account, and opening the options page.
 
 The one remaining gap — 10.3 Pagination Settings (the `v-data-table` items-per-page footer control on the Home/ Company
 tables) and 6.1's fully-online automatic-load path — are currently only covered, if at all, by unit tests under
