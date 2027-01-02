@@ -124,18 +124,20 @@ time, not an `Omit<BookingDb, "cID">` — the cast `as BookingDb` reflects that.
    a BUY's count, back-dating a SELL, or changing a BUY's type. It reads the stored version
    (`repositories.bookings.findById`) so that moving a booking to another stock re-checks
    the stock it leaves as well.
-5. **Persist**: `repositories.bookings.save(input.booking)` — same repository, same
+5. **Show a hidden company again** if it holds shares after this write, as
+   [Add Booking](add-booking.md) §6, step 6.
+6. **Persist**: `repositories.bookings.save(input.booking)` — same repository, same
    `validateBooking` pass as the add path (see [Add Booking](add-booking.md) §7).
-6. **Update the store**: `records.bookings.update(input.booking)` — via `toRecordsPort`,
+7. **Update the store**: `records.bookings.update(input.booking)` — via `toRecordsPort`,
    which runs `validateBooking` a second time before calling `useBookingsStore.update`,
    for the same DB/store-consistency reason documented in
    [Add Booking](add-booking.md) §8. `useBookingsStore.update` replaces the item at its
    existing index (`replaceItemById`) rather than appending.
-7. **`runtime.resetTeleport()`** — unlike `addBookingUsecase`, this closes the dialog on
+8. **`runtime.resetTeleport()`** — unlike `addBookingUsecase`, this closes the dialog on
    success. There is no "edit several bookings in a row" use case the way there is for
    adding, so this path follows the same pattern as every other update usecase in the
    app.
-8. **`runtime.clearStocksPages()`** — a changed amount, count, or booking type can change
+9. **`runtime.clearStocksPages()`** — a changed amount, count, or booking type can change
    a stock's FIFO holdings, same as on add.
 
 Note there is no "guard: active account" check here, unlike `addBookingUsecase`. An

@@ -112,6 +112,8 @@ This is the simplest of the three booking usecases: one guard, no form mapping, 
    when the booking is a BUY that sale depends on. Same check as the add and edit paths
    (see [Add Booking](add-booking.md) §6, step 5): a sale that was already oversold does
    not block the delete. A booking that no longer exists has nothing to check.
+   Then, if the company is hidden and holds shares again without the booking (a deleted
+   sale), it is shown again, as in [Add Booking](add-booking.md) §6, step 6.
 2. **Delete from IndexedDB** — `bookings.delete` is inherited unchanged from
    `baseRepository.ts`; `bookingRepository.ts` adds no override for it (unlike `save`,
    which wraps `validateBooking`).

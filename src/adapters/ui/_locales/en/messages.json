@@ -20,6 +20,9 @@
   "xx_db_fade_in": {
     "message": "Record is shown again"
   },
+  "xx_hide_held_stock": {
+    "message": "The company was not hidden: you still hold shares of it, and they would be missing from the depot value."
+  },
   "xx_db_no_file": {
     "message": "No backup file selected"
   },

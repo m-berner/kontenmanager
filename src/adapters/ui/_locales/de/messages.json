@@ -20,6 +20,9 @@
   "xx_db_fade_in": {
     "message": "Datensatz ist eingeblendet"
   },
+  "xx_hide_held_stock": {
+    "message": "Das Unternehmen wurde nicht ausgeblendet: Sie halten noch Stücke davon, und die würden im Depotwert fehlen."
+  },
   "xx_db_no_file": {
     "message": "Keine Wiederherstellungsdatei ausgewählt"
   },

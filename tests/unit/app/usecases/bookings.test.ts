@@ -350,6 +350,39 @@ describe("usecases/bookings", () => {
             };
         };
 
+        describe("a hidden company", () => {
+            const run = async (
+                write: (d: ReturnType<typeof deps>["deps"]) => Promise<unknown>,
+                history: ReturnType<typeof makeBookingDb>[],
+                stored: ReturnType<typeof makeBookingDb> | null = null
+            ) => {
+                const {deps: d, records} = deps({5: history}, stored);
+                const saveStock = vi.fn().mockResolvedValue(5);
+                d.repositories.stocks.findById = vi.fn(async (cID: number) => makeStockDb({cID, cFadeOut: 1}));
+                d.repositories.stocks.save = saveStock;
+                await write(d);
+                return {saveStock, records};
+            };
+            const {cID: _buyId, ...newBuy} = buy10;
+            const {cID: _sellId, ...newSell} = sell10;
+
+            it.each([
+                ["a purchase", (d: ReturnType<typeof deps>["deps"]) => addBookingUsecase(d, {bookingData: newBuy}), [], null],
+                ["a deleted sale", (d: ReturnType<typeof deps>["deps"]) => removeBookingUsecase(d, {bookingId: 11}), [buy10, sell10], sell10],
+                ["a lowered sale", (d: ReturnType<typeof deps>["deps"]) => updateBookingUsecase(d, {booking: {...sell10, cCount: 4}}), [buy10, sell10], sell10]
+            ] as const)("is shown again after %s", async (_label, write, history, stored) => {
+                const {saveStock, records} = await run(write, [...history], stored);
+
+                expect(saveStock).toHaveBeenCalledWith(expect.objectContaining({cID: 5, cFadeOut: 0}));
+                expect(records.stocks.update).toHaveBeenCalledWith(expect.objectContaining({cID: 5, cFadeOut: 0}));
+            });
+
+            it("stays hidden when no shares are left", async () => {
+                const {saveStock} = await run((d) => addBookingUsecase(d, {bookingData: newSell}), [buy10]);
+                expect(saveStock).not.toHaveBeenCalled();
+            });
+        });
+
         it("addBookingUsecase refuses a sale of more shares than are held, and writes nothing", async () => {
             const {deps: d, save, records} = deps({5: [buy10]});
             const {cID: _cID, ...bookingData} = makeBookingDb({cStockID: 5, cBookingTypeID: SELL, cCount: 11, cBookDate: "2024-02-01"});

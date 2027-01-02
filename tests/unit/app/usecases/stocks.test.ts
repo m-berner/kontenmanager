@@ -5,9 +5,16 @@
  */
 
 import {describe, expect, it, vi} from "vitest";
-import {DATE, INDEXED_DB} from "@/domain/constants";
+import {BOOKING_TYPE_ROLE, DATE, INDEXED_DB} from "@/domain/constants";
 import {addStockUsecase, removeStockUsecase, restoreStockUsecase, updateStockUsecase} from "@/app/usecases/stocks";
-import {createRecordsPortMock, createRepositoriesPortMock, createRuntimePortMock, makeStockDb} from "@test/usecases";
+import {
+    createRecordsPortMock,
+    createRepositoriesPortMock,
+    createRuntimePortMock,
+    makeBookingDb,
+    makeBookingTypeDb,
+    makeStockDb
+} from "@test/usecases";
 
 describe("usecases/stocks", () => {
     it("addStockUsecase saves stock and adds it to records", async () => {
@@ -70,6 +77,48 @@ describe("usecases/stocks", () => {
         expect(save).toHaveBeenCalled();
         expect(runtime.resetTeleport).toHaveBeenCalled();
         expect(runtime.clearStocksPages).toHaveBeenCalledTimes(1);
+    });
+
+    // The depot value counts only companies that are shown.
+    describe("updateStockUsecase hiding a company", () => {
+        const update = async (cFadeOut: number, cCount: number) => {
+            const save = vi.fn().mockResolvedValue(1);
+            const records = createRecordsPortMock();
+            const error = await updateStockUsecase(
+                {
+                    repositories: createRepositoriesPortMock({
+                        stocks: {save},
+                        bookings: {
+                            findByStock: vi.fn().mockResolvedValue([makeBookingDb({cBookingTypeID: 1, cStockID: 5, cCount})])
+                        },
+                        bookingTypes: {
+                            findByAccount: vi.fn().mockResolvedValue([makeBookingTypeDb({cID: 1, cRole: BOOKING_TYPE_ROLE.BUY})])
+                        }
+                    }),
+                    records,
+                    runtime: createRuntimePortMock()
+                },
+                {stock: makeStockDb({cID: 5, cFadeOut})}
+            ).then(() => null, (err: unknown) => err);
+            return {save, records, error};
+        };
+
+        it("refuses while shares are held, and writes nothing", async () => {
+            const {save, records, error} = await update(1, 10);
+            expect(error).toMatchObject({code: "xx_hide_held_stock"});
+            expect(save).not.toHaveBeenCalled();
+            expect(records.stocks.update).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["hides it without shares", 1, 0],
+            ["treats less than 0.1 shares as none", 1, 0.05],
+            ["saves a company that stays shown", 0, 10]
+        ])("%s", async (_label, cFadeOut, count) => {
+            const {save, error} = await update(cFadeOut, count);
+            expect(error).toBeNull();
+            expect(save).toHaveBeenCalledTimes(1);
+        });
     });
 
     // L2: the dates belong to the security the ISIN names. Kept after an ISIN

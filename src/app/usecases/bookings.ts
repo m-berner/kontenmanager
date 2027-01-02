@@ -9,7 +9,7 @@ import {type AtomicWritePort, insertWithOriginalIds, undoConflict} from "@/app/u
 
 import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
-import {findOversoldSaleIds} from "@/domain/logic";
+import {findOversoldSaleIds, isStockHeld} from "@/domain/logic";
 import {isAmountOnWrongSide} from "@/domain/mapping/bookingFields";
 import type {BookingDb} from "@/domain/types";
 import {isPlausibleBookingDate} from "@/domain/utils/utils";
@@ -75,6 +75,37 @@ async function assertNoNewOversell(
                 {entity: "booking", stockId}
             );
         }
+    }
+}
+
+/**
+ * Shows the hidden companies again that hold shares after a booking write: the depot value counts only
+ * the companies shown. `updateStockUsecase` refuses to hide one that holds shares.
+ *
+ * Runs before the booking is written. If that write then fails, a company without shares is shown,
+ * which is harmless; the other way around, held shares would be missing from the depot value.
+ *
+ * @param change - What the write does, as in `assertNoNewOversell`.
+ */
+async function showHeldStocks(
+    deps: PersistDeps,
+    change: { next: BookingDb | null; previous: BookingDb | null }
+): Promise<void> {
+    const {next, previous} = change;
+    const changedId = next?.cID ?? previous?.cID;
+    const stockIds = new Set([next?.cStockID ?? 0, previous?.cStockID ?? 0].filter((id) => id > 0));
+
+    for (const stockId of stockIds) {
+        const stock = await deps.repositories.stocks.findById(stockId);
+        if (stock?.cFadeOut !== 1) continue;
+        const after = (await deps.repositories.bookings.findByStock(stockId)).filter((b) => b.cID !== changedId);
+        if (next) after.push(next);
+        const bookingTypes = await deps.repositories.bookingTypes.findByAccount(stock.cAccountNumberID);
+        if (!isStockHeld(after, stockId, bookingTypes)) continue;
+
+        const shown = {...stock, cFadeOut: 0};
+        await deps.repositories.stocks.save(shown);
+        deps.records.stocks.update(shown);
     }
 }
 
@@ -175,11 +206,9 @@ export async function addBookingUsecase(
 
     await assertReferencesExist(deps, input.bookingData);
     await assertAmountSide(deps, input.bookingData);
-    await assertNoNewOversell(
-        deps,
-        {next: {...input.bookingData, cID: UNSAVED_BOOKING_ID}, previous: null},
-        "xx_oversold_sale"
-    );
+    const change = {next: {...input.bookingData, cID: UNSAVED_BOOKING_ID}, previous: null};
+    await assertNoNewOversell(deps, change, "xx_oversold_sale");
+    await showHeldStocks(deps, change);
 
     const addBookingID = await deps.repositories.bookings.save(input.bookingData);
 
@@ -217,6 +246,7 @@ export async function removeBookingUsecase(
     // Deleting a BUY can leave a later SELL selling shares that were never
     // bought. A missing record (already gone) has nothing to check.
     await assertNoNewOversell(deps, {next: null, previous: stored}, "xx_oversold_delete");
+    await showHeldStocks(deps, {next: null, previous: stored});
 
     await deps.repositories.bookings.delete(input.bookingId);
     deps.records.bookings.remove(input.bookingId);
@@ -250,6 +280,7 @@ export async function restoreBookingUsecase(
         throw undoConflict({entity: "booking", reason: `${missing} gone`});
     }
     await assertNoNewOversell(deps, {next: booking, previous: null}, "xx_oversold_sale");
+    await showHeldStocks(deps, {next: booking, previous: null});
 
     await insertWithOriginalIds(deps, {bookingsDB: [booking]});
     if (booking.cAccountNumberID === deps.settings.activeAccountId) {
@@ -277,11 +308,12 @@ export async function updateBookingUsecase(
 
     await assertReferencesExist(deps, input.booking);
     await assertAmountSide(deps, input.booking);
-    await assertNoNewOversell(
-        deps,
-        {next: input.booking, previous: await deps.repositories.bookings.findById(input.booking.cID)},
-        "xx_oversold_sale"
-    );
+    const change = {
+        next: input.booking,
+        previous: await deps.repositories.bookings.findById(input.booking.cID)
+    };
+    await assertNoNewOversell(deps, change, "xx_oversold_sale");
+    await showHeldStocks(deps, change);
 
     await deps.repositories.bookings.save(input.booking);
     deps.records.bookings.update(input.booking);

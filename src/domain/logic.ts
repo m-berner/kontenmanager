@@ -212,6 +212,18 @@ export function calculatePortfolioByStockId(
 }
 
 /**
+ * Whether shares of a stock are held. Less than `PORTFOLIO.MINIMUM_THRESHOLD`
+ * counts as sold out, as in `calculateTotalDepotValue`.
+ */
+export function isStockHeld(
+    bookings: BookingDb[],
+    stockId: number,
+    bookingTypes: Pick<BookingTypeDb, "cID" | "cRole">[]
+): boolean {
+    return calculatePortfolioByStockId(bookings, stockId, bookingTypes) >= PORTFOLIO.MINIMUM_THRESHOLD;
+}
+
+/**
  * Retrieves all dividend bookings for a specific stock.
  *
  * @param bookings - Array of bookings.

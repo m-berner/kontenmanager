@@ -430,6 +430,8 @@ AddBooking dialog submit
             │   → throw xx_wrong_amount_side]
             ├─ assertNoNewOversell()                   [repositories.bookings.findByStock;
             │   a sale that oversells its stock → throw xx_oversold_sale]
+            ├─ showHeldStocks()                        [hidden company that now holds shares
+            │   → shown again]
             ├─ repositories.bookings.save(newBooking)  [IndexedDB write; runs
             │   domain validateBooking() on the way in]
             ├─ bookingsStore.add(newBooking)           [reactive UI update]
@@ -466,6 +468,7 @@ updateBookingUsecase(deps, payload)
     │   → throw xx_wrong_amount_side]
     ├─ assertNoNewOversell()                       [findById + findByStock; checks the
     │   stock the booking moves to and the one it leaves → throw xx_oversold_sale]
+    ├─ showHeldStocks()                            [hidden company with shares → shown again]
     ├─ repositories.bookings.save(booking)         [IndexedDB update]
     ├─ bookingsStore.update(booking)               [reactive update]
     │   └─ balance recalculates
@@ -490,6 +493,7 @@ updateBookingUsecase(deps, payload)
 removeBookingUsecase(deps, {bookingId})
     ├─ assertNoNewOversell()                  [findById + findByStock; deleting a buy
     │   that later sales depend on → throw xx_oversold_delete]
+    ├─ showHeldStocks()                       [hidden company with shares → shown again]
     ├─ repositories.bookings.delete(bookingId) [IndexedDB delete]
     ├─ bookingsStore.remove(bookingId)        [reactive update]
     │   └─ balance recalculates
@@ -704,6 +708,7 @@ the table.
 
 ```
 updateStockUsecase(deps, payload)
+    ├─ hiding a company whose shares are held → throw xx_hide_held_stock
     ├─ if cISIN changed: reset the meeting/quarter dates and cAskDates (unless edited too)
     ├─ stockRepository.save(stock)              [IndexedDB update]
     ├─ stocksStore.update(stock)                 [reactive update; drops mMin/mValue/mMax

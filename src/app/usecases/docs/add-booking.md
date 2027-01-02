@@ -200,13 +200,17 @@ await addBookingUsecase(
    uses. A sale that was already oversold before this write does not block it, so legacy
    data stays editable. Without this guard, the win/loss dialog would show the sale as
    "cost unknown" and disagree with the invested amount about which shares are held.
-6. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
-7. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
+6. **Show a hidden company again** (`showHeldStocks`) if it holds shares after this write,
+   because the depot value counts only the companies shown. It runs before the booking is
+   written, so a failed write can never leave held shares hidden. Editing, deleting and
+   restoring a booking do the same.
+7. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
+8. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
    (prepend, so the newest booking is first).
-8. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
+9. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
    stock's holdings (FIFO portfolio math), which is the secondary sort key behind stock
    table paging.
-9. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
+10. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
    add/update usecase. `AddBooking.vue` keeps the dialog open and just clears the form (step 8), because bookings are
    typically entered several at a time.
 

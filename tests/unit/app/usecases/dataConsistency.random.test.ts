@@ -39,7 +39,7 @@ import {
     addStockUsecase, removeStockUsecase, restoreStockUsecase, updateStockUsecase
 } from "@/app/usecases/stocks";
 import {BOOKING_TYPE_ROLE, DATE} from "@/domain/constants";
-import {findOversoldStocks} from "@/domain/logic";
+import {findOversoldStocks, isStockHeld} from "@/domain/logic";
 import {formMapper} from "@/domain/mapping/formMapper";
 import {bookingToFormData, stockToFormData} from "@/domain/mapping/recordToForm";
 import type {
@@ -260,7 +260,11 @@ async function runSequence(seed: number, withFailures: boolean): Promise<string 
                 !has(bookingTypesDB, row.cBookingTypeID) || (row.cStockID > 0 && !has(stocksDB, row.cStockID)));
         if (orphan) return `refers to a missing record: ${JSON.stringify(orphan)}`;
         const oversold = findOversoldStocks({bookings: bookingsDB, stocks: stocksDB, bookingTypes: bookingTypesDB});
-        return oversold.length > 0 ? "more shares sold than bought" : null;
+        if (oversold.length > 0) return "more shares sold than bought";
+        const hidden = stocksDB.find((row) => row.cFadeOut === 1 && isStockHeld(
+            bookingsDB, row.cID, bookingTypesDB.filter((type) => type.cAccountNumberID === row.cAccountNumberID)
+        ));
+        return hidden ? `stock ${hidden.cID} is hidden but holds shares` : null;
     };
 
     /** Exports everything and imports it again. */

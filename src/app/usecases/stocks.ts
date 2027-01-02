@@ -9,6 +9,7 @@ import {type AtomicWritePort, insertWithOriginalIds, undoConflict} from "@/app/u
 
 import {DATE, ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
+import {isStockHeld} from "@/domain/logic";
 import type {StockDb} from "@/domain/types";
 
 export type AddStockUsecaseDeps = {
@@ -142,10 +143,29 @@ function resetDatesOnIsinChange(
     };
 }
 
+/**
+ * Refuses to hide a company whose shares are held: the depot value counts only the companies shown, so
+ * its shares would drop out of it. The other direction is `showHeldStocks` in `bookings.ts`.
+ */
+async function assertNotHidingHeldStock(deps: UpdateStockUsecaseDeps, stock: StockDb): Promise<void> {
+    if (stock.cFadeOut !== 1) return;
+    const bookings = await deps.repositories.bookings.findByStock(stock.cID);
+    const bookingTypes = await deps.repositories.bookingTypes.findByAccount(stock.cAccountNumberID);
+    if (isStockHeld(bookings, stock.cID, bookingTypes)) {
+        throw appError(
+            "xx_hide_held_stock",
+            ERROR_CATEGORY.VALIDATION,
+            true,
+            {entity: "stock", stockId: stock.cID}
+        );
+    }
+}
+
 export async function updateStockUsecase(
     deps: UpdateStockUsecaseDeps,
     input: { stock: StockDb }
 ): Promise<void> {
+    await assertNotHidingHeldStock(deps, input.stock);
     const stock = resetDatesOnIsinChange(deps.records.stocks.items, input.stock);
     await deps.repositories.stocks.save(stock);
     deps.records.stocks.update(stock);

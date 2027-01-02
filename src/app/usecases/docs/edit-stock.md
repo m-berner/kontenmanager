@@ -109,6 +109,7 @@ usecases:
 
 ```ts
 export async function updateStockUsecase(deps, input: {stock: StockDb}): Promise<void> {
+    await assertNotHidingHeldStock(deps, input.stock);
     const stock = resetDatesOnIsinChange(deps.records.stocks.items, input.stock);
     await deps.repositories.stocks.save(stock);
     deps.records.stocks.update(stock);
@@ -125,7 +126,11 @@ typed in during the same edit is kept). Without it, the old dates stayed on scre
 they passed, since `loadOnlineData` asks for dates only once one is past and the 7-day
 throttle has run out.
 
-No guards — an existing stock's `cAccountNumberID` was already validated when the stock
+`assertNotHidingHeldStock` refuses (`xx_hide_held_stock`) to hide a company whose shares are
+held (0.1 or more): the depot value counts only the companies shown. The other direction is
+in the booking usecases, see [Add Booking](add-booking.md) §6, step 6.
+
+No guard on the account — an existing stock's `cAccountNumberID` was already validated when the stock
 was created, and this form has no way to reassign it to a different account. The one
 noteworthy invalidation is `clearStocksPages()`: editing `cFirstPage` or `cFadeOut` can
 move this stock to a different page (the "first page" pinning and the passive/fade-out
