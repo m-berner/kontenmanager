@@ -5,7 +5,8 @@
  */
 
 import {describe, expect, it, vi} from "vitest";
-import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
+import {BOOKING_TYPE_ROLE, type BookingTypeRoleType, INDEXED_DB} from "@/domain/constants";
+import type {BookingDb} from "@/domain/types";
 import {
     addBookingUsecase,
     removeBookingUsecase,
@@ -104,6 +105,52 @@ describe("usecases/bookings", () => {
         expect(save).toHaveBeenCalled();
         expect(runtime.resetTeleport).toHaveBeenCalled();
         expect(runtime.clearStocksPages).toHaveBeenCalledTimes(1);
+    });
+
+    describe("the side of the amount", () => {
+        const run = async (kind: "add" | "update", role: BookingTypeRoleType, amount: Partial<BookingDb>) => {
+            const save = vi.fn().mockResolvedValue(7);
+            const deps = {
+                repositories: createRepositoriesPortMock({
+                    ...existing(),
+                    bookingTypes: {findById: vi.fn().mockResolvedValue(makeBookingTypeDb({cRole: role}))},
+                    bookings: {save}
+                }),
+                records: createRecordsPortMock(),
+                runtime: createRuntimePortMock()
+            };
+            const booking = makeBookingDb({cID: 1, ...amount});
+            const {cID: _cID, ...bookingData} = booking;
+            const error = await (kind === "add"
+                ? addBookingUsecase(deps, {bookingData})
+                : updateBookingUsecase(deps, {booking})).then(() => null, (err: unknown) => err);
+            return {save, error};
+        };
+
+        it.each([
+            ["add", BOOKING_TYPE_ROLE.BUY, {cCredit: 1000}],
+            ["add", BOOKING_TYPE_ROLE.SELL, {cDebit: 1000}],
+            ["update", BOOKING_TYPE_ROLE.BUY, {cCredit: 1000}],
+            ["update", BOOKING_TYPE_ROLE.SELL, {cDebit: 1000}]
+        ] as const)("%s refuses a %s with %j", async (kind, role, amount) => {
+            const {save, error} = await run(kind, role, amount);
+
+            expect(error).toMatchObject({code: "xx_wrong_amount_side"});
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["add", BOOKING_TYPE_ROLE.BUY, {cDebit: 1000}],
+            ["add", BOOKING_TYPE_ROLE.BUY, {}],
+            ["add", BOOKING_TYPE_ROLE.DIVIDEND, {cDebit: 5}],
+            ["update", BOOKING_TYPE_ROLE.SELL, {cCredit: 1000}],
+            ["update", BOOKING_TYPE_ROLE.OTHER, {cDebit: 5}]
+        ] as const)("%s accepts a %s with %j", async (kind, role, amount) => {
+            const {save, error} = await run(kind, role, amount);
+
+            expect(error).toBeNull();
+            expect(save).toHaveBeenCalledTimes(1);
+        });
     });
 
     it("removeBookingUsecase deletes, updates records and invalidates the stocks page cache", async () => {

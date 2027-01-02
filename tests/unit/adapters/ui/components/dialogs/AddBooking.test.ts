@@ -195,6 +195,36 @@ describe("AddBooking (mounted with real Vuetify)", () => {
         wrapper.unmount();
     });
 
+    it.each([
+        ["buy", BUY, 0, en.validators.creditDebitFieldset.debitOnly],
+        ["sale", SELL, 1, en.validators.creditDebitFieldset.creditOnly]
+    ] as const)("blocks a %s with its amount on the wrong side, and shows the rule's message", async (_label, type, side, message) => {
+        const {wrapper, save, adapters, ok} = await setup();
+        await fillBuy(wrapper);
+        await typeAmount(wrapper, L.bookingLabel, 1, "");
+        await pickInSelect(wrapper, L.bookingTypeLabel, type);
+        await typeAmount(wrapper, L.bookingLabel, side, "1000");
+
+        await ok();
+
+        expect(save).not.toHaveBeenCalled();
+        expect(adapters.alertAdapter.feedbackError).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain(message);
+        wrapper.unmount();
+    });
+
+    it("notices that the booking type was changed after the amount was typed", async () => {
+        const {wrapper, save, ok} = await setup();
+        await fillBuy(wrapper);
+        await pickInSelect(wrapper, L.bookingTypeLabel, SELL);
+
+        await ok();
+
+        expect(save).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain(en.validators.creditDebitFieldset.creditOnly);
+        wrapper.unmount();
+    });
+
     it("blocks the save without a booking date", async () => {
         const {wrapper, save, ok} = await setup();
         await fillBuy(wrapper);

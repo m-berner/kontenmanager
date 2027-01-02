@@ -213,6 +213,17 @@ export function amountRules(
 }
 
 /**
+ * Rule for an amount field that must stay empty, because the amount belongs on
+ * the other side.
+ *
+ * @param message - Error message if there is an amount.
+ * @returns A validation rule array.
+ */
+export function noAmountRules(message: string): ValidationRuleType[] {
+    return [createRule((v) => !(Number(v) > 0), message)];
+}
+
+/**
  * Rule requiring a share count greater than zero.
  *
  * Accepts a numeric *string* as well as a number: Vuetify's `v-text-field

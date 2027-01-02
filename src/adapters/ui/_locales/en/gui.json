@@ -624,7 +624,9 @@
       "valid": "Date is invalid"
     },
     "creditDebitFieldset": {
-      "onlyOnePositive": "Amounts must not be negative. Fill in either Debit or Credit, not both."
+      "onlyOnePositive": "Amounts must not be negative. Fill in either Debit or Credit, not both.",
+      "debitOnly": "For a purchase, the amount belongs in the Debit field.",
+      "creditOnly": "For a sale, the amount belongs in the Credit field."
     },
     "bookingTypeRules": {
       "required": "Booking type is required"

@@ -426,6 +426,8 @@ AddBooking dialog submit
             ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
             ├─ assertReferencesExist()                 [booking type or stock not in the
             │   database → throw xx_missing_record]
+            ├─ assertAmountSide()                      [purchase as credit or sale as debit
+            │   → throw xx_wrong_amount_side]
             ├─ assertNoNewOversell()                   [repositories.bookings.findByStock;
             │   a sale that oversells its stock → throw xx_oversold_sale]
             ├─ repositories.bookings.save(newBooking)  [IndexedDB write; runs
@@ -460,6 +462,8 @@ updateBookingUsecase(deps, payload)
     ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
     ├─ assertReferencesExist()                     [booking type or stock not in the
     │   database → throw xx_missing_record]
+    ├─ assertAmountSide()                          [purchase as credit or sale as debit
+    │   → throw xx_wrong_amount_side]
     ├─ assertNoNewOversell()                       [findById + findByStock; checks the
     │   stock the booking moves to and the one it leaves → throw xx_oversold_sale]
     ├─ repositories.bookings.save(booking)         [IndexedDB update]

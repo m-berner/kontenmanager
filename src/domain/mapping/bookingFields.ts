@@ -19,6 +19,32 @@ export type BookingFieldSet = {
     transactionTax: boolean;
 };
 
+/** The side of a booking's amount. */
+export type AmountSide = "credit" | "debit";
+
+/**
+ * The only side the amount of a booking of this role may be on, `undefined` when both are allowed.
+ *
+ * The invested amount and the realized gain read the debit of a purchase and the credit of a sale, so
+ * an amount on the other side would count as 0. A dividend may be on either side: the bank can take
+ * one back.
+ */
+export function amountSideForRole(role: BookingTypeRoleType | undefined): AmountSide | undefined {
+    if (role === BOOKING_TYPE_ROLE.BUY) return "debit";
+    if (role === BOOKING_TYPE_ROLE.SELL) return "credit";
+    return undefined;
+}
+
+/** Whether the booking has an amount on the side its role does not allow. No amount at all is fine. */
+export function isAmountOnWrongSide(
+    role: BookingTypeRoleType | undefined,
+    amount: { cCredit: number; cDebit: number }
+): boolean {
+    const side = amountSideForRole(role);
+    if (side === undefined) return false;
+    return (side === "debit" ? amount.cCredit : amount.cDebit) !== 0;
+}
+
 /**
  * The one definition of which fields a booking of this role has.
  *

@@ -10,6 +10,7 @@ import {type AtomicWritePort, insertWithOriginalIds, undoConflict} from "@/app/u
 import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
 import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {findOversoldSaleIds} from "@/domain/logic";
+import {isAmountOnWrongSide} from "@/domain/mapping/bookingFields";
 import type {BookingDb} from "@/domain/types";
 import {isValidISODate} from "@/domain/utils/utils";
 
@@ -114,6 +115,25 @@ async function assertReferencesExist(
     }
 }
 
+/**
+ * Refuses a purchase with a credit amount and a sale with a debit amount. The calculations would read
+ * its amount as 0 and show a wrong invested amount or gain (see `amountSideForRole`).
+ */
+async function assertAmountSide(
+    deps: PersistDeps,
+    booking: Pick<BookingDb, "cBookingTypeID" | "cCredit" | "cDebit">
+): Promise<void> {
+    const bookingType = await deps.repositories.bookingTypes.findById(booking.cBookingTypeID);
+    if (isAmountOnWrongSide(bookingType?.cRole, booking)) {
+        throw appError(
+            "xx_wrong_amount_side",
+            ERROR_CATEGORY.VALIDATION,
+            true,
+            {entity: "booking"}
+        );
+    }
+}
+
 export async function addBookingUsecase(
     deps: AddBookingUsecaseDeps,
     input: {
@@ -154,6 +174,7 @@ export async function addBookingUsecase(
     }
 
     await assertReferencesExist(deps, input.bookingData);
+    await assertAmountSide(deps, input.bookingData);
     await assertNoNewOversell(
         deps,
         {next: {...input.bookingData, cID: UNSAVED_BOOKING_ID}, previous: null},
@@ -255,6 +276,7 @@ export async function updateBookingUsecase(
     }
 
     await assertReferencesExist(deps, input.booking);
+    await assertAmountSide(deps, input.booking);
     await assertNoNewOversell(
         deps,
         {next: input.booking, previous: await deps.repositories.bookings.findById(input.booking.cID)},

@@ -10,7 +10,7 @@ import {computed} from "vue";
 import {useI18n} from "vue-i18n";
 
 import {BOOKING_TYPE_ROLE, INDEXED_DB} from "@/domain/constants";
-import {bookingFieldsForRole} from "@/domain/mapping/bookingFields";
+import {amountSideForRole, bookingFieldsForRole} from "@/domain/mapping/bookingFields";
 import {log} from "@/domain/utils/utils";
 
 import CreditDebitFieldset from "@/adapters/ui/components/CreditDebitFieldset.vue";
@@ -42,13 +42,14 @@ const sourceTaxModel = creditDebitPair(bookingFormData, "sourceTax");
 const transactionTaxModel = creditDebitPair(bookingFormData, "transactionTax");
 const feeModel = creditDebitPair(bookingFormData, "fee");
 
+const selectedRole = computed(() => bookingTypes.items.find((t) => t.cID === bookingFormData.selected)?.cRole);
+/** The same rule `addBookingUsecase` and `updateBookingUsecase` enforce. */
+const amountSide = computed(() => amountSideForRole(selectedRole.value));
 /**
  * Which fields the selected booking type has. The same definition decides what
  * `mapBookingFormToDb` keeps, so a field hidden here is also cleared on save.
  */
-const fields = computed(() =>
-    bookingFieldsForRole(bookingTypes.items.find((t) => t.cID === bookingFormData.selected)?.cRole)
-);
+const fields = computed(() => bookingFieldsForRole(selectedRole.value));
 const sortedStocks = computed(() =>
     [...stocks.items].sort((a, b) => a.cCompany.localeCompare(b.cCompany))
 );
@@ -176,7 +177,8 @@ log("COMPONENTS DIALOGS FORMS BookingForm: setup");
     <v-row class="justify-center mt-0" density="compact">
       <CreditDebitFieldset
           v-model="creditDebitModel"
-          :legend="t('components.dialogs.forms.bookingForm.bookingLabel')"/>
+          :legend="t('components.dialogs.forms.bookingForm.bookingLabel')"
+          :only-side="amountSide"/>
     </v-row>
     <v-row v-if="fields.tax" class="justify-center mt-0" density="compact">
       <CreditDebitFieldset

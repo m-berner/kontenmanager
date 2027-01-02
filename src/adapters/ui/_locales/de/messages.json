@@ -53,6 +53,9 @@
   "xx_blank_book_date": {
     "message": "Bitte geben Sie ein gültiges Buchungsdatum ein."
   },
+  "xx_wrong_amount_side": {
+    "message": "Die Buchung wurde nicht gespeichert: Bei einem Kauf gehört der Betrag in das Feld Soll, bei einem Verkauf in das Feld Haben."
+  },
   "xx_startup_failed_title": {
     "message": "KontenManager konnte nicht gestartet werden"
   },

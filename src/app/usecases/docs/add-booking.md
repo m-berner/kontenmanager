@@ -93,6 +93,8 @@ Each visible field carries a Vuetify `:rules` array built by `validationAdapter.
 - `countRules` — share count must be a real number `> 0`
 - `amountRules` (via `CreditDebitFieldset.vue`'s `oneOfTwo`) — exactly one side of each
   credit/debit pair may be non-zero
+- `noAmountRules` (also via `CreditDebitFieldset.vue`) — the amount of a purchase must be a
+  debit, that of a sale a credit (`amountSideForRole` in `/src/domain/mapping/bookingFields.ts`)
 
 `countRules` carries a long comment worth knowing about: Vuetify's `v-text-field
 type="number"` hands rules the **raw string** the user typed, not a coerced number (`v-model.number` is inert on
@@ -186,7 +188,10 @@ await addBookingUsecase(
 3. **Guard: references exist.** Rejects (`xx_missing_record`) unless the booking type and,
    if one is set, the stock are in the database. The form offers only existing records, so
    this guards against other callers: one such booking blocks every export, as in step 1.
-4. **Guard: no new oversell.** Rejects (`xx_oversold_sale`) if the new booking would
+4. **Guard: the amount's side.** Rejects (`xx_wrong_amount_side`) a purchase with a credit
+   amount or a sale with a debit amount, the same rule the form shows at the field. The
+   calculations read only the other side, so the invested amount or the gain would be wrong.
+5. **Guard: no new oversell.** Rejects (`xx_oversold_sale`) if the new booking would
    make a SELL of the stock sell more shares than are held at its date. It reads the
    stock's bookings (`repositories.bookings.findByStock`) and the account's booking types
    (`repositories.bookingTypes.findByAccount`) from the DB and replays them with
@@ -194,13 +199,13 @@ await addBookingUsecase(
    uses. A sale that was already oversold before this write does not block it, so legacy
    data stays editable. Without this guard, the win/loss dialog would show the sale as
    "cost unknown" and disagree with the invested amount about which shares are held.
-5. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
-6. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
+6. **Persist**: `repositories.bookings.save(bookingData)` — see step 7.
+7. **Update the store**: `records.bookings.add({...bookingData, cID: addBookingID}, true)`
    (prepend, so the newest booking is first).
-7. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
+8. **Invalidate dependent state**: `runtime.clearStocksPages()` — a new booking changes a
    stock's holdings (FIFO portfolio math), which is the secondary sort key behind stock
    table paging.
-8. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
+9. Deliberately does **not** call `runtime.resetTeleport()` — unlike every other
    add/update usecase. `AddBooking.vue` keeps the dialog open and just clears the form (step 8), because bookings are
    typically entered several at a time.
 
@@ -312,7 +317,7 @@ sequenceDiagram
     FM-->>AB: BookingDb payload
     AB->>UC: addBookingUsecase({bookingData})
     UC->>UC: guard: active account, valid date
-    UC->>Repo: bookingTypes.findById + stocks.findById (references exist)
+    UC->>Repo: bookingTypes.findById + stocks.findById (references exist, amount side)
     UC->>Repo: bookings.findByStock + bookingTypes.findByAccount (oversell guard)
     UC->>Repo: bookings.save(bookingData)
     Repo->>Repo: validateBooking(data)

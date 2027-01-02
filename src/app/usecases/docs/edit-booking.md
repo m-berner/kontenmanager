@@ -118,23 +118,24 @@ time, not an `Omit<BookingDb, "cID">` — the cast `as BookingDb` reflects that.
    blank date, and a previously-dated booking could be edited into an undated one. Either
    way a blank date could re-enter the store through a form, not just through import.
 2. **Guard: references exist.** The same `xx_missing_record` guard as `addBookingUsecase`.
-3. **Guard: no new oversell.** The same `xx_oversold_sale` guard as `addBookingUsecase`
-   (see [Add Booking](add-booking.md) §6, step 4). On this path it also catches lowering
+3. **Guard: the amount's side.** The same `xx_wrong_amount_side` guard as `addBookingUsecase`.
+4. **Guard: no new oversell.** The same `xx_oversold_sale` guard as `addBookingUsecase`
+   (see [Add Booking](add-booking.md) §6, step 5). On this path it also catches lowering
    a BUY's count, back-dating a SELL, or changing a BUY's type. It reads the stored version
    (`repositories.bookings.findById`) so that moving a booking to another stock re-checks
    the stock it leaves as well.
-4. **Persist**: `repositories.bookings.save(input.booking)` — same repository, same
+5. **Persist**: `repositories.bookings.save(input.booking)` — same repository, same
    `validateBooking` pass as the add path (see [Add Booking](add-booking.md) §7).
-5. **Update the store**: `records.bookings.update(input.booking)` — via `toRecordsPort`,
+6. **Update the store**: `records.bookings.update(input.booking)` — via `toRecordsPort`,
    which runs `validateBooking` a second time before calling `useBookingsStore.update`,
    for the same DB/store-consistency reason documented in
    [Add Booking](add-booking.md) §8. `useBookingsStore.update` replaces the item at its
    existing index (`replaceItemById`) rather than appending.
-6. **`runtime.resetTeleport()`** — unlike `addBookingUsecase`, this closes the dialog on
+7. **`runtime.resetTeleport()`** — unlike `addBookingUsecase`, this closes the dialog on
    success. There is no "edit several bookings in a row" use case the way there is for
    adding, so this path follows the same pattern as every other update usecase in the
    app.
-7. **`runtime.clearStocksPages()`** — a changed amount, count, or booking type can change
+8. **`runtime.clearStocksPages()`** — a changed amount, count, or booking type can change
    a stock's FIFO holdings, same as on add.
 
 Note there is no "guard: active account" check here, unlike `addBookingUsecase`. An
@@ -179,7 +180,7 @@ sequenceDiagram
     FM-->>UB: BookingDb (with cID)
     UB->>UC: updateBookingUsecase({booking})
     UC->>UC: guard: valid date
-    UC->>Repo: bookingTypes.findById + stocks.findById (references exist)
+    UC->>Repo: bookingTypes.findById + stocks.findById (references exist, amount side)
     UC->>Repo: bookings.findById + findByStock (oversell guard)
     UC->>Repo: bookings.save(booking)
     Repo->>Repo: validateBooking(data)

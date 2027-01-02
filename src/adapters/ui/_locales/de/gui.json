@@ -349,7 +349,9 @@
       "valid": "Datum ist ungültig"
     },
     "creditDebitFieldset": {
-      "onlyOnePositive": "Beträge dürfen nicht negativ sein. Nur entweder Soll oder Haben befüllen."
+      "onlyOnePositive": "Beträge dürfen nicht negativ sein. Nur entweder Soll oder Haben befüllen.",
+      "debitOnly": "Bei einem Kauf gehört der Betrag in das Feld Soll.",
+      "creditOnly": "Bei einem Verkauf gehört der Betrag in das Feld Haben."
     },
     "bookingTypeRules": {
       "required": "Buchungstyp ist erforderlich"

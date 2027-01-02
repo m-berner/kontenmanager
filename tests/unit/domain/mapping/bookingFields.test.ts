@@ -7,7 +7,7 @@
 import {describe, expect, it} from "vitest";
 
 import {BOOKING_TYPE_ROLE} from "@/domain/constants";
-import {bookingFieldsForRole} from "@/domain/mapping/bookingFields";
+import {amountSideForRole, bookingFieldsForRole, isAmountOnWrongSide} from "@/domain/mapping/bookingFields";
 
 describe("bookingFieldsForRole", () => {
     it.each([
@@ -21,5 +21,21 @@ describe("bookingFieldsForRole", () => {
         const present = Object.entries(fields).filter(([, on]) => on).map(([name]) => name);
 
         expect(present.sort()).toEqual([...expected].sort());
+    });
+});
+
+describe("the side a booking's amount belongs on", () => {
+    it.each([
+        [BOOKING_TYPE_ROLE.BUY, "debit"],
+        [BOOKING_TYPE_ROLE.SELL, "credit"],
+        [BOOKING_TYPE_ROLE.DIVIDEND, undefined],
+        [BOOKING_TYPE_ROLE.OTHER, undefined],
+        [undefined, undefined]
+    ] as const)("%s: %s", (role, side) => {
+        expect(amountSideForRole(role)).toBe(side);
+        expect(isAmountOnWrongSide(role, {cCredit: 5, cDebit: 0})).toBe(side === "debit");
+        expect(isAmountOnWrongSide(role, {cCredit: 0, cDebit: 5})).toBe(side === "credit");
+        // Shares received for free have no amount.
+        expect(isAmountOnWrongSide(role, {cCredit: 0, cDebit: 0})).toBe(false);
     });
 });

@@ -53,6 +53,9 @@
   "xx_blank_book_date": {
     "message": "Please enter a valid booking date."
   },
+  "xx_wrong_amount_side": {
+    "message": "The booking was not saved: for a purchase, the amount belongs in the Debit field; for a sale, in the Credit field."
+  },
   "xx_startup_failed_title": {
     "message": "KontenManager could not start"
   },

@@ -46,6 +46,8 @@ export interface CreditDebitFieldsetProps {
     disabled?: boolean;
     /** Label/Legend for the fieldset. */
     legend: string;
+    /** The only side that may have an amount; both may when missing. */
+    onlySide?: "credit" | "debit";
 }
 
 /**

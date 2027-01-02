@@ -12,7 +12,7 @@ import type {CreditDebitFieldsetProps} from "@/domain/types";
 import {log} from "@/domain/utils/utils";
 
 import CurrencyInput from "@/adapters/ui/components/CurrencyInput.vue";
-import {amountRules} from "@/adapters/ui/validationAdapter";
+import {amountRules, noAmountRules} from "@/adapters/ui/validationAdapter";
 
 const props = defineProps<CreditDebitFieldsetProps>();
 const emit = defineEmits(["update:modelValue"]);
@@ -39,8 +39,14 @@ const debitValue = computed({
 // Each side is valid when it is not negative and the other side is not also
 // positive: a booking amount is either a credit or a debit.
 const message = computed(() => [t("validators.creditDebitFieldset.onlyOnePositive")]);
-const cRules = computed(() => amountRules(props.modelValue.debit, message.value));
-const dRules = computed(() => amountRules(props.modelValue.credit, message.value));
+const cRules = computed(() => [
+  ...amountRules(props.modelValue.debit, message.value),
+  ...(props.onlySide === "debit" ? noAmountRules(t("validators.creditDebitFieldset.debitOnly")) : [])
+]);
+const dRules = computed(() => [
+  ...amountRules(props.modelValue.credit, message.value),
+  ...(props.onlySide === "credit" ? noAmountRules(t("validators.creditDebitFieldset.creditOnly")) : [])
+]);
 
 log("COMPONENTS CreditDebitFieldset: setup");
 </script>
