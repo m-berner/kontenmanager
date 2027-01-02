@@ -99,6 +99,18 @@ export function isValidISODate(iso: string): boolean {
     return parseISODateParts(iso) !== null;
 }
 
+/**
+ * Whether a date typed for a booking is valid and not before 1900.
+ *
+ * A year typed with two digits arrives as "0024". It is a valid ISO date, but the booking would count
+ * as the oldest one, which changes the cost of every later sale.
+ *
+ * Only for input: stored and imported dates are read with `isValidISODate`.
+ */
+export function isPlausibleBookingDate(iso: string): boolean {
+    return isValidISODate(iso) && iso >= "1900-01-01";
+}
+
 /** Whether `code` is two different ISO-4217-shaped codes, e.g. "EURCHF". */
 export function isCurrencyPair(code: string): boolean {
     return /^[A-Z]{6}$/.test(code) && code.substring(0, 3) !== code.substring(3, 6);

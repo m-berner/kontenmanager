@@ -112,7 +112,7 @@ time, not an `Omit<BookingDb, "cID">` — the cast `as BookingDb` reflects that.
 
 `/src/app/usecases/bookings.ts`'s `updateBookingUsecase`:
 
-1. **Guard: valid book date.** The same `isValidISODate` guard as `addBookingUsecase`,
+1. **Guard: valid book date.** The same `isPlausibleBookingDate` guard as `addBookingUsecase`,
    for the same reason stated there — and it matters *specifically* on this path too: an
    imported, undated booking opened in this dialog and saved would otherwise keep its
    blank date, and a previously-dated booking could be edited into an undated one. Either

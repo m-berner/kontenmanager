@@ -181,7 +181,8 @@ await addBookingUsecase(
    refuses to export a database containing any orphaned booking, and nothing in the UI
    can remove one — that single row would permanently block every future export.
 2. **Guard: valid book date.** Rejects (`xx_blank_book_date`) unless `cBookDate` passes
-   `isValidISODate`. `validateBooking` (next step) intentionally does *not* reject a
+   `isPlausibleBookingDate`: a valid ISO date not before 1900, because a year typed with two
+   digits arrives as "0024". `validateBooking` (next step) intentionally does *not* reject a
    blank date itself — that leniency exists for imports, where inventing a date would be
    worse than leaving it blank — but on the add path there is a user who can supply the
    real date, so the usecase enforces it here instead.

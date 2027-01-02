@@ -307,6 +307,13 @@ describe("validationAdapter", () => {
             expect(rules[1]("2026-13-01")).toBe("invalid");
         });
 
+        it("rejects a year typed with two digits", () => {
+            const rules = isoDateRules(MSG);
+            expect(rules[1]("0024-06-01")).toBe("invalid");
+            expect(rules[1]("1899-12-31")).toBe("invalid");
+            expect(rules[1]("1900-01-01")).toBe(true);
+        });
+
         it("rejects a day that does not exist in the given month", () => {
             // The rule used to test `!isNaN(new Date(v + "T00:00:00Z"))`, and
             // JavaScript's ISO parser range-checks the month but ROLLS THE DAY

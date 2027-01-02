@@ -12,7 +12,7 @@ import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {findOversoldSaleIds} from "@/domain/logic";
 import {isAmountOnWrongSide} from "@/domain/mapping/bookingFields";
 import type {BookingDb} from "@/domain/types";
-import {isValidISODate} from "@/domain/utils/utils";
+import {isPlausibleBookingDate} from "@/domain/utils/utils";
 
 export type AddBookingUsecaseDeps = PersistDeps;
 
@@ -164,7 +164,7 @@ export async function addBookingUsecase(
     // Reject it here so the only undated bookings in a database are ones that
     // arrived with a backup the user explicitly confirmed importing — the one
     // remaining path, and the one place the question is asked.
-    if (!isValidISODate(input.bookingData.cBookDate)) {
+    if (!isPlausibleBookingDate(input.bookingData.cBookDate)) {
         throw appError(
             "xx_blank_book_date",
             ERROR_CATEGORY.VALIDATION,
@@ -266,7 +266,7 @@ export async function updateBookingUsecase(
     // new bookings: an imported undated booking opened in UpdateBooking and
     // saved would keep its blank date, and a dated booking could be edited into
     // an undated one, so blank dates could still enter the store through a form.
-    if (!isValidISODate(input.booking.cBookDate)) {
+    if (!isPlausibleBookingDate(input.booking.cBookDate)) {
         throw appError(
             "xx_blank_book_date",
             ERROR_CATEGORY.VALIDATION,

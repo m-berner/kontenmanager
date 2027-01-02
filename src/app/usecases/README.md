@@ -423,7 +423,7 @@ AddBooking dialog submit
         │
         └─ addBookingUsecase(deps, payload)
             ├─ no active account → throw xx_no_active_account
-            ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
+            ├─ cBookDate not a valid ISO date, or before 1900 → throw xx_blank_book_date
             ├─ assertReferencesExist()                 [booking type or stock not in the
             │   database → throw xx_missing_record]
             ├─ assertAmountSide()                      [purchase as credit or sale as debit
@@ -459,7 +459,7 @@ AddBooking dialog submit
 
 ```
 updateBookingUsecase(deps, payload)
-    ├─ cBookDate not a valid ISO date → throw xx_blank_book_date
+    ├─ cBookDate not a valid ISO date, or before 1900 → throw xx_blank_book_date
     ├─ assertReferencesExist()                     [booking type or stock not in the
     │   database → throw xx_missing_record]
     ├─ assertAmountSide()                          [purchase as credit or sale as debit

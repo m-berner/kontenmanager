@@ -9,7 +9,7 @@ import type {Ref} from "vue";
 import {VALIDATION_CODES} from "@/domain/constants";
 import type {DomainValidationResult, ValidationCodeType, ValidationRuleType} from "@/domain/types";
 import {sanitizeExternalUrl} from "@/domain/utils/url";
-import {isValidISODate} from "@/domain/utils/utils";
+import {isPlausibleBookingDate} from "@/domain/utils/utils";
 import * as ValidationRules from "@/domain/validation/rules";
 
 /**
@@ -253,14 +253,14 @@ export function validateIBAN(iban: string): boolean {
 /**
  * Rules for a `type="date"` field bound to an ISO `YYYY-MM-DD` string.
  *
- * The second rule is the domain's `isValidISODate`, the same strict check
- * `validateBooking` runs on write. `new Date()` is not enough: it rolls
+ * The second rule is the domain's `isPlausibleBookingDate`, the same check the
+ * add and update usecases run. `new Date()` is not enough: it rolls
  * `2024-02-31` over to 2 March.
  */
 export function isoDateRules(msgArray: string[]): ValidationRuleType[] {
     return [
         regex(/^\d{4}-\d{2}-\d{2}$/, msgArray[0]),
-        createRule((v) => isValidISODate(v as string), msgArray[1])
+        createRule((v) => isPlausibleBookingDate(v as string), msgArray[1])
     ];
 }
 

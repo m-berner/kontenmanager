@@ -107,6 +107,21 @@ describe("usecases/bookings", () => {
         expect(runtime.clearStocksPages).toHaveBeenCalledTimes(1);
     });
 
+    it.each(["", "0024-06-01"])("add and update refuse the booking date %j", async (cBookDate) => {
+        const save = vi.fn().mockResolvedValue(7);
+        const deps = {
+            repositories: createRepositoriesPortMock({...existing(), bookings: {save}}),
+            records: createRecordsPortMock(),
+            runtime: createRuntimePortMock()
+        };
+        const booking = {...makeBookingDb({cID: 1}), cBookDate};
+        const {cID: _cID, ...bookingData} = booking;
+
+        await expect(addBookingUsecase(deps, {bookingData})).rejects.toMatchObject({code: "xx_blank_book_date"});
+        await expect(updateBookingUsecase(deps, {booking})).rejects.toMatchObject({code: "xx_blank_book_date"});
+        expect(save).not.toHaveBeenCalled();
+    });
+
     describe("the side of the amount", () => {
         const run = async (kind: "add" | "update", role: BookingTypeRoleType, amount: Partial<BookingDb>) => {
             const save = vi.fn().mockResolvedValue(7);
