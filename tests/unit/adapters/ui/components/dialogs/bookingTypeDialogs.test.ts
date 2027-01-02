@@ -54,7 +54,7 @@ async function setup(component: typeof AddBookingType | typeof UpdateBookingType
             // The id of the row last acted on. It belongs to a booking, not to a type.
             useRuntimeStore().activeId = RENT.cID;
             useRuntimeStore().dialogVisibility = true;
-            records.accounts.add(makeAccountDb({cID: 1}));
+            records.accounts.add(makeAccountDb({cID: 1, cWithDepot: true}));
             for (const type of types) records.bookingTypes.add({...type});
         }
     });

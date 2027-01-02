@@ -145,8 +145,11 @@ export interface ImportExportPort {
  * all four here so `toRecordsPort` passes it through.
  */
 export interface RecordsAccountsPort {
-    /** The currency lets `updateAccountUsecase` detect that it changed. */
-    items: Array<Pick<AccountDb, "cID"> & Partial<Pick<AccountDb, "cCurrency">>>;
+    /**
+     * The currency lets `updateAccountUsecase` detect that it changed; the depot option decides
+     * whether `deleteBookingTypeUsecase` protects the Buy/Sell/Dividend types.
+     */
+    items: Array<Pick<AccountDb, "cID"> & Partial<Pick<AccountDb, "cCurrency" | "cWithDepot">>>;
     add: (_account: AccountDb, _prepend?: boolean) => void;
     update: (_account: AccountDb) => void;
     remove: (_accountId: number) => void;

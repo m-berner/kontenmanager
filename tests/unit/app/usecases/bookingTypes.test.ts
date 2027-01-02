@@ -10,6 +10,7 @@ import {
     createRecordsPortMock,
     createRepositoriesPortMock,
     createRuntimePortMock,
+    makeAccountDb,
     makeBookingTypeDb
 } from "@test/usecases";
 
@@ -292,6 +293,35 @@ describe("usecases/bookingTypes", () => {
 
         expect(del).not.toHaveBeenCalled();
         expect(res).toEqual({status: "roleProtected"});
+    });
+
+    // The message of the refusal tells the user to switch the depot option off.
+    it.each([
+        [true, "roleProtected"],
+        [false, "deleted"]
+    ])("deleteBookingTypeUsecase with a role-carrying type and cWithDepot %s: %s", async (cWithDepot, status) => {
+        const del = vi.fn().mockResolvedValue(undefined);
+        const records = createRecordsPortMock();
+        records.accounts.items = [makeAccountDb({cID: 1, cWithDepot})];
+
+        const res = await deleteBookingTypeUsecase(
+            {
+                repositories: createRepositoriesPortMock({
+                    bookingTypes: {
+                        delete: del,
+                        findById: vi.fn().mockResolvedValue(
+                            {...makeBookingTypeDb({cID: 2, cName: "Kauf"}), cAccountNumberID: 1, cRole: "buy"}
+                        )
+                    }
+                }),
+                records,
+                runtime: createRuntimePortMock()
+            },
+            {bookingTypeId: 2, canDelete: () => true}
+        );
+
+        expect(res).toEqual({status});
+        expect(del).toHaveBeenCalledTimes(status === "deleted" ? 1 : 0);
     });
 
     it("deleteBookingTypeUsecase deletes an 'other'-role type", async () => {

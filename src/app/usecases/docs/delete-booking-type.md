@@ -79,12 +79,14 @@ const canDeleteBookingType = (bookingTypeId: number): boolean =>
 1. **`canDelete` check** — the caller-supplied predicate above: a type still referenced
    by any existing booking cannot be deleted. Returns `{status: "not_allowed"}` without
    touching anything.
-2. **Role-protection check** — a Buy/Sell/Dividend-role type is refused even if
-   `canDelete` passed, i.e. even with zero bookings referencing it yet:
+2. **Role-protection check** — while the account has the depot option, a
+   Buy/Sell/Dividend-role type is refused even if `canDelete` passed, i.e. even with zero
+   bookings referencing it yet:
    ```ts
    const bookingType = await deps.repositories.bookingTypes.findById(input.bookingTypeId);
    if (bookingType && bookingType.cRole !== BOOKING_TYPE_ROLE.OTHER) {
-       return {status: "roleProtected"};
+       const account = deps.records.accounts.items.find((a) => a.cID === bookingType.cAccountNumberID);
+       if (account?.cWithDepot !== false) return {status: "roleProtected"};
    }
    ```
    This exists because a brand-new depot account is in *exactly* that state — its Buy
@@ -98,6 +100,8 @@ const canDeleteBookingType = (bookingTypeId: number): boolean =>
    no role control, so a manually re-created type is always `other`; the only way back is
    toggling `withDepot` off and on again to re-run `createDefaultBookingTypes`. This
    guard closes that hole at the source instead of relying on a hidden recovery path.
+   With the depot option off, the type can be deleted, as the refusal message says;
+   switching the option on again creates the missing types.
 
    `canDelete` is checked *first*: "bookings are assigned" is the more specific,
    actionable answer when both conditions happen to apply.

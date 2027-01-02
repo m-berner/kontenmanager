@@ -88,13 +88,16 @@ export async function deleteBookingTypeUsecase(
     //
     // Without its Buy type an account cannot record a purchase: BookingForm hides the stock picker and
     // the count field. And the user could not repair it, because the add dialog has no role control
-    // and only creates `other` types.
+    // and only creates `other` types. With the depot option off, nothing needs the type, and
+    // switching it on again creates the missing ones (`createDefaultBookingTypes`). An account that
+    // is not found counts as depot-enabled.
     //
     // `canDelete` is checked first: "bookings are assigned" is the more specific answer when both
     // apply.
     const bookingType = await deps.repositories.bookingTypes.findById(input.bookingTypeId);
     if (bookingType && bookingType.cRole !== BOOKING_TYPE_ROLE.OTHER) {
-        return {status: "roleProtected"};
+        const account = deps.records.accounts.items.find((a) => a.cID === bookingType.cAccountNumberID);
+        if (account?.cWithDepot !== false) return {status: "roleProtected"};
     }
 
     await deps.repositories.bookingTypes.delete(input.bookingTypeId);

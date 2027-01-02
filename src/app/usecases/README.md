@@ -574,7 +574,7 @@ Buy/Sell/Dividend types seeded automatically (§2.1, §2.2).
 `BookingTypeForm` has no role control — every added type is created with `cRole: "other"`. The
 only way an account gets a `buy`/`sell`/`dividend`-role type is the default set seeded by
 `createDefaultBookingTypes` (§2.1, §2.2); there is no dialog to promote a custom type to one of
-those roles (which is why such a type cannot be deleted; see `deleteBookingTypeUsecase` in `usecases/bookingTypes.ts`).
+those roles (which is why a depot account's cannot be deleted; see `deleteBookingTypeUsecase` in `usecases/bookingTypes.ts`).
 
 **Processing:**
 
@@ -622,7 +622,8 @@ The role check reads from the repository rather than `records.bookingTypes.items
 the **active** account's types; filtering it by account id would look account-agnostic while being correct only
 when that account happens to be active.
 
-Delete refuses a type that bookings still reference (`not_allowed`) and a Buy/Sell/Dividend type (`roleProtected`).
+Delete refuses a type that bookings still reference (`not_allowed`) and, while the account has the depot option, a
+Buy/Sell/Dividend type (`roleProtected`).
 
 Both dialogs are reached from the header bar, which gates them on
 `records.hasActiveAccount` **before** the "this account has no booking types" check. Booking types are account-scoped,
