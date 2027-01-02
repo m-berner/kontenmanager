@@ -187,7 +187,7 @@
         "total": "Sum"
       },
       "updateAccount": {
-        "title": "Update bank account",
+        "title": "Edit bank account",
         "messages": {
           "success": "Successfully updated the account"
         }
@@ -199,7 +199,7 @@
         }
       },
       "updateBookingType": {
-        "title": "Update booking type",
+        "title": "Edit booking type",
         "bookingTypeLabel": "Booking type",
         "messages": {
           "success": "Booking type updated",
@@ -352,11 +352,11 @@
       "company": "Stock companies",
       "updateQuote": "Update quotes",
       "addBookingType": "Add booking type",
-      "deleteBookingType": "Remove booking type",
-      "updateBookingType": "Update booking type",
+      "deleteBookingType": "Delete booking type",
+      "updateBookingType": "Edit booking type",
       "addAccount": "Add bank account",
       "updateAccount": "Edit bank account",
-      "deleteAccount": "Remove bank account",
+      "deleteAccount": "Delete bank account",
       "addStock": "Add stock company",
       "fadeInStock": "Show company",
       "addBooking": "Add booking",
@@ -424,7 +424,7 @@
           "delete": "Delete company",
           "dividend": "Dividend overview",
           "winLoss": "Gain/loss overview",
-          "update": "Update company",
+          "update": "Edit company",
           "link": "Open external link"
         },
         "noDataText": "No entries found. Import a database or create new entries manually.",

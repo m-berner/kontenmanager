@@ -187,7 +187,7 @@
         "total": "Summe"
       },
       "updateAccount": {
-        "title": "Bankkonto aktualisieren",
+        "title": "Bankkonto bearbeiten",
         "messages": {
           "success": "Das Konto wurde erfolgreich aktualisiert"
         }
@@ -199,7 +199,7 @@
         }
       },
       "updateBookingType": {
-        "title": "Buchungstyp aktualisieren",
+        "title": "Buchungstyp bearbeiten",
         "bookingTypeLabel": "Buchungstyp",
         "messages": {
           "success": "Buchungstyp wurde aktualisiert",
@@ -414,11 +414,11 @@
       "company": "Aktien-Unternehmen",
       "updateQuote": "Kurse aktualisieren",
       "addBookingType": "Buchungstyp hinzufügen",
-      "deleteBookingType": "Buchungstyp entfernen",
-      "updateBookingType": "Buchungstyp aktualisieren",
+      "deleteBookingType": "Buchungstyp löschen",
+      "updateBookingType": "Buchungstyp bearbeiten",
       "addAccount": "Bankkonto hinzufügen",
       "updateAccount": "Bankkonto bearbeiten",
-      "deleteAccount": "Bankkonto entfernen",
+      "deleteAccount": "Bankkonto löschen",
       "addStock": "Aktien-Unternehmen hinzufügen",
       "fadeInStock": "Unternehmen einblenden",
       "addBooking": "Buchung hinzufügen",
@@ -486,7 +486,7 @@
           "delete": "Unternehmen löschen",
           "dividend": "Dividendenübersicht",
           "winLoss": "Gewinn/Verlust-Übersicht",
-          "update": "Unternehmen aktualisieren",
+          "update": "Unternehmen bearbeiten",
           "link": "Externen Link öffnen"
         },
         "noDataText": "Keine Einträge gefunden. Importieren Sie eine Datenbank oder legen Sie manuell neue Einträge an.",

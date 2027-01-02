@@ -150,7 +150,7 @@ sequenceDiagram
     participant St as bookingTypes store
     participant RT as runtime store
 
-    U->>HB: click "Update Booking Type"
+    U->>HB: click "Edit Booking Type"
     HB->>DP: setTeleport(updateBookingType)
     DP->>UB: mount <updateBookingType>
     U->>BF: select an existing type

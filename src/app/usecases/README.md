@@ -327,7 +327,7 @@ the first match of a role is ever resolved (§4).
 
 **User actions:**
 
-1. Clicks **Remove bank account** in HeaderBar
+1. Clicks **Delete bank account** in HeaderBar
 2. Confirms deletion in the confirmation dialog
 
 **Processing:**
