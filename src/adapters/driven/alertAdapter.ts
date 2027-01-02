@@ -130,7 +130,9 @@ export function createAlertAdapter() {
      */
     function pruneRecentMessages(now: number): void {
         for (const [trackedKey, timestamp] of recentMessages) {
-            if (now - timestamp >= ALERT_INFO.MAX_MESSAGE_AGE_MS) {
+            // A time in the future means the clock was set back. Kept, the entry would block its
+            // message until the clock has caught up.
+            if (timestamp > now || now - timestamp >= ALERT_INFO.MAX_MESSAGE_AGE_MS) {
                 recentMessages.delete(trackedKey);
             }
         }

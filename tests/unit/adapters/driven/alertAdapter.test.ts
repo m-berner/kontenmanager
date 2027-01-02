@@ -223,6 +223,17 @@ describe("AlertAdapter", () => {
         expect(sink.info).toHaveBeenCalledWith("Title", "Unknown error", 4000);
     });
 
+    it("shows a repeated message again after the clock was set back", async () => {
+        vi.useFakeTimers();
+        adapter.configureAlertSink(sinkFactory);
+        await adapter.feedbackError("Title", "failed", {});
+
+        vi.setSystemTime(Date.now() - 3_600_000);
+        await adapter.feedbackError("Title", "failed", {});
+
+        expect(sink.error).toHaveBeenCalledTimes(2);
+    });
+
     it("forwards feedbackWarning to the sink", async () => {
         adapter.configureAlertSink(sinkFactory);
         expect(await adapter.feedbackWarning("Title", "careful", {duration: 7})).toBe(2);

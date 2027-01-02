@@ -205,11 +205,15 @@ export const useRuntimeStore = defineStore("runtime", function () {
         for (const id of stockIds) loadedStocksAt.value.set(id, now);
     }
 
-    /** Returns whether a stock's quote was loaded no longer than `maxAgeMs` ago. */
+    /**
+     * Returns whether a stock's quote was loaded no longer than `maxAgeMs` ago. A load time in the
+     * future does not count: the clock was set back, so the real age is unknown.
+     */
     function isStockFresh(stockId: number, maxAgeMs: number): boolean {
         const ts = loadedStocksAt.value.get(stockId);
         if (ts === undefined) return false;
-        return Date.now() - ts <= maxAgeMs;
+        const age = Date.now() - ts;
+        return age >= 0 && age <= maxAgeMs;
     }
 
     /**

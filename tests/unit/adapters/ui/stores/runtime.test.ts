@@ -111,6 +111,10 @@ describe("Runtime Store", () => {
         // Make it stale
         runtime.loadedStocksAt.set(1, Date.now() - 120_000);
         expect(runtime.isStockFresh(1, 60_000)).toBe(false);
+
+        // The clock was set back since the load.
+        runtime.loadedStocksAt.set(1, Date.now() + 3_600_000);
+        expect(runtime.isStockFresh(1, 60_000)).toBe(false);
     });
 
     it("claimStocks + isStockClaimCurrent should identify the latest fetch per stock", () => {

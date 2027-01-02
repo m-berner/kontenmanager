@@ -16,6 +16,12 @@ const DEFAULT_TTL = CACHE_POLICY.DEFAULT_HTTP_TTL_MS;
  */
 const cache = new Map<string, { data: string; timestamp: number; ttl: number }>();
 
+/** A negative age counts as expired: the clock was set back, so the real age is unknown. */
+function isOlderThan(timestamp: number, ttl: number): boolean {
+    const age = Date.now() - timestamp;
+    return age < 0 || age > ttl;
+}
+
 /** Removes all entries from the cache. */
 export function clearCache(): void {
     cache.clear();
@@ -36,8 +42,7 @@ export function getCache(key: string, ttl: number = DEFAULT_TTL): string | null 
     // so a reader with the long default never serves a quote past the short
     // TTL its writer intended.
     const effectiveTtl = Math.min(entry.ttl, ttl);
-    const isExpired = Date.now() - entry.timestamp > effectiveTtl;
-    if (isExpired) {
+    if (isOlderThan(entry.timestamp, effectiveTtl)) {
         cache.delete(key);
         return null;
     }
@@ -77,9 +82,8 @@ export function setCache(key: string, data: string, ttl: number = DEFAULT_TTL): 
  * Called automatically by `setCache` when the cache exceeds the cap.
  */
 function cleanupCache(): void {
-    const now = Date.now();
     for (const [key, entry] of cache.entries()) {
-        if (now - entry.timestamp > entry.ttl) {
+        if (isOlderThan(entry.timestamp, entry.ttl)) {
             cache.delete(key);
         }
     }

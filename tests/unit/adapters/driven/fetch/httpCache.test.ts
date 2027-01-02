@@ -36,6 +36,14 @@ describe("adapters/driven/fetch/httpCache", () => {
         expect(getCache("key", 1000)).toBeNull();
     });
 
+    it("expires an entry from the future, which a clock that was set back leaves behind", () => {
+        vi.useFakeTimers();
+        setCache("key", "value");
+
+        vi.setSystemTime(Date.now() - 3_600_000);
+        expect(getCache("key", 1000)).toBeNull();
+    });
+
     // getCache used to honor ONLY the reader's TTL, so the same cached body had
     // different expiry semantics depending on who looked it up: quote endpoints
     // write with the short QUOTE_TTL_MS, but fetchWithCache's default is the much
