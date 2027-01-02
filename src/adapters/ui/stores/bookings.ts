@@ -195,7 +195,7 @@ export const useBookingsStore = defineStore("bookings", function () {
      *
      * @param ident - The stock ID.
      * @param bookingTypes - The account's own booking types (to resolve the Dividend id).
-     * @returns A list of dividend entries containing id, year (ex-date), and sum (credit).
+     * @returns A list of dividend entries containing id, exDate, and sum (credit minus debit).
      */
     const dividendsByStockId = computed(() => (ident: number, bookingTypes: BookingTypeDb[]) => {
         return getDividendBookingsByStockId(items.value, ident, bookingTypes);

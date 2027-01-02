@@ -102,6 +102,15 @@ describe("ShowDividend", () => {
         expect(rows()).toHaveLength(2);
         expect(rows()).toEqual(expect.arrayContaining([["May 17, 2024", "$50.00"], ["", "$25.00"]]));
     });
+
+    it("shows a dividend the bank took back as a negative amount", async () => {
+        await setup(ShowDividend as typeof ShowWinLoss, [
+            {cStockID: STOCK, cBookingTypeID: DIVIDEND, cCount: 10, cDebit: 50, cExDate: "2024-05-17"}
+        ]);
+
+        expect(rows()).toEqual([["May 17, 2024", "-$50.00"]]);
+        expect(wrapper.find("td.color-red").text()).toBe("-$50.00");
+    });
 });
 
 describe("ShowAccounting", () => {

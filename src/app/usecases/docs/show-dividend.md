@@ -70,7 +70,7 @@ export function getDividendBookingsByStockId(
     const dividendTypeId = resolveTypeIdByRole(bookingTypes, BOOKING_TYPE_ROLE.DIVIDEND);
     return bookings
         .filter((entry) => entry.cStockID === stockId && entry.cBookingTypeID === dividendTypeId)
-        .map((entry) => ({id: entry.cID, exDate: entry.cExDate, sum: entry.cCredit}));
+        .map((entry) => ({id: entry.cID, exDate: entry.cExDate, sum: entry.cCredit - entry.cDebit}));
 }
 ```
 
@@ -80,7 +80,8 @@ the account's booking type whose `cRole` is `DIVIDEND` — never by name and nev
 fixed id. This is what makes the dialog keep working correctly after a type named
 "Dividend" is renamed (e.g. to "Dividende") through [Edit Booking Type](edit-booking-type.md):
 the role, not the label, is what every calculation in this app keys off. Each result row
-carries the booking's `cExDate` (labeled "Ex-date"/"Ex-Tag" in the table) and `cCredit` as the dividend amount received.
+carries the booking's `cExDate` (labeled "Ex-date"/"Ex-Tag" in the table) and credit
+minus debit as the amount: a dividend the bank took back is negative and shown in red.
 
 ### 4. Rendering — a defensive guard around a genuinely throwing formatter
 

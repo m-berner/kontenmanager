@@ -965,7 +965,7 @@ ShowDividend dialog opens (dialogOk: false — read-only, no OK button)
         ├─ Resolves the account's dividend type by cRole — not by name or a fixed id,
         │   so a renamed "Dividend" label still resolves correctly
         ├─ Filters bookings for that type linked to the stock
-        └─ Renders one row per dividend booking: ex-date + amount (cCredit)
+        └─ Renders one row per dividend booking: ex-date + amount (cCredit - cDebit)
 ```
 
 No total and no yield calculation exist in this dialog — `docs/show-dividend.md` §5

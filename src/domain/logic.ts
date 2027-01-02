@@ -217,7 +217,8 @@ export function calculatePortfolioByStockId(
  * @param bookings - Array of bookings.
  * @param stockId - ID of the stock.
  * @param bookingTypes - The account's own booking types (to resolve which id is "Dividend").
- * @returns A list of dividend entries containing id, exDate, and sum (credit).
+ * @returns A list of dividend entries containing id, exDate, and sum (credit minus debit, so a
+ *   dividend the bank took back is negative).
  */
 export function getDividendBookingsByStockId(
     bookings: BookingDb[],
@@ -232,7 +233,7 @@ export function getDividendBookingsByStockId(
                 entry.cBookingTypeID === dividendTypeId
         )
         // Carries the booking's full cExDate; its column is labeled "Ex-date"/"Ex-Tag".
-        .map((entry) => ({id: entry.cID, exDate: entry.cExDate, sum: entry.cCredit}));
+        .map((entry) => ({id: entry.cID, exDate: entry.cExDate, sum: entry.cCredit - entry.cDebit}));
 }
 
 /**

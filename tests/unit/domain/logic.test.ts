@@ -273,8 +273,10 @@ describe("DomainLogic", () => {
 
         it("returns dividend bookings for a stock using cRole, not a fixed literal id", () => {
             const bookings: Partial<BookingDb>[] = [
-                {cID: 900, cStockID: 5, cBookingTypeID: 43, cExDate: "2024-03-01", cCredit: 12.5},
-                {cID: 901, cStockID: 5, cBookingTypeID: 41, cExDate: "2024-04-01", cCredit: 0}
+                {cID: 900, cStockID: 5, cBookingTypeID: 43, cExDate: "2024-03-01", cCredit: 12.5, cDebit: 0},
+                {cID: 901, cStockID: 5, cBookingTypeID: 41, cExDate: "2024-04-01", cCredit: 0, cDebit: 0},
+                // The bank took the dividend back.
+                {cID: 902, cStockID: 5, cBookingTypeID: 43, cExDate: "2024-03-01", cCredit: 0, cDebit: 12.5}
             ];
 
             expect(
@@ -282,7 +284,10 @@ describe("DomainLogic", () => {
                 // Field is named `exDate`, not `year`: it carries the booking's
                 // full cExDate, and the column rendering it is labeled
                 // "Ex-date"/"Ex-Tag".
-            ).toEqual([{id: 900, exDate: "2024-03-01", sum: 12.5}]);
+            ).toEqual([
+                {id: 900, exDate: "2024-03-01", sum: 12.5},
+                {id: 902, exDate: "2024-03-01", sum: -12.5}
+            ]);
         });
     });
 

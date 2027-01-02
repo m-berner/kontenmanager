@@ -58,7 +58,7 @@ log("COMPONENTS DIALOGS ShowDividend: setup");
                   {{ d(utcDate(item.exDate), "short") }}
                 </template>
               </td>
-              <td>{{ n(item.sum, "currency") }}</td>
+              <td :class="{'color-red': item.sum < 0}">{{ n(item.sum, "currency") }}</td>
             </tr>
           </template>
         </v-data-table>
