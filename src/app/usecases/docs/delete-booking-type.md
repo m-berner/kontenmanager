@@ -149,7 +149,8 @@ sequenceDiagram
     DB2->>DB2: check bookingTypeId present
     DB2->>UC: deleteBookingTypeUsecase({bookingTypeId, canDelete})
     UC->>UC: canDelete(id)? (no bookings reference it)
-    UC->>UC: findById → cRole !== OTHER?
+    UC->>Repo: bookingTypes.findById(id)
+    UC->>UC: cRole !== OTHER and the account has the depot option? → roleProtected
     alt not_allowed or roleProtected
         UC-->>DB2: {status}
         DB2->>U: matching info toast

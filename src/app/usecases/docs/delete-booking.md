@@ -163,6 +163,10 @@ sequenceDiagram
     AA-->>UM: true (confirmed)
     UM->>UC: removeBookingUsecase({bookingId})
     UC->>Repo: bookings.findById + findByStock (oversell guard)
+    opt company hidden, but holds shares without this booking
+        UC->>Repo: stocks.save({...stock, cFadeOut: 0})
+        UC->>PA: records.stocks.update(shown stock)
+    end
     UC->>Repo: bookings.delete(bookingId)
     Repo->>DB: delete(record)
     UC->>PA: records.bookings.remove(bookingId)

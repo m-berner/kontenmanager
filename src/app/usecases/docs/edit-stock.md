@@ -174,6 +174,7 @@ sequenceDiagram
     US->>FM: mapStockFormToDb(accountId)
     FM-->>US: StockDb (with cID)
     US->>UC: updateStockUsecase({stock})
+    UC->>UC: cFadeOut = 1 and shares held? → throw xx_hide_held_stock
     UC->>UC: resetDatesOnIsinChange(stocks.items, stock) — ISIN changed? reset dates + cAskDates
     UC->>Repo: stocks.save(stock)
     Repo->>Repo: validateStock(data)

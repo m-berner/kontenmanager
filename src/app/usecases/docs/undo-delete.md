@@ -66,6 +66,9 @@ between the records (booking → stock, booking type, account) intact without re
 them. A ConstraintError from IndexedDB is mapped to `xx_undo_conflict`; any other database
 error passes through unchanged.
 
+Once its checks have passed, `restoreBookingUsecase` first shows a hidden company again if
+it holds shares with the restored booking, as in [Add Booking](add-booking.md) §6, step 6.
+
 After the write:
 
 - **Booking, stock:** added to the store only when its account is the active one (the store
@@ -102,6 +105,9 @@ sequenceDiagram
         US-->>SB: restore (offer cleared)
         SB->>UC: restoreBookingUsecase({booking})
         UC->>DB: checks (id free, type and stock exist, no new oversell)
+        opt company hidden, but holds shares with this booking
+            UC->>DB: stocks.save({...stock, cFadeOut: 0}) — also updated in the stocks store
+        end
         UC->>DB: atomicImport([add booking])
         UC->>St: add(booking) if its account is active
     else timeout, new delete, or import

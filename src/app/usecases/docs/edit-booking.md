@@ -184,6 +184,10 @@ sequenceDiagram
     UC->>UC: guard: valid date
     UC->>Repo: bookingTypes.findById + stocks.findById (references exist, amount side)
     UC->>Repo: bookings.findById + findByStock (oversell guard)
+    opt company hidden, but holds shares after this write
+        UC->>Repo: stocks.save({...stock, cFadeOut: 0})
+        UC->>PA: records.stocks.update(shown stock)
+    end
     UC->>Repo: bookings.save(booking)
     Repo->>Repo: validateBooking(data)
     Repo->>DB: put(record)

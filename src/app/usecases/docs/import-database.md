@@ -318,7 +318,7 @@ sequenceDiagram
     UC->>UC: setActiveAccountIdPersisted(activeId)
     UC->>Plan: buildModernImportPlan({backup, activeId, normalized})
     UC->>DB: atomicImport(descriptors) — clear + re-add all 4 stores
-    UC->>UC: records.init(plan.initData) + applySettings + resetTeleport + clearStocksPages
+    UC->>UC: records.init(plan.initData) + applySettings + resetTeleport + clearStocksPages + clearHttpCache
     alt success
         UC->>IC: onImported(counts)
         IC->>U: success toast — dialog closes
