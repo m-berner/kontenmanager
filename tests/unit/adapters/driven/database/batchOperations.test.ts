@@ -129,6 +129,40 @@ describe("BatchOperationService", () => {
             expect(storeMock.clear).toHaveBeenCalled();
         });
 
+        it("keeps the order of several operations on one store", async () => {
+            const builder = service.createBuilder();
+            builder
+                .clear(INDEXED_DB.STORE.ACCOUNTS.NAME)
+                .insert(INDEXED_DB.STORE.ACCOUNTS.NAME, {id: 1})
+                .update(INDEXED_DB.STORE.ACCOUNTS.NAME, {id: 1, name: "New"});
+
+            await builder.execute();
+
+            expect(storeMock.put).toHaveBeenCalledWith({id: 1, name: "New"});
+            const order = [storeMock.clear, storeMock.add, storeMock.put]
+                .map((fn) => vi.mocked(fn).mock.invocationCallOrder[0]);
+            expect(order).toEqual([...order].sort((a, b) => a - b));
+            expect(builder.getOperationCount()).toBe(0);
+        });
+
+        it.each([["", false], [" after a reset", true]])(
+            "leaves an operation queued%s while it executes for the next run",
+            async (_label, withReset) => {
+                const builder = service.createBuilder();
+                builder.insert(INDEXED_DB.STORE.ACCOUNTS.NAME, {id: 1});
+
+                const running = builder.execute();
+                if (withReset) builder.reset();
+                builder.insert(INDEXED_DB.STORE.ACCOUNTS.NAME, {id: 2});
+                await running;
+
+                expect(vi.mocked(storeMock.add).mock.calls).toEqual([[{id: 1}]]);
+                expect(builder.getOperationCount()).toBe(1);
+                await builder.execute();
+                expect(vi.mocked(storeMock.add).mock.calls).toEqual([[{id: 1}], [{id: 2}]]);
+            }
+        );
+
         it("should reset operations", () => {
             const builder = service.createBuilder();
             builder.insert(INDEXED_DB.STORE.ACCOUNTS.NAME, {});

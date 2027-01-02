@@ -6,7 +6,8 @@
 
 import {describe, expect, it, vi} from "vitest";
 import {useExportDatabaseDialogController} from "@/adapters/ui/composables/useExportDialog";
-import {INDEXED_DB} from "@/domain/constants";
+import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
 import {localIsoDate} from "@/domain/utils/utils";
 import {makeAccountDb, makeBookingDb, makeBookingTypeDb, makeStockDb} from "@test/usecases";
 
@@ -116,6 +117,33 @@ describe("useExportDatabaseDialogController", () => {
     });
 
     // The backup reminder reads this time; a cancelled export is no backup.
+    it("run() takes a confirmation that is already open as a no, and writes nothing", async () => {
+        const {controller, services, writeBufferToFile, recordExport} = makeController({
+            stringifyResult: "x".repeat(11_000_000)
+        });
+        services.alertAdapter.feedbackConfirm.mockRejectedValue(
+            appError(ERROR_DEFINITIONS.STORES.ALERTS.A.CODE, ERROR_CATEGORY.STORE, true)
+        );
+
+        await controller.run();
+
+        expect(writeBufferToFile).not.toHaveBeenCalled();
+        expect(recordExport).not.toHaveBeenCalled();
+    });
+
+    it("run() fails when the confirmation could not be shown at all", async () => {
+        const {controller, services, writeBufferToFile} = makeController({
+            stringifyResult: "x".repeat(11_000_000)
+        });
+        const unavailable = appError(
+            ERROR_DEFINITIONS.STORES.ALERTS.SINK_UNAVAILABLE.CODE, ERROR_CATEGORY.STORE, false
+        );
+        services.alertAdapter.feedbackConfirm.mockRejectedValue(unavailable);
+
+        await expect(controller.run()).rejects.toBe(unavailable);
+        expect(writeBufferToFile).not.toHaveBeenCalled();
+    });
+
     it("run() records the export time after a completed export, not after a cancelled one", async () => {
         const done = makeController();
         await done.controller.run();

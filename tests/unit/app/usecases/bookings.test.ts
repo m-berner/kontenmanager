@@ -377,6 +377,30 @@ describe("usecases/bookings", () => {
                 expect(records.stocks.update).toHaveBeenCalledWith(expect.objectContaining({cID: 5, cFadeOut: 0}));
             });
 
+            it("is shown again when its sale is moved to another company", async () => {
+                const buyOther = {...buy10, cID: 12, cStockID: 6};
+                const {deps: d} = deps({5: [buy10, sell10], 6: [buyOther]}, sell10);
+                d.repositories.stocks.findById = vi.fn(async (cID: number) => makeStockDb({cID, cFadeOut: cID === 5 ? 1 : 0}));
+                const saveStock = vi.fn().mockResolvedValue(5);
+                d.repositories.stocks.save = saveStock;
+
+                await updateBookingUsecase(d, {booking: {...sell10, cStockID: 6}});
+
+                expect(saveStock.mock.calls.map(([stock]) => [stock.cID, stock.cFadeOut])).toEqual([[5, 0]]);
+            });
+
+            it("is not touched by a booking that is refused", async () => {
+                const {deps: d} = deps({5: [buy10]});
+                const saveStock = vi.fn();
+                d.repositories.stocks.findById = vi.fn(async (cID: number) => makeStockDb({cID, cFadeOut: 1}));
+                d.repositories.stocks.save = saveStock;
+
+                // Dated before the buy, so it is refused although shares would be left.
+                const early = {...newSell, cCount: 5, cBookDate: "2023-12-31"};
+                await expect(addBookingUsecase(d, {bookingData: early})).rejects.toMatchObject({code: "xx_oversold_sale"});
+                expect(saveStock).not.toHaveBeenCalled();
+            });
+
             it("stays hidden when no shares are left", async () => {
                 const {saveStock} = await run((d) => addBookingUsecase(d, {bookingData: newSell}), [buy10]);
                 expect(saveStock).not.toHaveBeenCalled();
@@ -523,6 +547,16 @@ describe("usecases/bookings", () => {
             ]);
             expect(records.bookings.add).toHaveBeenCalledWith(sell10, true);
             expect(runtime.clearStocksPages).toHaveBeenCalled();
+        });
+
+        it("shows a hidden company again when a purchase is restored", async () => {
+            const {deps, records} = setup();
+            deps.repositories.stocks.findById = vi.fn().mockResolvedValue(makeStockDb({cID: 5, cFadeOut: 1}));
+
+            await restoreBookingUsecase(deps, {booking: buy10});
+
+            expect(deps.repositories.stocks.save).toHaveBeenCalledWith(expect.objectContaining({cID: 5, cFadeOut: 0}));
+            expect(records.stocks.update).toHaveBeenCalledWith(expect.objectContaining({cID: 5, cFadeOut: 0}));
         });
 
         it("restores into the database only when the booking's account is not the active one", async () => {

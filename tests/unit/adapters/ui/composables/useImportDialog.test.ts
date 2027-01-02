@@ -7,7 +7,9 @@
 import {describe, expect, it, vi} from "vitest";
 import {useImportDatabaseDialogController} from "@/adapters/ui/composables/useImportDialog";
 import type {RecordsLike} from "@/app/usecases/portAdapters";
-import {INDEXED_DB} from "@/domain/constants";
+import {ERROR_CATEGORY, INDEXED_DB} from "@/domain/constants";
+import {appError, ERROR_DEFINITIONS} from "@/domain/errors";
+import {ENCRYPTED_BACKUP_FORMAT} from "@/domain/importExport/encryptedBackup";
 import {makeAccountDb} from "@test/usecases";
 
 function makeRecords(overrides: Partial<RecordsLike> = {}): RecordsLike {
@@ -201,6 +203,37 @@ describe("useImportDatabaseDialogController", () => {
             expect(controller.isFileSelected.value).toBe(false);
         });
 
+        it("asks for the password of the file chosen last, not of one still being read", async () => {
+            const {controller} = makeController();
+            const encrypted = makeFile("encrypted.json", "{}");
+            let finishReading = (_text: string): void => undefined;
+            vi.spyOn(encrypted, "slice").mockReturnValue({
+                text: () => new Promise<string>((resolve) => {
+                    finishReading = resolve;
+                })
+            } as unknown as Blob);
+
+            const first = controller.onChange(encrypted);
+            await controller.onChange(makeFile("plain.json", "{}"));
+            finishReading(`{"format":"${ENCRYPTED_BACKUP_FORMAT}"}`);
+            await first;
+
+            expect(controller.isEncrypted.value).toBe(false);
+        });
+
+        it("still accepts a file whose start cannot be read, and leaves the error to the import", async () => {
+            const {controller} = makeController();
+            const file = makeFile("backup.json", "{}");
+            vi.spyOn(file, "slice").mockReturnValue({
+                text: () => Promise.reject(new Error("unreadable"))
+            } as unknown as Blob);
+
+            await controller.onChange(file);
+
+            expect(controller.isFileSelected.value).toBe(true);
+            expect(controller.isEncrypted.value).toBe(false);
+        });
+
         it("resetFileInput clears file state and bumps the input key so the <input> remounts", () => {
             const {controller} = makeController();
             const keyBefore = controller.fileInputKey.value;
@@ -320,6 +353,32 @@ describe("useImportDatabaseDialogController", () => {
             await controller.runImport();
 
             expect(services.databaseAdapter.atomicImport).not.toHaveBeenCalled();
+        });
+
+        it("takes a confirmation that is already open as a no", async () => {
+            const {controller, services} = makeController();
+            services.alertAdapter.feedbackConfirm.mockRejectedValue(
+                appError(ERROR_DEFINITIONS.STORES.ALERTS.A.CODE, ERROR_CATEGORY.STORE, true)
+            );
+            await controller.onChange(makeFile("backup.json", "{}"));
+
+            await controller.runImport();
+
+            expect(services.databaseAdapter.atomicImport).not.toHaveBeenCalled();
+            expect(services.alertAdapter.feedbackError).not.toHaveBeenCalled();
+        });
+
+        it("reports a confirmation that could not be shown, and imports nothing", async () => {
+            const {controller, services} = makeController();
+            services.alertAdapter.feedbackConfirm.mockRejectedValue(
+                appError(ERROR_DEFINITIONS.STORES.ALERTS.SINK_UNAVAILABLE.CODE, ERROR_CATEGORY.STORE, false)
+            );
+            await controller.onChange(makeFile("backup.json", "{}"));
+
+            await controller.runImport();
+
+            expect(services.databaseAdapter.atomicImport).not.toHaveBeenCalled();
+            expect(services.alertAdapter.feedbackError).toHaveBeenCalledTimes(1);
         });
 
         it("rolls back to the pre-import snapshot when atomicImport fails", async () => {

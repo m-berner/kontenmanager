@@ -139,6 +139,36 @@ describe("useHeaderBarActions", () => {
             }
         );
 
+        it.each(["deleteAccountConfirmation", "addBookingType", "addBooking"])(
+            "%s opens its dialog once an account is active",
+            async (id) => {
+                useRecordsStore().accounts.add(makeAccountDb({cID: 1}));
+                useSettingsStore().activeAccountId = 1;
+                const {onIconClick} = useHeaderBarActions(t);
+
+                await onIconClick(clickEventFor(id));
+
+                expect(feedbackInfo).not.toHaveBeenCalled();
+                expect(useRuntimeStore().dialogName).toBe(id);
+            }
+        );
+
+        it("deleteBookingType needs a booking type, and opens its dialog once there is one", async () => {
+            const records = useRecordsStore();
+            const runtime = useRuntimeStore();
+            records.accounts.add(makeAccountDb({cID: 1}));
+            useSettingsStore().activeAccountId = 1;
+            const {onIconClick} = useHeaderBarActions(t);
+
+            await onIconClick(clickEventFor("deleteBookingType"));
+            expect(feedbackInfo).toHaveBeenCalledWith("views.headerBar.infoTitle", "views.headerBar.messages.noBookingType");
+            expect(runtime.dialogName).toBeUndefined();
+
+            records.bookingTypes.add(makeBookingTypeDb({cID: 1}));
+            await onIconClick(clickEventFor("deleteBookingType"));
+            expect(runtime.dialogName).toBe("deleteBookingType");
+        });
+
         it("rejects a dangling active id pointing at an account that no longer exists", async () => {
             const records = useRecordsStore();
             const runtime = useRuntimeStore();

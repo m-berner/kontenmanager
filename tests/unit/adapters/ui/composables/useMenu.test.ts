@@ -146,6 +146,36 @@ describe("useMenuAction", () => {
         expect(runtime.dialogVisibility).toBe(true);
     });
 
+    it.each([["updateStock", true], ["showDividend", false]] as const)(
+        "executeAction opens %s for the clicked stock (with an OK button: %s)",
+        async (action, hasOk) => {
+            const runtime = useRuntimeStore();
+            const {executeAction} = useMenuAction((k) => k);
+
+            await executeAction(action, 42);
+
+            expect(runtime.activeId).toBe(42);
+            expect(runtime.dialogName).toBe(action);
+            expect(runtime.dialogOk).toBe(hasOk);
+        }
+    );
+
+    it("deleteStock deletes nothing when a booking was added while the confirmation was open", async () => {
+        const records = useRecordsStore();
+        records.stocks.add(makeStockDb({cID: 5}));
+        feedbackConfirm.mockImplementationOnce(async () => {
+            records.bookings.add(makeBookingDb({cID: 1, cStockID: 5}));
+            return true;
+        });
+        const {executeAction} = useMenuAction((k) => k);
+
+        await executeAction("deleteStock", 5);
+
+        expect(stocksDelete).not.toHaveBeenCalled();
+        expect(records.stocks.getById(5)).toBeTruthy();
+        expect(feedbackInfo).toHaveBeenCalledTimes(1);
+    });
+
     it("executeAction opens the win/loss overview read-only for the clicked stock", async () => {
         const runtime = useRuntimeStore();
         const {executeAction} = useMenuAction();

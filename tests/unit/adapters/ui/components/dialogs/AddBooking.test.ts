@@ -272,6 +272,46 @@ describe("AddBooking (mounted with real Vuetify)", () => {
         wrapper.unmount();
     });
 
+    // Every amount differs, so a field bound to the wrong column shows up.
+    it("saves every dividend field in its own column", async () => {
+        const {wrapper, save, ok} = await setup();
+        await typeInto(wrapper, L.dateLabel, "2024-05-10");
+        await pickInSelect(wrapper, L.bookingTypeLabel, DIVIDEND);
+        await pickInSelect(wrapper, L.stockLabel, STOCK);
+        await typeInto(wrapper, L.countLabel, "10");
+        await typeInto(wrapper, L.exDateLabel, "2024-05-08");
+        await typeAmount(wrapper, L.bookingLabel, 0, "100");
+        await typeAmount(wrapper, L.taxLabel, 1, "25");
+        await typeAmount(wrapper, L.soliLabel, 1, "1.38");
+        await typeAmount(wrapper, L.sourceTaxLabel, 0, "15");
+        await typeInto(wrapper, L.descriptionLabel, "Dividend 2023");
+
+        await ok();
+
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(save.mock.calls[0][0]).toMatchObject({
+            cBookDate: "2024-05-10", cExDate: "2024-05-08", cCredit: 100, cDebit: 0, cTax: 25, cSoli: 1.38,
+            cSourceTax: -15, cFee: 0, cTransactionTax: 0, cDescription: "Dividend 2023"
+        });
+        wrapper.unmount();
+    });
+
+    it("saves a buy's fee, transaction tax and market place in their own columns", async () => {
+        const {wrapper, save, ok} = await setup();
+        await fillBuy(wrapper);
+        await pickInSelect(wrapper, L.marketPlaceLabel, "XETRA");
+        await typeAmount(wrapper, L.feeLabel, 1, "4.90");
+        await typeAmount(wrapper, L.transactionTaxLabel, 1, "3");
+
+        await ok();
+
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(save.mock.calls[0][0]).toMatchObject({
+            cMarketPlace: "XETRA", cFee: 4.9, cTransactionTax: 3, cTax: 0, cSoli: 0, cSourceTax: 0
+        });
+        wrapper.unmount();
+    });
+
     describe("fields per booking type", () => {
         /** How each role-dependent field appears in the form: a text field label or a fieldset legend. */
         const shown: Record<keyof BookingFieldSet, (_w: Awaited<ReturnType<typeof setup>>["wrapper"]) => boolean> = {

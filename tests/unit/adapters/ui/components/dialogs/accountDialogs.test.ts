@@ -133,6 +133,22 @@ describe("AddAccount (mounted with real Vuetify)", () => {
         wrapper.unmount();
     });
 
+    it("clears SWIFT and IBAN, with the value shown in the label, when they are emptied", async () => {
+        const {wrapper, save, ok} = await setup(AddAccount, []);
+        await fill(wrapper, "deutdeff", VALID_IBAN);
+        const labels = () => wrapper.findAll("label").map((label) => label.text()).join("|");
+        expect(labels()).toContain("DEUT");
+        expect(labels()).toContain("DE89");
+
+        await fill(wrapper, "", "");
+
+        expect(labels()).not.toContain("DEUT");
+        expect(labels()).not.toContain("DE89");
+        await ok();
+        expect(save).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
     it("looks up the bank's logo from the typed address", async () => {
         const {wrapper, save, ok} = await setup(AddAccount, []);
         await fill(wrapper, "DEUTDEFF", VALID_IBAN);

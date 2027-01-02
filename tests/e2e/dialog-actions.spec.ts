@@ -481,6 +481,67 @@ test.describe("HeaderBar dialog actions (firefox)", () => {
         }
     });
 
+    test("fadeInStock: hides a company without shares and shows it again; one with shares stays", async ({page}) => {
+        const repoRoot = process.cwd();
+        const server = await startStaticServer(getBuildDir());
+        try {
+            await bootWithFixtureImported(page, repoRoot, server.baseUrl);
+            await page.locator("#company").click();
+            await closeAllAlerts(page);
+            // See updateStock's identical wait.
+            await page.waitForTimeout(1_000);
+
+            const fadeOutOf = async (isin: string) =>
+                (await readStore<StockRow & { cFadeOut: number }>(page, "stocks")).find((s) => s.cISIN === isin)?.cFadeOut;
+            const hide = async (isin: string) => {
+                const row = page.locator("tr.table-row", {hasText: isin});
+                await row.getByRole("button", {name: /(Open menu|Menü öffnen)/i}).click({force: true});
+                await page.locator("#update-stock").click();
+                const box = page.locator(".v-dialog").last().getByRole("checkbox", {name: /(Hide|Ausblenden)/i});
+                // Click and check as a pair: under load a click can miss the box.
+                await expect(async () => {
+                    if (!(await box.isChecked())) await box.click({force: true});
+                    expect(await box.isChecked()).toBe(true);
+                }).toPass({timeout: 10_000});
+                await clickDialogOk(page);
+            };
+
+            // The fixture holds one AAPL share, so hiding it is refused and the dialog stays open.
+            await hide("US0378331005");
+            await expect(page.locator(".v-overlay").filter({has: page.locator(".v-alert")})).toBeVisible({timeout: 10_000});
+            await closeAllAlerts(page);
+            expect(await fadeOutOf("US0378331005")).toBe(0);
+            await page.locator('.v-dialog[role="dialog"]').last().locator(".v-card-actions button").last().click();
+            await waitForDialogsClosed(page);
+
+            await page.locator("#addStock").click({force: true});
+            const addDialog = page.locator(".v-dialog").last();
+            await addDialog.getByRole("textbox", {name: /\bISIN\b/i}).fill("DE000BASF111");
+            await addDialog.getByRole("textbox", {name: /(Company|Unternehmen)/i}).fill("BASF SE");
+            await addDialog.getByRole("textbox", {name: /(Symbol|Kürzel)/i}).fill("BASF");
+            await clickDialogOk(page);
+            await waitForDialogsClosed(page);
+            await closeAllAlerts(page);
+
+            await hide("DE000BASF111");
+            await waitForDialogsClosed(page);
+            await closeAllAlerts(page);
+            expect(await fadeOutOf("DE000BASF111")).toBe(1);
+            await expect(page.locator("tr.table-row", {hasText: "DE000BASF111"})).toHaveCount(0);
+
+            await page.locator("#fadeInStock").click({force: true});
+            await page.locator('.v-dialog[role="dialog"]').last().locator(".v-select").click();
+            await page.getByRole("option", {name: /BASF SE/}).click();
+            await clickDialogOk(page);
+            await waitForDialogsClosed(page);
+            await closeAllAlerts(page);
+            expect(await fadeOutOf("DE000BASF111")).toBe(0);
+            await expect(page.locator("tr.table-row", {hasText: "DE000BASF111"})).toHaveCount(1);
+        } finally {
+            await server.close();
+        }
+    });
+
     test("updateQuote: manual refresh completes without errors when the provider is disabled", async ({page}) => {
         const repoRoot = process.cwd();
         const server = await startStaticServer(getBuildDir());
