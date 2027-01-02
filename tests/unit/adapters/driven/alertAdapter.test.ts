@@ -198,13 +198,28 @@ describe("AlertAdapter", () => {
         expect(sink.info).toHaveBeenCalledWith("Title", "Error\nboom", 4000);
     });
 
-    it("normalizes an AppError into 'category\\nmessage'", async () => {
+    // The category is an internal English word, not text for the user.
+    it("shows an AppError's message without its category", async () => {
         adapter.configureAlertSink(sinkFactory);
         const err = appError(ERROR_DEFINITIONS.UTILS.C.CODE, ERROR_CATEGORY.VALIDATION, false);
 
         await adapter.feedbackInfo("Title", err);
 
-        expect(sink.info).toHaveBeenCalledWith("Title", `${err.category}\n${err.message}`, 4000);
+        expect(sink.info).toHaveBeenCalledWith("Title", err.message, 4000);
+    });
+
+    it("logs an AppError's category", async () => {
+        adapter.configureAlertSink(sinkFactory);
+        const err = appError(ERROR_DEFINITIONS.UTILS.C.CODE, ERROR_CATEGORY.VALIDATION, false);
+
+        const logSpy = vi.spyOn(utils, "log").mockImplementation(() => undefined);
+
+        await adapter.feedbackError("Title", err, {data: "ADD_BOOKING"});
+        const record = logSpy.mock.calls.find(([msg]) => msg.startsWith("SERVICES alert Title"))?.[1];
+        logSpy.mockRestore();
+
+        expect(record).toMatchObject({category: ERROR_CATEGORY.VALIDATION, data: "ADD_BOOKING"});
+        expect(sink.error).toHaveBeenCalledWith("Title", err.message, null);
     });
 
     it("normalizes an array of strings by joining with newlines", async () => {

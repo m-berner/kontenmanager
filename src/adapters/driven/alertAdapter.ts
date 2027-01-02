@@ -269,6 +269,7 @@ export function createAlertAdapter() {
                 // array or Error lost its meaning the same way; anything else
                 // is kept whole under `data`.
                 ...(isPlainRecord(data) ? data : data === undefined || data === null ? {} : {data}),
+                category: isAppError(error) ? error.category : undefined,
                 correlationId,
                 errorStack
             },
@@ -310,7 +311,8 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function normalizedError(error: string | Error | unknown): string {
     let messages: string[] = [];
     if (isAppError(error)) {
-        messages = [`${error.category}`, error.message];
+        // Without the category: it is an internal English word. `feedbackError` logs it.
+        messages = [error.message];
     } else if (error instanceof Error) {
         messages = [error.name, error.message];
     } else if (typeof error === "string") {

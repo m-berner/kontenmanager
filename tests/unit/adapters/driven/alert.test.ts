@@ -139,7 +139,7 @@ describe("AlertService", () => {
         expect(storeMock.error).toHaveBeenCalledWith("Failure", "Error\nboom", null);
     });
 
-    it("feedbackError should normalize AppError category and message", async () => {
+    it("feedbackError should show the message of an AppError", async () => {
         storeMock.error.mockReturnValueOnce(13);
 
         const result = await alertAdapter.feedbackError("Business", appError(ERROR_DEFINITIONS.SERVICES.APP.FEEDBACK.CODE, ERROR_CATEGORY.BUSINESS), {});
@@ -147,7 +147,7 @@ describe("AlertService", () => {
         expect(result).toBe(13);
         expect(storeMock.error).toHaveBeenCalledWith(
             "Business",
-            "business\nTranslated message",
+            "Translated message",
             null
         );
     });
